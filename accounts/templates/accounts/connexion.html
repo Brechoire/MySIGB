@@ -3,13 +3,18 @@
 {% block title %}Connexion — MySIGB{% endblock %}
 
 {% block content %}
-<h1>Connexion</h1>
-<form method="post">
-    {% csrf_token %}
-    <fieldset>
-        <legend>Identifiez-vous</legend>
-        {{ form.as_p }}
-    </fieldset>
-    <button type="submit">Se connecter</button>
-</form>
+<div class="mx-auto max-w-md">
+    <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+        <h1>Connexion</h1>
+        <p class="mt-1 text-sm">Identifiez-vous pour accéder à MySIGB.</p>
+        <form method="post" class="mt-6 space-y-4">
+            {% csrf_token %}
+            <fieldset>
+                <legend class="sr-only">Identifiez-vous</legend>
+                {{ form.as_p }}
+            </fieldset>
+            <button type="submit" class="w-full">Se connecter</button>
+        </form>
+    </div>
+</div>
 {% endblock %}

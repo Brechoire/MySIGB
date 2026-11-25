@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Exemplaires - Catalogue - MySIGB{% endblock %}
+
+{% block content %}
+<h1>Exemplaires</h1>
+
+<form method="get" action="{% url 'catalogue:exemplaires' %}">
+    <label for="q">Rechercher par code-barres ou cote</label>
+    <input type="search" id="q" name="q" value="{{ q }}">
+    <button type="submit">Rechercher</button>
+</form>
+
+{% if page.object_list %}
+<table>
+    <caption>{{ page.paginator.count }} exemplaire{{ page.paginator.count|pluralize }}</caption>
+    <thead>
+        <tr>
+            <th scope="col">Code-barres</th>
+            <th scope="col">Cote</th>
+            <th scope="col">Notice</th>
+            <th scope="col">Site</th>
+            <th scope="col">Section</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Type</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for exemplaire in page.object_list %}
+        <tr>
+            <td>{{ exemplaire.code_barres|default:"—" }}</td>
+            <td>{{ exemplaire.cote|default:"—" }}</td>
+            <td>
+                {% if exemplaire.notice %}
+                <a href="{% url 'catalogue:notice_detail' exemplaire.notice.legacy_notice_id %}">{{ exemplaire.notice.titre|default:"(sans titre)" }}</a>
+                {% else %}—{% endif %}
+            </td>
+            <td>{{ exemplaire.site|default:"—" }}</td>
+            <td>{{ exemplaire.section|default:"—" }}</td>
+            <td>{{ exemplaire.statut|default:"—" }}</td>
+            <td>{{ exemplaire.type_document|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if page.has_other_pages %}
+<nav aria-label="Pagination">
+    <ul>
+        {% if page.has_previous %}
+        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}">Page précédente</a></li>
+        {% endif %}
+        <li>Page {{ page.number }} / {{ page.paginator.num_pages }}</li>
+        {% if page.has_next %}
+        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}">Page suivante</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% else %}
+<p>Aucun exemplaire ne correspond à la recherche.</p>
+{% endif %}
+
+<p><a href="{% url 'catalogue:index' %}">Retour au catalogue</a></p>
+{% endblock %}

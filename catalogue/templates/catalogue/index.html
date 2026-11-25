@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Catalogue - MySIGB{% endblock %}
+
+{% block content %}
+<h1>Catalogue</h1>
+
+<form method="get" action="{% url 'catalogue:index' %}">
+    <label for="q">Rechercher par titre ou code</label>
+    <input type="search" id="q" name="q" value="{{ q }}">
+    <button type="submit">Rechercher</button>
+</form>
+
+{% if page.object_list %}
+<table>
+    <caption>{{ page.paginator.count }} notice{{ page.paginator.count|pluralize }}</caption>
+    <thead>
+        <tr>
+            <th scope="col">Titre</th>
+            <th scope="col">Auteur(s)</th>
+            <th scope="col">Année</th>
+            <th scope="col">Code</th>
+            <th scope="col">Exemplaires</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for notice in page.object_list %}
+        <tr>
+            <td><a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}">{{ notice.titre|default:"(sans titre)" }}</a></td>
+            <td>
+                {% for responsabilite in notice.responsabilites.all %}
+                {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}
+                {% empty %}—
+                {% endfor %}
+            </td>
+            <td>{{ notice.annee|default:"—" }}</td>
+            <td>{{ notice.code|default:"—" }}</td>
+            <td>{{ notice.nb_exemplaires }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if page.has_other_pages %}
+<nav aria-label="Pagination">
+    <ul>
+        {% if page.has_previous %}
+        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}">Page précédente</a></li>
+        {% endif %}
+        <li>Page {{ page.number }} / {{ page.paginator.num_pages }}</li>
+        {% if page.has_next %}
+        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}">Page suivante</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% else %}
+<p>Aucune notice ne correspond à la recherche.</p>
+{% endif %}
+
+<p><a href="{% url 'catalogue:exemplaires' %}">Consulter les exemplaires</a></p>
+{% endblock %}

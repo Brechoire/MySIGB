@@ -76,6 +76,12 @@ class Compte(AbstractUser):
     def __str__(self) -> str:
         return self.username
 
+    @property
+    def initiales(self) -> str:
+        """Initiales pour l'avatar (prénom + nom, sinon début de l'identifiant)."""
+        initiales = f"{self.first_name.strip()[:1]}{self.last_name.strip()[:1]}"
+        return initiales.upper() or self.username[:2].upper()
+
 
 class Preferences(models.Model):
     """Préférences de travail et défauts de catalogage d'un compte.

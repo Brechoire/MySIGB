@@ -1,27 +1,31 @@
 # MySIGB — notes agent
 
-Django 6.1 (Python 3.12). SIGB : catalogue, emprunts, adhérents, rôles, API (en construction — pages existantes : `/` (home), `/suivi/` (changelog : suivi workflow + lecteur markdown), `/comptes/` (accounts : connexion, mot de passe forcé à la 1re connexion)).
+Django 6.1 (Python 3.12). SIGB : catalogue, emprunts, adhérents, rôles, API (en construction — pages existantes : `/` (home), `/catalogue/` (catalogue : notices, exemplaires, référentiels en lecture seule), `/suivi/` (changelog : suivi workflow + lecteur markdown), `/comptes/` (accounts : connexion, mot de passe forcé à la 1re connexion), `/administration/` (accueil admin staff)).
 
 ## Commandes
 
 - Toujours utiliser le venv du projet : `./env/bin/python ...` (pas `python3` système, pas de nouveau venv).
 - Vérifier : `./env/bin/python manage.py check`
-- Tests : `./env/bin/python manage.py test` (`changelog/tests.py` : services + vues ; `home/tests.py` vide).
+- Tests : `./env/bin/python manage.py test` (`accounts`, `catalogue`, `changelog`, `home`).
 - Lancer : `./env/bin/python manage.py runserver` → http://127.0.0.1:8000/
 - Après modif de modèles : `./env/bin/python manage.py makemigrations && ./env/bin/python manage.py migrate` (`db.sqlite3` est gitignoré).
 - Après modif de `requirements.txt` : `./env/bin/pip install -r requirements.txt`.
+- Front-end : `npm install` à la racine, puis `npm run build:css` après toute modification de template (ou `npm run watch:css` en développement). Le CSS compilé `static/css/app.css` est versionné.
+- Imports PMB (dump local `sql/`, jamais commité) : `./env/bin/python manage.py import_pmb_users --source=... [--apply]` (comptes) et `./env/bin/python manage.py import_pmb_catalogue --source=... [--apply] [--limite=N]` (catalogue ; simulation par défaut, `--rejets` pour le journal local).
 
 ## Conventions du repo
 
 - `app/` = config Django uniquement ; chaque fonctionnalité = une app Django dédiée (ex : `home/`).
 - URLs : `app/urls.py` fait `include()` des `home.urls` à la racine ; `home/urls.py` définit `app_name = "home"` → référencer avec `{% url 'home:index' %}`, jamais en dur.
-- Templates : `templates/base.html` global (via `TEMPLATES['DIRS']`) + `APP_DIRS=True` ; ex : `home/templates/home/index.html` fait `{% extends "base.html" %}` avec les blocs `title` / `content`. **Pas de CSS** (choix utilisateur).
-- Navigation : lien « Suivi » dans le header ET dans le footer (`{% url 'changelog:index' %}`).
+- Templates : `templates/base.html` global (via `TEMPLATES['DIRS']`) + `APP_DIRS=True` ; ex : `home/templates/home/index.html` fait `{% extends "base.html" %}` avec les blocs `title` / `content`. Header, footer, sidebar et messages sont des partials réutilisables : `templates/partials/header.html`, `footer.html`, `sidebar.html`, `messages.html`.
+- UI : Tailwind CSS v4 + Preline UI v5 en build local (`assets/css/input.css` → `static/css/app.css`). Pas de CDN ni de `<style>`/`style=` ad hoc. Preline en composants statiques uniquement pour l'instant (aucun JS Preline chargé). L'accueil (`/`) sert de référence visuelle.
+- Navigation par modules : `app/navigation.py` décrit les onglets du header et les groupes de la sidebar contextuelle (ajouter un module/lien là, pas dans le header). Header = onglets de modules ; la sidebar (`templates/partials/sidebar.html`) change selon l'onglet actif, groupes repliables en `<details>` sans JS ; footer = liens Accueil/Catalogue/Suivi (Suivi obligatoire header + footer). `Administration` est réservé au staff (`home:administration`).
 - Suivi : dossier versionné `workflow/`, un sous-dossier `NNN-slug/plan.md` par demande, numéro incrémenté (`001-...`, `002-...`), rubriques demande / objectif / todolist / fait / vérification. À chaque demande, créer le dossier suivant.
 - `changelog/` : app lecture seule, sans modèle ni DB, lit uniquement `workflow/` via `services.py` (`list_plans`, `get_plan`, `rendre_markdown` avec `Markdown==3.8`, extensions `fenced_code`, `tables`). Vues `index` (dernier plan + historique) / `detail` (404 si inexistant), anti-traversée (`^[0-9]{3}-[a-z0-9-]+$` + `is_relative_to`). `|safe` uniquement sur le HTML généré depuis `workflow/` (fichiers versionnés de confiance).
+- `catalogue/` : modèles miroirs PMB en lecture seule (`Notice`, `Exemplaire`, `Bulletin`, `Auteur`, `Responsabilite`, `NoticeCategorie` + référentiels). Vues `/catalogue/` (liste + recherche titre/code), `/catalogue/<legacy_notice_id>/` (fiche), `/catalogue/exemplaires/` (recherche CB/cote). Identifiants source conservés en `legacy_*` ; exclus `index_*`, `map_*`, `opac_*`, `thumbnail_url`. Import : `import_pmb_catalogue` (extraction en flux, lots, dry-run par défaut, idempotent).
 - UI en français.
 - Settings (`app/settings.py`) : `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` viennent de l'env (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, stdlib `os.environ`, sans dépendance). Modèle : `.env.example`. Ne jamais committer `.env` ni de vrai secret (fallback insecure présent uniquement pour le dev local).
-- Dépôt propre pour push GitHub : `env/`, `__pycache__/`, `*.pyc`, `db.sqlite3`, `.env` ignorés. Ne pas ajouter de dossier d'outillage au repo sans demander.
+- Dépôt propre pour push GitHub : `env/`, `node_modules/`, `__pycache__/`, `*.pyc`, `db.sqlite3`, `.env` ignorés. Le tooling front se limite à `package.json`, `package-lock.json`, `assets/css/` et `static/css/` ; ne pas ajouter d'autre dossier d'outillage sans demander.
 - CI : workflow Gitleaks (`.github/workflows/secret-scanning.yml`) sur push/PR vers `main` — un secret commité fait échouer la CI.
 
 ## Skills sécu (global, `~/.agents/skills/`)

@@ -1,0 +1,18 @@
+<footer class="border-t border-gray-200 bg-white">
+    <div class="mx-auto flex max-w-[96rem] flex-col gap-4 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+        <div>
+            <p class="text-sm font-semibold text-gray-900">MySIGB</p>
+            <p class="mt-1 text-sm text-gray-500">Système intégré de gestion de bibliothèque.</p>
+        </div>
+        <nav aria-label="Navigation de pied de page">
+            <ul class="flex list-none flex-wrap items-center gap-4 space-y-0 pl-0 text-sm">
+                <li><a href="{% url 'home:index' %}" class="text-gray-600 hover:text-gray-900">Accueil</a></li>
+                <li><a href="{% url 'catalogue:index' %}" class="text-gray-600 hover:text-gray-900">Catalogue</a></li>
+                <li><a href="{% url 'changelog:index' %}" class="text-gray-600 hover:text-gray-900">Suivi</a></li>
+            </ul>
+        </nav>
+    </div>
+    <div class="border-t border-gray-100">
+        <p class="mx-auto max-w-[96rem] px-4 py-4 text-xs text-gray-500 sm:px-6 lg:px-8">© {% now "Y" %} MySIGB — Outil interne.</p>
+    </div>
+</footer>

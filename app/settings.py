@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'accounts',
+    'catalogue',
     'changelog',
     'home',
 ]
@@ -69,6 +70,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'app.navigation.navigation',
             ],
         },
     },
@@ -123,6 +125,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# CSS compilé localement (Tailwind + Preline) et fichiers statiques partagés.
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 
 LOGIN_URL = '/comptes/connexion/'

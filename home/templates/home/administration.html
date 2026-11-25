@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Administration — MySIGB{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <header>
+        <h1>Administration</h1>
+        <p class="mt-1 text-sm">
+            Gestion des comptes agents, des groupes et des paramètres de l'application.
+        </p>
+    </header>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        <a href="{% url 'admin:accounts_compte_changelist' %}" class="group rounded-xl border border-gray-200 bg-white p-5 shadow-xs transition hover:border-blue-200 hover:shadow-sm">
+            <span class="flex size-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                </svg>
+            </span>
+            <h2 class="mt-4 text-lg font-semibold text-gray-900 group-hover:text-blue-700">Comptes agents</h2>
+            <p class="mt-1 text-sm">Créer, modifier ou réinitialiser les comptes de connexion.</p>
+            <span class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-blue-700">
+                Ouvrir dans l'admin
+                <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+            </span>
+        </a>
+
+        <a href="{% url 'admin:auth_group_changelist' %}" class="group rounded-xl border border-gray-200 bg-white p-5 shadow-xs transition hover:border-blue-200 hover:shadow-sm">
+            <span class="flex size-10 items-center justify-center rounded-lg bg-violet-50 text-violet-600 ring-1 ring-inset ring-violet-100">
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+                </svg>
+            </span>
+            <h2 class="mt-4 text-lg font-semibold text-gray-900 group-hover:text-blue-700">Groupes et permissions</h2>
+            <p class="mt-1 text-sm">Gérer les groupes et les droits associés aux comptes.</p>
+            <span class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-blue-700">
+                Ouvrir dans l'admin
+                <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+            </span>
+        </a>
+    </div>
+
+    <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
+        <h2>Import PMB</h2>
+        <p class="mt-1 text-sm">
+            Les imports PMB se font en ligne de commande, en simulation par défaut puis avec
+            <code>--apply</code>. Le dump local n'est jamais commité.
+        </p>
+        <pre class="mt-4"><code>./env/bin/python manage.py import_pmb_users --source=... --apply
+./env/bin/python manage.py import_pmb_catalogue --source=... --apply</code></pre>
+    </section>
+</div>
+{% endblock %}

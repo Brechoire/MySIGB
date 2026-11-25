@@ -6,7 +6,7 @@
 <h1>Suivi des travaux</h1>
 
 {% if dernier %}
-<section>
+<section id="dernier" class="scroll-mt-28">
     <h2>Dernier Plan : {{ dernier.titre }}</h2>
     <p>Numéro : {{ dernier.nom }}</p>
     <p><a href="{% url 'changelog:detail' numero=dernier.nom %}">Voir le détail</a></p>
@@ -15,7 +15,7 @@
 <p>Aucun plan pour le moment.</p>
 {% endif %}
 
-<section>
+<section id="historique" class="scroll-mt-28">
     <h2>Historique</h2>
     {% if plans %}
     <ul>

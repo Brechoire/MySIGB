@@ -1,19 +1,26 @@
-from django.test import TestCase, Client
+from django.contrib.auth.models import AnonymousUser
+from django.template.loader import render_to_string
+from django.test import Client, RequestFactory, TestCase
 
 from accounts.models import Compte
 
 
-def _client_connecte():
+def _client_connecte(staff=False):
     compte = Compte.objects.create_user(username="lecteur")
     compte.force_password_change = False
+    compte.is_staff = staff
     compte.save()
     client = Client()
     client.force_login(compte)
     return client
 
 
+def _stats_vides():
+    return {"total": 0, "actifs": 0, "staff": 0, "mot_de_passe_a_changer": 0}
+
+
 class AccueilUtilisateursTest(TestCase):
-    def test_accueil_liste_les_comptes(self):
+    def test_accueil_liste_les_comptes_en_cartes(self):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
         Compte.objects.create_user(username="pmb_api")
         reponse = _client_connecte().get("/")
@@ -21,15 +28,50 @@ class AccueilUtilisateursTest(TestCase):
         self.assertContains(reponse, "jdupont")
         self.assertContains(reponse, "pmb_api")
         self.assertContains(reponse, "Jeanne")
-        self.assertContains(reponse, "<table")
+        self.assertContains(reponse, "<article")
 
-    def test_accueil_sans_autre_compte_affiche_un_message(self):
-        # Seul le visiteur connecté existe : il se voit lui-même listé.
+    def test_accueil_affiche_les_initiales(self):
+        Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
         reponse = _client_connecte().get("/")
-        self.assertEqual(reponse.status_code, 200)
-        self.assertContains(reponse, "lecteur")
+        self.assertContains(reponse, ">JD<")
 
-    def test_noms_cliquables_vers_les_fiches(self):
+    def test_accueil_expose_les_statistiques(self):
+        Compte.objects.create_user(
+            username="chef", is_staff=True, force_password_change=True
+        )
+        Compte.objects.create_user(
+            username="inactif", is_active=False, force_password_change=True
+        )
+        # « lecteur » : actif, non staff, sans forçage.
+        reponse = _client_connecte().get("/")
+        self.assertEqual(
+            reponse.context["stats"],
+            {"total": 3, "actifs": 2, "staff": 1, "mot_de_passe_a_changer": 2},
+        )
+
+    def test_accueil_utilise_le_gabarit_commun(self):
+        reponse = _client_connecte().get("/")
+        self.assertContains(reponse, "<header")
+        self.assertContains(reponse, "<footer")
+        self.assertContains(reponse, "css/app.css")
+        self.assertContains(reponse, "Aller au contenu")
+
+    def test_staff_voit_le_lien_vers_les_fiches(self):
         Compte.objects.create_user(username="jdupont")
-        reponse = _client_connecte().get("/")
+        reponse = _client_connecte(staff=True).get("/")
         self.assertContains(reponse, 'href="/comptes/jdupont/"')
+
+    def test_non_staff_ne_voit_pas_les_liens_de_fiche(self):
+        Compte.objects.create_user(username="jdupont")
+        reponse = _client_connecte(staff=False).get("/")
+        self.assertNotContains(reponse, 'href="/comptes/jdupont/"')
+
+    def test_etat_vide_affiche_un_message(self):
+        request = RequestFactory().get("/")
+        request.user = AnonymousUser()
+        html = render_to_string(
+            "home/index.html",
+            {"comptes": [], "stats": _stats_vides()},
+            request=request,
+        )
+        self.assertIn("Les comptes créés apparaîtront ici.", html)

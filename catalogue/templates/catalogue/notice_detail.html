@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}{{ notice.titre|default:"Notice" }} - Catalogue - MySIGB{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'catalogue:index' %}">Retour au catalogue</a></p>
+
+<h1>{{ notice.titre|default:"(sans titre)" }}</h1>
+{% if notice.titre_complement %}<p>{{ notice.titre_complement }}</p>{% endif %}
+{% if notice.titre_complement_2 %}<p>{{ notice.titre_complement_2 }}</p>{% endif %}
+{% if notice.titre_complement_3 %}<p>{{ notice.titre_complement_3 }}</p>{% endif %}
+
+<h2>Notice</h2>
+<dl>
+    <dt>Identifiant PMB</dt><dd>{{ notice.legacy_notice_id }}</dd>
+    <dt>Code type PMB</dt><dd>{{ notice.typdoc|default:"—" }}</dd>
+    <dt>Année</dt><dd>{{ notice.annee|default:"—" }}</dd>
+    <dt>Code (ISBN/ISSN)</dt><dd>{{ notice.code|default:"—" }}</dd>
+    <dt>Éditeur</dt><dd>{{ notice.editeur_1|default:"—" }}{% if notice.editeur_2 %} ; {{ notice.editeur_2 }}{% endif %}</dd>
+    <dt>Collection</dt><dd>{{ notice.collection|default:"—" }}{% if notice.sous_collection %} ; {{ notice.sous_collection }}{% endif %}</dd>
+    <dt>Mention d'édition</dt><dd>{{ notice.mention_edition|default:"—" }}</dd>
+    <dt>Date de parution</dt><dd>{{ notice.date_parution|default:"—" }}</dd>
+    <dt>Nombre de pages</dt><dd>{{ notice.nb_pages|default:"—" }}</dd>
+    <dt>Illustration</dt><dd>{{ notice.illustration|default:"—" }}</dd>
+    <dt>Dimensions</dt><dd>{{ notice.dimensions|default:"—" }}</dd>
+    <dt>Accompagnement</dt><dd>{{ notice.accompagnement|default:"—" }}</dd>
+    <dt>Prix</dt><dd>{{ notice.prix|default:"—" }}</dd>
+    <dt>Niveau bibliographique</dt><dd>{{ notice.niveau_biblio }}</dd>
+    <dt>Niveau hiérarchique</dt><dd>{{ notice.niveau_hierar }}</dd>
+    <dt>Notice parente</dt><dd>{% if notice.titre_parent %}<a href="{% url 'catalogue:notice_detail' notice.titre_parent.legacy_notice_id %}">{{ notice.titre_parent.titre }}</a>{% else %}—{% endif %}</dd>
+</dl>
+
+{% if notice.resume %}
+<h2>Résumé</h2>
+<p>{{ notice.resume }}</p>
+{% endif %}
+
+<h2>Auteurs</h2>
+{% if notice.responsabilites.all %}
+<table>
+    <caption>Auteurs de la notice</caption>
+    <thead>
+        <tr><th scope="col">Auteur</th><th scope="col">Fonction</th><th scope="col">Ordre</th></tr>
+    </thead>
+    <tbody>
+        {% for responsabilite in notice.responsabilites.all %}
+        <tr>
+            <td>{{ responsabilite.auteur.nom }}</td>
+            <td>{{ responsabilite.fonction|default:"—" }}</td>
+            <td>{{ responsabilite.ordre }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Aucun auteur renseigné.</p>
+{% endif %}
+
+<h2>Catégories</h2>
+{% if notice.categories.all %}
+<ul>
+    {% for categorie in notice.categories.all %}
+    <li>{{ categorie.libelle }}</li>
+    {% endfor %}
+</ul>
+{% else %}
+<p>Aucune catégorie.</p>
+{% endif %}
+
+<h2>Exemplaires</h2>
+{% if notice.exemplaires.all %}
+<table>
+    <caption>Exemplaires de la notice</caption>
+    <thead>
+        <tr>
+            <th scope="col">Code-barres</th>
+            <th scope="col">Cote</th>
+            <th scope="col">Site</th>
+            <th scope="col">Section</th>
+            <th scope="col">Statut</th>
+            <th scope="col">Type</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for exemplaire in notice.exemplaires.all %}
+        <tr>
+            <td>{{ exemplaire.code_barres|default:"—" }}</td>
+            <td>{{ exemplaire.cote|default:"—" }}</td>
+            <td>{{ exemplaire.site|default:"—" }}</td>
+            <td>{{ exemplaire.section|default:"—" }}</td>
+            <td>{{ exemplaire.statut|default:"—" }}</td>
+            <td>{{ exemplaire.type_document|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>Aucun exemplaire rattaché.</p>
+{% endif %}
+
+{% if notice.bulletins.all %}
+<h2>Bulletins</h2>
+<table>
+    <caption>Bulletins de périodique</caption>
+    <thead>
+        <tr><th scope="col">Numéro</th><th scope="col">Date</th><th scope="col">Titre</th><th scope="col">Code-barres</th></tr>
+    </thead>
+    <tbody>
+        {% for bulletin in notice.bulletins.all %}
+        <tr>
+            <td>{{ bulletin.numero|default:"—" }}</td>
+            <td>{{ bulletin.date|default:"—" }}</td>
+            <td>{{ bulletin.titre|default:"—" }}</td>
+            <td>{{ bulletin.code_barres|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -71,6 +71,21 @@ class CompteModeleTest(TestCase):
         self.assertIsNotNone(compte.preferences)
         self.assertEqual(compte.preferences.nb_per_page_search, 4)
 
+    def test_initiales_prenom_et_nom(self):
+        from accounts.models import Compte
+        compte = Compte(username="jdupont", first_name="Jeanne", last_name="Dupont")
+        self.assertEqual(compte.initiales, "JD")
+
+    def test_initiales_username_si_noms_vides(self):
+        from accounts.models import Compte
+        compte = Compte(username="pmb_api")
+        self.assertEqual(compte.initiales, "PM")
+
+    def test_initiales_une_seule_lettre_si_un_seul_champ(self):
+        from accounts.models import Compte
+        compte = Compte(username="jdupont", first_name="Jeanne")
+        self.assertEqual(compte.initiales, "J")
+
 
 class ImportPmbUsersTest(TestCase):
     def test_dry_run_par_defaut_necrit_rien(self):

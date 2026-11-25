@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* Gabarits Django scannés par Tailwind */
+@source "../../templates";
+@source "../../accounts/templates";
+@source "../../catalogue/templates";
+@source "../../changelog/templates";
+@source "../../home/templates";
+
+/* Preline UI (composants statiques uniquement pour l'instant) */
+@source "../../node_modules/preline/dist/*.js";
+@import "../../node_modules/preline/variants.css";
+@plugin "@tailwindcss/forms";
+@import "../../node_modules/preline/theme.css";
+
+@layer base {
+  html {
+    @apply h-full scroll-smooth;
+  }
+
+  body {
+    @apply min-h-full bg-gray-50 text-gray-900 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold tracking-tight text-gray-900;
+  }
+
+  h1 {
+    @apply text-3xl;
+  }
+
+  h2 {
+    @apply text-2xl;
+  }
+
+  h3 {
+    @apply text-lg;
+  }
+
+  p {
+    @apply text-gray-600;
+  }
+
+  a {
+    @apply font-medium text-blue-700 hover:text-blue-800;
+  }
+
+  ul {
+    @apply list-disc space-y-1 pl-5;
+  }
+
+  ol {
+    @apply list-decimal space-y-1 pl-5;
+  }
+
+  dl {
+    @apply space-y-2;
+  }
+
+  dt {
+    @apply text-sm font-medium text-gray-900;
+  }
+
+  dd {
+    @apply text-sm text-gray-600;
+  }
+
+  table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  caption {
+    @apply mb-2 text-left text-base font-semibold text-gray-900;
+  }
+
+  th {
+    @apply bg-gray-50 px-4 py-3 text-left font-semibold text-gray-900;
+  }
+
+  td {
+    @apply border-t border-gray-100 px-4 py-3 align-top text-gray-600;
+  }
+
+  fieldset {
+    @apply space-y-4;
+  }
+
+  legend {
+    @apply mb-2 text-base font-semibold text-gray-900;
+  }
+
+  label {
+    @apply block text-sm font-medium text-gray-700;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  input[type="search"],
+  input[type="url"],
+  input[type="number"],
+  select,
+  textarea {
+    @apply mt-1 block w-full rounded-lg border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500;
+  }
+
+  .errorlist {
+    @apply mt-1 list-none space-y-1 pl-0 text-sm text-red-600;
+  }
+
+  .helptext {
+    @apply block text-xs text-gray-500;
+  }
+
+  pre {
+    @apply overflow-x-auto rounded-xl bg-gray-900 p-4 text-sm text-gray-100;
+  }
+
+  code {
+    @apply font-mono;
+  }
+
+  :not(pre) > code {
+    @apply rounded bg-gray-100 px-1.5 py-0.5 text-[0.875em] text-gray-800;
+  }
+
+  hr {
+    @apply my-6 border-gray-200;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button[type="submit"] {
+    @apply inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2;
+  }
+}

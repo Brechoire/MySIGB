@@ -22,6 +22,7 @@ from home.views import robots
 urlpatterns = [
     path('robots.txt', robots, name='robots'),
     path('admin/', admin.site.urls),
+    path('catalogue/', include('catalogue.urls')),
     path('suivi/', include('changelog.urls')),
     path('comptes/', include('accounts.urls')),
     path('', include('home.urls')),

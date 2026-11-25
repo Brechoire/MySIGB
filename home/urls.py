@@ -6,4 +6,5 @@ app_name = "home"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("administration/", views.administration, name="administration"),
 ]

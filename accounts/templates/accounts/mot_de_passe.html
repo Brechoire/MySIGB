@@ -3,14 +3,18 @@
 {% block title %}Changer le mot de passe — MySIGB{% endblock %}
 
 {% block content %}
-<h1>Changer le mot de passe</h1>
-<p>Pour des raisons de sécurité, veuillez définir un nouveau mot de passe.</p>
-<form method="post">
-    {% csrf_token %}
-    <fieldset>
-        <legend>Choisissez un nouveau mot de passe</legend>
-        {{ form.as_p }}
-    </fieldset>
-    <button type="submit">Changer</button>
-</form>
+<div class="mx-auto max-w-md">
+    <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+        <h1>Changer le mot de passe</h1>
+        <p class="mt-1 text-sm">Pour des raisons de sécurité, veuillez définir un nouveau mot de passe.</p>
+        <form method="post" class="mt-6 space-y-4">
+            {% csrf_token %}
+            <fieldset>
+                <legend class="sr-only">Choisissez un nouveau mot de passe</legend>
+                {{ form.as_p }}
+            </fieldset>
+            <button type="submit" class="w-full">Changer le mot de passe</button>
+        </form>
+    </div>
+</div>
 {% endblock %}
