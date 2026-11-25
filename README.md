@@ -10,17 +10,22 @@ Système intégré de gestion de bibliothèque (Django).
 ## Installation
 
 ```bash
-python -m venv env
-source env/bin/activate
-pip install -r requirements.txt
+# Si le venv n'existe pas encore (Python 3.12)
+python3.12 -m venv env
+
+./env/bin/pip install -r requirements.txt
 npm install
 npm run build:css
 cp .env.example .env
-python manage.py migrate
-python manage.py runserver
+./env/bin/python manage.py migrate
+./env/bin/python manage.py createsuperuser
+./env/bin/python manage.py runserver
 ```
 
 Ouvrir http://127.0.0.1:8000/
+
+> Référence complète et ordonnée (imports PMB, tests, watch CSS, dépannage) :
+> [`COMMANDES.md`](COMMANDES.md).
 
 ## Front-end
 
@@ -41,6 +46,7 @@ registre des modules et des liens se trouve dans `app/navigation.py`.
 
 ## Structure
 
+- `COMMANDES.md` : référence des commandes (installation, dev, imports, dépannage)
 - `app/` : configuration Django (settings, urls, navigation)
 - `home/` : page d'accueil (`/`) et accueil administration (`/administration/`)
 - `accounts/` : connexion et comptes agents

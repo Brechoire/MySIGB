@@ -1,0 +1,191 @@
+# Commandes MySIGB — référence
+
+Toutes les commandes se lancent depuis la racine du dépôt. Le projet utilise
+le venv local `env/` : préférer `./env/bin/python` à `python3` système.
+
+## 1. Première installation (dans l'ordre)
+
+```bash
+# 1.1 Créer le venv si nécessaire (Python 3.12)
+python3.12 -m venv env
+
+# 1.2 Dépendances Python
+./env/bin/pip install -r requirements.txt
+
+# 1.3 Dépendances front et CSS compilé
+npm install
+npm run build:css
+
+# 1.4 Configuration locale
+cp .env.example .env
+# Éditer .env si besoin : DJANGO_SECRET_KEY, DJANGO_DEBUG, DJANGO_ALLOWED_HOSTS
+
+# 1.5 Base de données
+./env/bin/python manage.py migrate
+
+# 1.6 Premier compte administrateur
+./env/bin/python manage.py createsuperuser
+
+# 1.7 Lancer le serveur
+./env/bin/python manage.py runserver
+```
+
+Ouvrir http://127.0.0.1:8000/.
+
+Notes :
+
+- `env/` existe déjà dans ce dépôt : sauter l’étape 1.1.
+- `createsuperuser` crée un compte avec `force_password_change=True` : un
+  changement de mot de passe sera demandé à la première connexion.
+- `npm ci` peut remplacer `npm install` pour une installation reproductible
+  à partir de `package-lock.json`.
+- Sans `.env`, les valeurs de développement par défaut s’appliquent. Le
+  fallback de `SECRET_KEY` ne doit jamais servir en production.
+- Ne jamais committer `.env`, `db.sqlite3`, `sql/` ni `node_modules/`.
+
+## 2. Lancement quotidien
+
+```bash
+./env/bin/python manage.py runserver
+```
+
+## 3. Développement front (CSS)
+
+```bash
+# Rebuild unique après modification d’un template
+npm run build:css
+
+# Rebuild automatique pendant le développement (laisser tourner, Ctrl+C pour arrêter)
+npm run watch:css
+```
+
+Le CSS source est `assets/css/input.css` ; le fichier généré
+`static/css/app.css` est versionné. Après un changement de template,
+reconstruire et committer le CSS.
+
+## 4. Vérifications avant commit
+
+```bash
+./env/bin/python manage.py check
+./env/bin/python manage.py test
+npm run build:css
+git diff --check
+```
+
+Tests ciblés :
+
+```bash
+./env/bin/python manage.py test home
+./env/bin/python manage.py test home.tests_navigation
+./env/bin/python manage.py test catalogue.tests_import
+```
+
+La suite complète doit finir par `OK`.
+
+## 5. Après une modification de modèle
+
+```bash
+./env/bin/python manage.py makemigrations
+./env/bin/python manage.py migrate
+./env/bin/python manage.py test
+```
+
+Après une modification de `requirements.txt` :
+
+```bash
+./env/bin/pip install -r requirements.txt
+```
+
+Après une modification de `package.json` :
+
+```bash
+npm install
+npm run build:css
+```
+
+## 6. Imports PMB (ordre conseillé)
+
+Prérequis :
+
+- dump local placé dans `sql/` (dossier ignoré, ne jamais committer) ;
+- base migrée ;
+- superuser créé avant l’import des comptes, avec un identifiant absent du
+  dump PMB.
+
+```bash
+# 6.1 Vérifier la base
+./env/bin/python manage.py migrate
+
+# 6.2 Créer le superuser avant les imports
+./env/bin/python manage.py createsuperuser
+
+# 6.3 Comptes PMB : simulation puis écriture
+./env/bin/python manage.py import_pmb_users --source=sql/<dump>.sql
+./env/bin/python manage.py import_pmb_users --source=sql/<dump>.sql --apply
+
+# 6.4 Catalogue PMB : test court, puis import complet
+./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --limite=50
+./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --limite=50 --apply
+./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql
+./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --apply
+```
+
+Options utiles :
+
+- `--rejets=sql/rejets-<lot>.json` : journal local des rejets (ignoré par git).
+- `--garder-extraction` (catalogue) : conserve le dossier temporaire pour
+  diagnostic.
+- `--limite=N` (catalogue) : borne le nombre de lignes par table.
+
+Aide intégrée :
+
+```bash
+./env/bin/python manage.py import_pmb_users --help
+./env/bin/python manage.py import_pmb_catalogue --help
+```
+
+Remarques :
+
+- Les deux imports sont indépendants ; l’ordre comptes → catalogue est
+  conseillé.
+- Les secrets PMB ne sont jamais importés : les comptes importés ont un mot
+  de passe inutilisable. Un admin doit définir un mot de passe dans `/admin/`
+  avant leur première connexion.
+- La sortie ne contient que des compteurs agrégés, jamais de données
+  personnelles.
+- L’import catalogue complet lit un dump volumineux (plusieurs minutes).
+
+## 7. Réinitialiser la base locale (destructif)
+
+```bash
+# Sauvegarde de précaution
+cp db.sqlite3 db.sqlite3.bak
+
+# Repartir d’une base vide
+rm db.sqlite3
+./env/bin/python manage.py migrate
+./env/bin/python manage.py createsuperuser
+```
+
+`db.sqlite3` est ignoré par git. Recréer les imports si nécessaire.
+
+## 8. Dépannage rapide
+
+| Symptôme | Cause / commande |
+|---|---|
+| `ModuleNotFoundError: django` | Utiliser `./env/bin/python`, puis `./env/bin/pip install -r requirements.txt`. |
+| CSS absent ou obsolète | `npm install`, `npm run build:css`, puis vider le cache du navigateur. |
+| `NoReverseMatch` catalogue | Vérifier `INSTALLED_APPS`, lancer `migrate`, redémarrer `runserver`. |
+| Connexion impossible après import | Les comptes importés n’ont pas de mot de passe utilisable : en définir un dans `/admin/`. |
+| Changement de mot de passe imposé | Normal si `force_password_change=True` : suivre le formulaire. |
+| `sql/<dump>.sql` introuvable | Le chemin `--source` est relatif à la racine du dépôt ; vérifier `sql/`. |
+| Aucun compte sur l’accueil | Créer un superuser ou lancer `import_pmb_users`. |
+| Port 8000 déjà utilisé | `./env/bin/python manage.py runserver 8001` ou arrêter l’autre processus. |
+
+## 9. Fichiers utiles
+
+- `README.md` : présentation et installation rapide.
+- `AGENTS.md` : conventions et commandes agent.
+- `scripts/README.md` : conventions des scripts d’import autonomes.
+- `workflow/` : plans et changelog (affiché dans `/suivi/`).
+- `docs/sql/` : analyse et mapping PMB.

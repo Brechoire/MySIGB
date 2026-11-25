@@ -1,6 +1,15 @@
 # Scripts d'import vers MySIGB
 
-Dossier prévu pour les futurs scripts d'import des données PMB vers le nouveau projet.
+Les imports PMB actuellement utilisés sont des **commandes Django**, pas des
+scripts de ce dossier :
+
+- `import_pmb_users` : comptes agents (table PMB `users`) ;
+- `import_pmb_catalogue` : notices, exemplaires et référentiels.
+
+Voir `COMMANDES.md` (section « Imports PMB ») pour l'ordre d'exécution, les
+options et les vérifications.
+
+Ce dossier reste réservé aux éventuels scripts autonomes futurs.
 
 ## Conventions obligatoires
 
@@ -18,5 +27,9 @@ Dossier prévu pour les futurs scripts d'import des données PMB vers le nouveau
 
 ## État
 
-Aucun script d'import pour l'instant. Premier candidat : comptages locaux
-(`COUNT` par table et par année, orphelins) — requêtes listées dans `PLAN_REPRISE.md`.
+Les imports comptes et catalogue sont implémentés comme commandes Django :
+
+- `accounts/management/commands/import_pmb_users.py`
+- `catalogue/management/commands/import_pmb_catalogue.py`
+
+Aucun script autonome n'est encore présent dans ce dossier.

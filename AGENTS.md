@@ -4,6 +4,7 @@ Django 6.1 (Python 3.12). SIGB : catalogue, emprunts, adhérents, rôles, API (e
 
 ## Commandes
 
+- Référence complète et ordonnée : `COMMANDES.md` (installation, dev, imports PMB, tests, dépannage).
 - Toujours utiliser le venv du projet : `./env/bin/python ...` (pas `python3` système, pas de nouveau venv).
 - Vérifier : `./env/bin/python manage.py check`
 - Tests : `./env/bin/python manage.py test` (`accounts`, `catalogue`, `changelog`, `home`).
