@@ -49,8 +49,9 @@ registre des modules et des liens se trouve dans `app/navigation.py`.
 L'identité du réseau (nom, accroche, description, logo) est modifiable depuis
 `/administration/personnalisation/`, réservé aux superusers. Ces valeurs
 remplacent « MySIGB » dans le titre, le header, le footer et les titres de
-pages. Le logo est uploadé dans `media/` (ignoré par Git) ; `Pillow` est requis.
-Sans logo, l'icône livre actuelle est utilisée.
+pages. Le logo est uploadé dans `media/identite/` (ignoré par Git) ; `Pillow`
+est requis. Sans logo, l'icône livre actuelle est utilisée. En production, ne
+servir que `/media/identite/`, pas tout le dossier `media/`.
 
 ## Structure
 
@@ -64,4 +65,4 @@ Sans logo, l'icône livre actuelle est utilisée.
 - `templates/` : gabarit `base.html` + partials (`header`, `sidebar`, `footer`, `messages`)
 - `assets/css/` : source Tailwind
 - `static/css/` : CSS compilé
-- `media/` : logos uploadés (ignoré par Git)
+- `media/identite/` : logos uploadés (ignoré par Git)

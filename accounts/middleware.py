@@ -4,9 +4,23 @@ La SIGB est un outil interne : toutes les pages exigent une connexion
 (sauf connexion, déconnexion, robots.txt et l'identification admin), et
 toutes les réponses portent ``X-Robots-Tag: noindex, nofollow``.
 """
+import posixpath
+from urllib.parse import unquote, urlsplit
+
 from django.conf import settings
 from django.shortcuts import redirect
 from django.urls import reverse
+
+
+def _est_media_identite(path: str) -> bool:
+    """Vrai uniquement pour un fichier réellement sous MEDIA_URL/identite/.
+
+    Normalise le chemin pour qu'une traversée du type
+    ``/media/identite/../autre`` ne contourne pas les middlewares.
+    """
+    prefixe = urlsplit(settings.MEDIA_URL).path.strip("/")
+    prefixe = f"/{prefixe}/identite/"
+    return posixpath.normpath(unquote(path)).startswith(prefixe)
 
 
 class ConnexionRequiseMiddleware:
@@ -17,7 +31,7 @@ class ConnexionRequiseMiddleware:
     à chaque réponse, connecté ou non.
     """
 
-    EXEMPTIONS_PREFIXES = ("/admin/login", "/static/", "/media/identite/")
+    EXEMPTIONS_PREFIXES = ("/admin/login", "/static/")
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -35,6 +49,7 @@ class ConnexionRequiseMiddleware:
             not request.user.is_authenticated
             and request.path not in self._exempt()
             and not request.path.startswith(self.EXEMPTIONS_PREFIXES)
+            and not _est_media_identite(request.path)
         ):
             return redirect(f"{settings.LOGIN_URL}?next={request.path}")
         reponse = self.get_response(request)
@@ -61,7 +76,7 @@ class ForcePasswordChangeMiddleware:
             if (
                 request.path not in autorises
                 and not request.path.startswith("/admin/")
-                and not request.path.startswith("/media/identite/")
+                and not _est_media_identite(request.path)
             ):
                 return redirect("accounts:password_change")
         return self.get_response(request)

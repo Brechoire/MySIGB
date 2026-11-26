@@ -101,10 +101,12 @@ Après une modification de `requirements.txt` :
 
 Le logo est uploadé dans `media/identite/`, dossier ignoré par Git. `Pillow`
 est requis (présent dans `requirements.txt`). En développement, Django sert
-`/media/` lorsque `DEBUG=True` ; en production, le serveur web doit servir
-`MEDIA_ROOT`. Formats acceptés : PNG, JPEG ou WebP, 2 Mo maximum.
-`/media/identite/` est exempté des middlewares de connexion et de changement
-de mot de passe pour rester visible sur la page de connexion.
+`/media/` lorsque `DEBUG=True`. En production, le serveur web doit servir
+**uniquement** `/media/identite/` (et non tout `MEDIA_ROOT`), pour que les
+futurs médias restent protégés par les middlewares. Formats acceptés : PNG,
+JPEG ou WebP, 2 Mo maximum. `/media/identite/` est exempté des middlewares de
+connexion et de changement de mot de passe pour rester visible sur la page de
+connexion ; la traversée `../` est neutralisée.
 
 Après une modification de `package.json` :
 

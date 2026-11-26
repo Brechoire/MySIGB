@@ -10,6 +10,7 @@ from django.test import Client, TestCase, override_settings
 from PIL import Image
 
 from accounts.models import Compte
+from catalogue.models import Notice
 from identite.models import IdentiteReseau
 
 
@@ -157,6 +158,24 @@ class PersonnalisationAccesTest(TestCase):
         )
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "120")
+        self.assertEqual(IdentiteReseau.charger().nom, "MySIGB")
+
+    def test_nom_est_nettoye(self):
+        _superuser().post(
+            "/administration/personnalisation/", {"nom": "  Réseau  "}
+        )
+        self.assertEqual(IdentiteReseau.charger().nom, "Réseau")
+
+    def test_superuser_non_staff_accede_a_la_page(self):
+        compte = Compte.objects.create_user(username="root2")
+        compte.is_superuser = True
+        compte.force_password_change = False
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+        self.assertEqual(
+            client.get("/administration/personnalisation/").status_code, 200
+        )
 
     def test_derniere_modification_est_affichee(self):
         reponse = _superuser().get("/administration/personnalisation/")
@@ -202,6 +221,64 @@ class LogoTest(TestCase):
             },
         )
         self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "image valide")
+        self.assertFalse(IdentiteReseau.charger().logo)
+
+    def test_logo_jpeg_accepte(self):
+        _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau",
+                "logo": _upload("logo.jpg", _image("JPEG"), "image/jpeg"),
+            },
+        )
+        self.assertTrue(IdentiteReseau.charger().logo.name.startswith("identite/"))
+
+    def test_logo_webp_accepte(self):
+        _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau",
+                "logo": _upload("logo.webp", _image("WEBP"), "image/webp"),
+            },
+        )
+        self.assertTrue(IdentiteReseau.charger().logo.name.startswith("identite/"))
+
+    def test_logo_bmp_refuse(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau",
+                "logo": _upload("logo.bmp", _image("BMP"), "image/bmp"),
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertFalse(IdentiteReseau.charger().logo)
+
+    def test_logo_tiff_refuse(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau",
+                "logo": _upload("logo.tiff", _image("TIFF"), "image/tiff"),
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertFalse(IdentiteReseau.charger().logo)
+
+    def test_logo_contenu_invalide_refuse(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau",
+                "logo": SimpleUploadedFile(
+                    "logo.png", b"pas une image", content_type="image/png"
+                ),
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "image valide")
+        self.assertFalse(IdentiteReseau.charger().logo)
 
     def test_logo_trop_volumineux_refuse(self):
         contenu = _grande_image()
@@ -225,7 +302,75 @@ class LogoTest(TestCase):
                 "/administration/personnalisation/",
                 {"nom": "Réseau", "logo": _upload("nouveau.png")},
             )
-        self.assertFalse(IdentiteReseau.charger().logo.storage.exists(ancien))
+        identite = IdentiteReseau.charger()
+        self.assertTrue(identite.logo)
+        self.assertNotEqual(identite.logo.name, ancien)
+        self.assertTrue(identite.logo.storage.exists(identite.logo.name))
+        self.assertFalse(identite.logo.storage.exists(ancien))
+
+    def test_edition_texte_conserve_le_logo(self):
+        client = _superuser()
+        client.post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau", "logo": _upload()},
+        )
+        ancien = IdentiteReseau.charger().logo.name
+        client.post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau renommé", "accroche": "Nouvelle accroche"},
+        )
+        identite = IdentiteReseau.charger()
+        self.assertEqual(identite.nom, "Réseau renommé")
+        self.assertEqual(identite.logo.name, ancien)
+        self.assertTrue(identite.logo.storage.exists(ancien))
+
+    def test_nouveau_logo_et_suppression_le_nouveau_gagne(self):
+        client = _superuser()
+        client.post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau", "logo": _upload("ancien.png")},
+        )
+        ancien = IdentiteReseau.charger().logo.name
+        with self.captureOnCommitCallbacks(execute=True):
+            client.post(
+                "/administration/personnalisation/",
+                {
+                    "nom": "Réseau",
+                    "logo": _upload("nouveau.png"),
+                    "supprimer_logo": "on",
+                },
+            )
+        identite = IdentiteReseau.charger()
+        self.assertTrue(identite.logo)
+        self.assertNotEqual(identite.logo.name, ancien)
+        self.assertTrue(identite.logo.storage.exists(identite.logo.name))
+        self.assertFalse(identite.logo.storage.exists(ancien))
+
+    def test_erreur_validation_ne_montre_pas_le_logo_non_enregistre(self):
+        client = _superuser()
+        client.post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau", "logo": _upload("ancien.png")},
+        )
+        ancien = IdentiteReseau.charger().logo.name
+        reponse = client.post(
+            "/administration/personnalisation/",
+            {"nom": "   ", "logo": _upload("nouveau.png")},
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["identite"].logo.name, ancien)
+        self.assertContains(reponse, ancien)
+        self.assertNotContains(reponse, "nouveau.png")
+        self.assertEqual(IdentiteReseau.charger().logo.name, ancien)
+
+    def test_erreur_sans_logo_n_affiche_pas_d_apercu(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {"nom": "   ", "logo": _upload()},
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotContains(reponse, "Logo actuel")
+        self.assertFalse(IdentiteReseau.charger().logo)
 
     def test_supprimer_logo(self):
         client = _superuser()
@@ -267,14 +412,31 @@ class IdentiteGabaritsTest(TestCase):
             html=True,
         )
         self.assertContains(
+            client.get("/catalogue/exemplaires/"),
+            "<title>Exemplaires - Catalogue - Réseau Test</title>",
+            html=True,
+        )
+        Notice.objects.create(legacy_notice_id=1, titre="Titre test")
+        self.assertContains(
+            client.get("/catalogue/1/"),
+            "<title>Titre test - Catalogue - Réseau Test</title>",
+            html=True,
+        )
+        self.assertContains(
             client.get("/suivi/"),
             "<title>Suivi - Réseau Test</title>",
             html=True,
         )
+        self.assertContains(client.get("/suivi/017-identite-reseau/"), "Suivi - Réseau Test")
         staff = _superuser(username="chef")
         self.assertContains(
             staff.get("/administration/"),
             "<title>Administration — Réseau Test</title>",
+            html=True,
+        )
+        self.assertContains(
+            staff.get("/administration/personnalisation/"),
+            "<title>Personnalisation — Réseau Test</title>",
             html=True,
         )
         self.assertContains(
@@ -296,6 +458,15 @@ class IdentiteGabaritsTest(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertNotContains(reponse, "Gestion de bibliothèque")
         self.assertNotContains(reponse, "Système intégré")
+        self.assertNotContains(reponse, 'name="description"')
+
+    def test_icone_livre_sans_logo(self):
+        identite = _identite()
+        identite.logo = ""
+        identite.save()
+        reponse = _client().get("/")
+        self.assertNotContains(reponse, "/media/identite/")
+        self.assertNotContains(reponse, "<img")
 
     def test_logo_affiche_dans_le_header(self):
         identite = _identite()

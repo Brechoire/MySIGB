@@ -97,3 +97,21 @@ class MediasIdentiteAccessiblesTest(TestCase):
         request = RequestFactory().get("/media/identite/logo.png")
         request.user = Compte(username="agent", force_password_change=True)
         self.assertEqual(middleware(request).status_code, 200)
+
+    def test_traversee_depuis_media_identite_reste_protegee(self):
+        middleware = ConnexionRequiseMiddleware(lambda request: HttpResponse("ok"))
+        request = RequestFactory().get("/media/identite/../autre/fichier.pdf")
+        request.user = AnonymousUser()
+        self.assertEqual(middleware(request).status_code, 302)
+
+    def test_prefixe_similaire_reste_protege(self):
+        middleware = ConnexionRequiseMiddleware(lambda request: HttpResponse("ok"))
+        request = RequestFactory().get("/media/identite2/logo.png")
+        request.user = AnonymousUser()
+        self.assertEqual(middleware(request).status_code, 302)
+
+    def test_traversee_pendant_changement_mdp_reste_protegee(self):
+        middleware = ForcePasswordChangeMiddleware(lambda request: HttpResponse("ok"))
+        request = RequestFactory().get("/media/identite/../autre/fichier.pdf")
+        request.user = Compte(username="agent", force_password_change=True)
+        self.assertEqual(middleware(request).status_code, 302)

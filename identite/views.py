@@ -25,8 +25,11 @@ def personnalisation(request):
         messages.success(request, "Identité du réseau mise à jour.")
         return redirect("identite:personnalisation")
 
+    # Ne pas exposer l'instance liée au formulaire : après une erreur, elle
+    # porte le fichier uploadé non enregistré. Le context processor fournit
+    # l'identité persistée pour le header et l'aperçu.
     return render(
         request,
         "identite/personnalisation.html",
-        {"form": form, "identite": identite},
+        {"form": form},
     )

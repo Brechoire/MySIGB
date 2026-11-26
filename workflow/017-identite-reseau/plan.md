@@ -979,7 +979,8 @@ git commit -m "docs(identite): documenter la personnalisation du réseau"
   Administration, carte dédiée sur `/administration/`.
 - Identité dynamique dans le titre, le header, le footer, l'accueil, la
   connexion, les fiches comptes, le catalogue, le suivi et l'admin Django.
-  Plus aucune occurrence de « MySIGB » dans les gabarits.
+  Plus aucune occurrence de « MySIGB » dans les gabarits utilisateur ; le
+  fallback de l'admin Django est conservé.
 - Header : logo ou icône livre de repli, nom en avant, accroche masquée si
   vide ; footer : description masquée si vide, copyright avec le nom.
 - Tailwind : source `identite/templates`, style du champ fichier, CSS compilé
@@ -1003,3 +1004,35 @@ git commit -m "docs(identite): documenter la personnalisation du réseau"
   bloquant.
 - Tests manuels des droits : superuser 200, staff non-superuser 403, anonyme
   redirigé vers la connexion.
+
+## Relecture finale (après merge)
+
+Trois points importants signalés par le relecteur indépendant, corrigés avec
+tests de régression :
+
+- **Formulaire invalide** : la vue n'expose plus l'instance mutée par le
+  formulaire ; le header et l'aperçu utilisent l'identité persistée du context
+  processor. Tests : aperçu du logo enregistré après erreur, absence d'aperçu
+  quand aucun logo n'est enregistré.
+- **Traversée de l'exemption média** : helper `_est_media_identite()` qui
+  normalise le chemin (`posixpath.normpath` + `unquote`) et dérive le préfixe
+  de `MEDIA_URL`. `/media/identite/../autre` et `/media/identite2/` restent
+  protégés. Documentation : ne servir que `/media/identite/` en production.
+- **Couverture du logo** : ajout des tests JPEG/WebP, BMP/TIFF, contenu
+  invalide, conservation du logo lors d'une édition texte, nouveau logo +
+  suppression, nettoyage de l'ancien fichier, nom trop long en base, nom
+  nettoyé, meta description absente, icône de repli, superuser non-staff,
+  titres Exemplaires/notice/Suivi détail/Personnalisation.
+
+Vérification ciblée : `./env/bin/python manage.py test identite
+accounts.tests_acces.MediasIdentiteAccessiblesTest` → **44/44 OK**.
+
+Minors différés (non bloquants) : suppression du fichier avant l'écriture en
+base (le `on_commit` suffirait), fallback « MySIGB » dans l'admin, message SVG
+peu explicite, variante JPEG « MPO », métadonnées EXIF du logo, double requête
+PK sur la page d'édition, nom du footer sans troncature.
+
+Note : la suite complète est actuellement rouge à cause de modifications non
+commitées d'autres chantiers (018 accessibilité, 019 sécurité comptes) présentes
+dans l'arbre de travail ; elles ne font pas partie de cette demande et n'ont
+pas été commitées.
