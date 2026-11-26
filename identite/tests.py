@@ -1,6 +1,6 @@
 """Tests de l'identité du réseau."""
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import Client, TestCase
 
 from identite.models import IdentiteReseau
 
@@ -30,3 +30,20 @@ class IdentiteReseauModeleTest(TestCase):
 
     def test_str_retourne_le_nom(self):
         self.assertEqual(str(IdentiteReseau(nom="Réseau")), "Réseau")
+
+
+class IdentiteContexteTest(TestCase):
+    def test_context_processor_expose_l_identite(self):
+        identite = IdentiteReseau.charger()
+        identite.nom = "Réseau Test"
+        identite.description = "Description test"
+        identite.save()
+        reponse = Client().get("/comptes/connexion/")
+        self.assertEqual(reponse.context["identite"].nom, "Réseau Test")
+        self.assertContains(reponse, 'name="description"')
+        self.assertContains(reponse, "Description test")
+
+    def test_premier_rendu_cree_l_identite(self):
+        IdentiteReseau.objects.all().delete()
+        Client().get("/comptes/connexion/")
+        self.assertTrue(IdentiteReseau.objects.filter(pk=1).exists())

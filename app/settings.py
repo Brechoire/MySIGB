@@ -72,6 +72,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'app.navigation.navigation',
+                'identite.context_processors.identite',
             ],
         },
     },
@@ -129,6 +130,11 @@ STATIC_URL = 'static/'
 
 # CSS compilé localement (Tailwind + Preline) et fichiers statiques partagés.
 STATICFILES_DIRS = [BASE_DIR / "static"]
+
+# Médias uploadés (logo du réseau). Ignoré par Git ; servi par le serveur web
+# en production et par Django en développement.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
 
 LOGIN_URL = '/comptes/connexion/'
