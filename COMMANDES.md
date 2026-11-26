@@ -77,6 +77,7 @@ Tests ciblés :
 ```bash
 ./env/bin/python manage.py test home
 ./env/bin/python manage.py test home.tests_navigation
+./env/bin/python manage.py test identite
 ./env/bin/python manage.py test catalogue.tests_import
 ```
 
@@ -95,6 +96,15 @@ Après une modification de `requirements.txt` :
 ```bash
 ./env/bin/pip install -r requirements.txt
 ```
+
+### Médias (logo du réseau)
+
+Le logo est uploadé dans `media/identite/`, dossier ignoré par Git. `Pillow`
+est requis (présent dans `requirements.txt`). En développement, Django sert
+`/media/` lorsque `DEBUG=True` ; en production, le serveur web doit servir
+`MEDIA_ROOT`. Formats acceptés : PNG, JPEG ou WebP, 2 Mo maximum.
+`/media/identite/` est exempté des middlewares de connexion et de changement
+de mot de passe pour rester visible sur la page de connexion.
 
 Après une modification de `package.json` :
 
@@ -180,12 +190,15 @@ rm db.sqlite3
 | Changement de mot de passe imposé | Normal si `force_password_change=True` : suivre le formulaire. |
 | `sql/<dump>.sql` introuvable | Le chemin `--source` est relatif à la racine du dépôt ; vérifier `sql/`. |
 | Aucun compte sur l’accueil | Créer un superuser ou lancer `import_pmb_users`. |
+| Logo du réseau absent | Vérifier `media/identite/`, les droits sur `MEDIA_ROOT` et l’exemption de `/media/identite/` ; redémarrer `runserver` après une modification de settings. |
+| Logo refusé à l’upload | Formats PNG/JPEG/WebP uniquement, 2 Mo maximum ; SVG, GIF et BMP sont refusés. |
 | Port 8000 déjà utilisé | `./env/bin/python manage.py runserver 8001` ou arrêter l’autre processus. |
 
 ## 9. Fichiers utiles
 
 - `README.md` : présentation et installation rapide.
 - `AGENTS.md` : conventions et commandes agent.
+- `identite/` : identité du réseau et page de personnalisation superuser.
 - `scripts/README.md` : conventions des scripts d’import autonomes.
 - `workflow/` : plans et changelog (affiché dans `/suivi/`).
 - `docs/sql/` : analyse et mapping PMB.

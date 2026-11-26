@@ -44,6 +44,14 @@ Administration pour le staff). La sidebar est contextuelle : elle change
 selon l'onglet actif et ses groupes sont repliables sans JavaScript. Le
 registre des modules et des liens se trouve dans `app/navigation.py`.
 
+## Personnalisation du réseau
+
+L'identité du réseau (nom, accroche, description, logo) est modifiable depuis
+`/administration/personnalisation/`, réservé aux superusers. Ces valeurs
+remplacent « MySIGB » dans le titre, le header, le footer et les titres de
+pages. Le logo est uploadé dans `media/` (ignoré par Git) ; `Pillow` est requis.
+Sans logo, l'icône livre actuelle est utilisée.
+
 ## Structure
 
 - `COMMANDES.md` : référence des commandes (installation, dev, imports, dépannage)
@@ -52,6 +60,8 @@ registre des modules et des liens se trouve dans `app/navigation.py`.
 - `accounts/` : connexion et comptes agents
 - `catalogue/` : consultation du catalogue
 - `changelog/` : suivi des travaux (`/suivi/`)
+- `identite/` : identité du réseau et page de personnalisation superuser
 - `templates/` : gabarit `base.html` + partials (`header`, `sidebar`, `footer`, `messages`)
 - `assets/css/` : source Tailwind
 - `static/css/` : CSS compilé
+- `media/` : logos uploadés (ignoré par Git)
