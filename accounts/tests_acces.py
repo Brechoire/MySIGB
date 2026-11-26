@@ -1,5 +1,8 @@
-from django.test import TestCase, Client
+from django.contrib.auth.models import AnonymousUser
+from django.http import HttpResponse
+from django.test import Client, RequestFactory, TestCase
 
+from accounts.middleware import ConnexionRequiseMiddleware, ForcePasswordChangeMiddleware
 from accounts.models import Compte
 
 
@@ -74,3 +77,23 @@ class CompteDetailTest(TestCase):
         client = _connecte(username="chef", staff=True)
         reponse = client.get("/comptes/inconnu/")
         self.assertEqual(reponse.status_code, 404)
+
+
+class MediasIdentiteAccessiblesTest(TestCase):
+    def test_logo_accessible_sans_connexion(self):
+        middleware = ConnexionRequiseMiddleware(lambda request: HttpResponse("ok"))
+        request = RequestFactory().get("/media/identite/logo.png")
+        request.user = AnonymousUser()
+        self.assertEqual(middleware(request).status_code, 200)
+
+    def test_autre_media_reste_protege(self):
+        middleware = ConnexionRequiseMiddleware(lambda request: HttpResponse("ok"))
+        request = RequestFactory().get("/media/autre/fichier.pdf")
+        request.user = AnonymousUser()
+        self.assertEqual(middleware(request).status_code, 302)
+
+    def test_logo_accessible_pendant_changement_mdp(self):
+        middleware = ForcePasswordChangeMiddleware(lambda request: HttpResponse("ok"))
+        request = RequestFactory().get("/media/identite/logo.png")
+        request.user = Compte(username="agent", force_password_change=True)
+        self.assertEqual(middleware(request).status_code, 200)

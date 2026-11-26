@@ -163,8 +163,8 @@ MODULES = (
         "id": "administration",
         "label": "Administration",
         "url_name": "home:administration",
-        "views": ("home:administration",),
-        "apps": ("admin",),
+        "views": ("home:administration", "identite:personnalisation"),
+        "apps": ("admin", "identite"),
         "staff_only": True,
         "groupes": (
             {
@@ -174,6 +174,12 @@ MODULES = (
                         "label": "Vue d'ensemble",
                         "url_name": "home:administration",
                         "views": ("home:administration",),
+                    },
+                    {
+                        "label": "Personnalisation",
+                        "url_name": "identite:personnalisation",
+                        "views": ("identite:personnalisation",),
+                        "superuser_only": True,
                     },
                     {
                         "label": "Comptes agents",
@@ -229,6 +235,8 @@ def _module_actif_id(request) -> str | None:
 def _resoudre_module(module: dict, request, module_actif_id: str | None) -> dict | None:
     if module.get("staff_only") and not request.user.is_staff:
         return None
+    if module.get("superuser_only") and not request.user.is_superuser:
+        return None
     try:
         url = reverse(module["url_name"])
     except NoReverseMatch:
@@ -244,6 +252,8 @@ def _resoudre_module(module: dict, request, module_actif_id: str | None) -> dict
 
 def _resoudre_lien(lien: dict, request) -> dict | None:
     if lien.get("staff_only") and not request.user.is_staff:
+        return None
+    if lien.get("superuser_only") and not request.user.is_superuser:
         return None
     if lien.get("a_venir"):
         return {

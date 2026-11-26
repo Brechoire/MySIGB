@@ -4,10 +4,11 @@ from django.test import Client, TestCase
 from accounts.models import Compte
 
 
-def _client(staff=False, username="lecteur"):
+def _client(staff=False, username="lecteur", superuser=False):
     compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
-    compte.is_staff = staff
+    compte.is_staff = staff or superuser
+    compte.is_superuser = superuser
     compte.save()
     client = Client()
     client.force_login(compte)
@@ -137,3 +138,32 @@ class AdministrationNavigationTest(TestCase):
     def test_page_administration_non_staff_redirige(self):
         reponse = _client().get("/administration/")
         self.assertEqual(reponse.status_code, 302)
+
+    def test_superuser_voit_le_lien_personnalisation(self):
+        reponse = _client(
+            staff=True, username="root", superuser=True
+        ).get("/administration/")
+        navigation = reponse.context["navigation"]
+        labels = [
+            lien["label"]
+            for groupe in navigation["sidebar_groupes"]
+            for lien in groupe["liens"]
+        ]
+        self.assertIn("Personnalisation", labels)
+        self.assertEqual(navigation["module_actif"], "administration")
+
+    def test_staff_non_superuser_ne_voit_pas_personnalisation(self):
+        reponse = _client(staff=True).get("/administration/")
+        self.assertNotContains(reponse, "Personnalisation")
+
+    def test_carte_personnalisation_visible_superuser(self):
+        reponse = _client(
+            staff=True, username="root", superuser=True
+        ).get("/administration/")
+        self.assertContains(reponse, 'href="/administration/personnalisation/"')
+
+    def test_carte_personnalisation_masquee_staff(self):
+        reponse = _client(staff=True).get("/administration/")
+        self.assertNotContains(
+            reponse, 'href="/administration/personnalisation/"'
+        )

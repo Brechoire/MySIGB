@@ -1,14 +1,20 @@
 <header class="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur">
     <div class="mx-auto flex max-w-[96rem] flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
         <a href="{% url 'home:index' %}" class="flex min-w-0 items-center gap-3">
+            {% if identite.logo %}
+            <img src="{{ identite.logo.url }}" alt="" class="h-10 w-auto max-w-40 shrink-0 object-contain">
+            {% else %}
             <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
                 <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
                 </svg>
             </span>
-            <span class="leading-tight">
-                <span class="block text-base font-semibold text-gray-900">MySIGB</span>
-                <span class="hidden text-xs text-gray-500 sm:block">Gestion de bibliothèque</span>
+            {% endif %}
+            <span class="min-w-0 leading-tight">
+                <span class="block truncate text-lg font-semibold text-gray-900">{{ identite.nom }}</span>
+                {% if identite.accroche %}
+                <span class="hidden truncate text-xs text-gray-500 sm:block">{{ identite.accroche }}</span>
+                {% endif %}
             </span>
         </a>
 

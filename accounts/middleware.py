@@ -17,7 +17,7 @@ class ConnexionRequiseMiddleware:
     à chaque réponse, connecté ou non.
     """
 
-    EXEMPTIONS_PREFIXES = ("/admin/login", "/static/")
+    EXEMPTIONS_PREFIXES = ("/admin/login", "/static/", "/media/identite/")
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -58,6 +58,10 @@ class ForcePasswordChangeMiddleware:
                 reverse("accounts:password_change_done"),
                 reverse("accounts:logout"),
             }
-            if request.path not in autorises and not request.path.startswith("/admin/"):
+            if (
+                request.path not in autorises
+                and not request.path.startswith("/admin/")
+                and not request.path.startswith("/media/identite/")
+            ):
                 return redirect("accounts:password_change")
         return self.get_response(request)

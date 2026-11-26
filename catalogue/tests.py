@@ -202,9 +202,10 @@ class CatalogueVuesTest(TestCase):
             NoticeCategorie.objects.create(notice=self.notice, categorie=categorie, num_vedette=1)
         with CaptureQueriesContext(connection) as requetes:
             self.client.get("/catalogue/1/")
-        # 7 requêtes attendues : session, utilisateur, notice, 3 préchargements
-        # vides (responsabilités, bulletins, exemplaires) et catégories préchargées.
-        self.assertLessEqual(len(requetes), 7)
+        # 8 requêtes attendues : session, utilisateur, identité du réseau,
+        # notice, 3 préchargements vides (responsabilités, bulletins,
+        # exemplaires) et catégories préchargées.
+        self.assertLessEqual(len(requetes), 8)
 
     def test_liste_exemplaires_recherche_par_code_barres(self):
         Exemplaire.objects.create(legacy_expl_id=1, notice=self.notice, code_barres="000123", cote="R HUGO")
