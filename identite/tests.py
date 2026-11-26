@@ -304,3 +304,16 @@ class IdentiteGabaritsTest(TestCase):
         reponse = _client().get("/")
         self.assertContains(reponse, "/media/identite/logo.png")
         self.assertContains(reponse, "<img")
+
+
+class AdminIdentiteTest(TestCase):
+    def test_login_admin_affiche_le_nom_du_reseau(self):
+        _identite()
+        reponse = Client().get("/admin/login/")
+        self.assertContains(reponse, "Réseau Test")
+        self.assertNotContains(reponse, "Django administration")
+
+    def test_admin_affiche_le_nom_du_reseau(self):
+        _identite()
+        reponse = _superuser().get("/admin/")
+        self.assertContains(reponse, "Réseau Test")
