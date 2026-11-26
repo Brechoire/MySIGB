@@ -41,6 +41,28 @@ def _superuser(username="root"):
     return client
 
 
+def _identite(
+    nom="Réseau Test",
+    accroche="Accroche test",
+    description="Description test",
+):
+    identite = IdentiteReseau.charger()
+    identite.nom = nom
+    identite.accroche = accroche
+    identite.description = description
+    identite.save()
+    return identite
+
+
+def _client(username="lecteur"):
+    compte = Compte.objects.create_user(username=username)
+    compte.force_password_change = False
+    compte.save()
+    client = Client()
+    client.force_login(compte)
+    return client
+
+
 class IdentiteReseauModeleTest(TestCase):
     def test_charger_cree_les_valeurs_par_defaut(self):
         identite = IdentiteReseau.charger()
@@ -220,3 +242,65 @@ class LogoTest(TestCase):
         identite = IdentiteReseau.charger()
         self.assertFalse(identite.logo)
         self.assertFalse(identite.logo.storage.exists(ancien))
+
+
+class IdentiteGabaritsTest(TestCase):
+    def test_titres_et_textes_utilisent_l_identite(self):
+        _identite()
+        anonyme = Client()
+        self.assertContains(
+            anonyme.get("/comptes/connexion/"),
+            "<title>Connexion — Réseau Test</title>",
+            html=True,
+        )
+        self.assertContains(
+            anonyme.get("/comptes/connexion/"), "accéder à Réseau Test"
+        )
+        client = _client()
+        self.assertContains(
+            client.get("/"), "<title>Accueil — Réseau Test</title>", html=True
+        )
+        self.assertContains(client.get("/"), "Bienvenue sur Réseau Test")
+        self.assertContains(
+            client.get("/catalogue/"),
+            "<title>Catalogue - Réseau Test</title>",
+            html=True,
+        )
+        self.assertContains(
+            client.get("/suivi/"),
+            "<title>Suivi - Réseau Test</title>",
+            html=True,
+        )
+        staff = _superuser(username="chef")
+        self.assertContains(
+            staff.get("/administration/"),
+            "<title>Administration — Réseau Test</title>",
+            html=True,
+        )
+        self.assertContains(
+            staff.get("/comptes/lecteur/"),
+            "<title>Fiche de lecteur — Réseau Test</title>",
+            html=True,
+        )
+
+    def test_header_et_footer_utilisent_l_identite(self):
+        _identite()
+        reponse = _client().get("/")
+        for texte in ("Réseau Test", "Accroche test", "Description test"):
+            self.assertContains(reponse, texte)
+        self.assertNotContains(reponse, "MySIGB")
+
+    def test_accroche_et_description_vides_sont_masquees(self):
+        _identite(accroche="", description="")
+        reponse = _client().get("/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotContains(reponse, "Gestion de bibliothèque")
+        self.assertNotContains(reponse, "Système intégré")
+
+    def test_logo_affiche_dans_le_header(self):
+        identite = _identite()
+        identite.logo.name = "identite/logo.png"
+        identite.save()
+        reponse = _client().get("/")
+        self.assertContains(reponse, "/media/identite/logo.png")
+        self.assertContains(reponse, "<img")

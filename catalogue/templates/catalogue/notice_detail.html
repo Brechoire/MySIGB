@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ notice.titre|default:"Notice" }} - Catalogue - MySIGB{% endblock %}
+{% block title %}{{ notice.titre|default:"Notice" }} - Catalogue - {{ identite.nom }}{% endblock %}
 
 {% block content %}
 <p><a href="{% url 'catalogue:index' %}">Retour au catalogue</a></p>
