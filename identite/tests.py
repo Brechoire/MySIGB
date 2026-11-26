@@ -1,9 +1,33 @@
 """Tests de l'identité du réseau."""
+import shutil
+import tempfile
+from io import BytesIO
+
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.test import Client, TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
+from PIL import Image
 
 from accounts.models import Compte
 from identite.models import IdentiteReseau
+
+
+def _image(format="PNG", size=(10, 10)):
+    buffer = BytesIO()
+    Image.new("RGB", size, "blue").save(buffer, format=format)
+    return buffer.getvalue()
+
+
+def _upload(nom="logo.png", contenu=None, content_type="image/png"):
+    return SimpleUploadedFile(nom, contenu or _image(), content_type=content_type)
+
+
+def _grande_image():
+    image = Image.effect_noise((2000, 2000), 100).convert("RGB")
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def _superuser(username="root"):
@@ -115,3 +139,84 @@ class PersonnalisationAccesTest(TestCase):
     def test_derniere_modification_est_affichee(self):
         reponse = _superuser().get("/administration/personnalisation/")
         self.assertContains(reponse, "Dernière modification")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class LogoTest(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(settings.MEDIA_ROOT, ignore_errors=True)
+        super().tearDownClass()
+
+    def test_logo_png_accepte(self):
+        client = _superuser()
+        client.post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau", "logo": _upload()},
+        )
+        identite = IdentiteReseau.charger()
+        self.assertTrue(identite.logo.name.startswith("identite/"))
+        self.assertTrue(identite.logo.storage.exists(identite.logo.name))
+
+    def test_logo_gif_refuse(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau",
+                "logo": _upload("logo.gif", _image("GIF"), "image/gif"),
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "PNG, JPEG ou WebP")
+
+    def test_logo_svg_refuse(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau",
+                "logo": SimpleUploadedFile(
+                    "logo.svg", b"<svg/>", content_type="image/svg+xml"
+                ),
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+
+    def test_logo_trop_volumineux_refuse(self):
+        contenu = _grande_image()
+        self.assertGreater(len(contenu), 2 * 1024 * 1024)
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau", "logo": _upload(contenu=contenu)},
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "2 Mo")
+
+    def test_remplacement_supprime_l_ancien_fichier(self):
+        client = _superuser()
+        client.post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau", "logo": _upload()},
+        )
+        ancien = IdentiteReseau.charger().logo.name
+        with self.captureOnCommitCallbacks(execute=True):
+            client.post(
+                "/administration/personnalisation/",
+                {"nom": "Réseau", "logo": _upload("nouveau.png")},
+            )
+        self.assertFalse(IdentiteReseau.charger().logo.storage.exists(ancien))
+
+    def test_supprimer_logo(self):
+        client = _superuser()
+        client.post(
+            "/administration/personnalisation/",
+            {"nom": "Réseau", "logo": _upload()},
+        )
+        ancien = IdentiteReseau.charger().logo.name
+        with self.captureOnCommitCallbacks(execute=True):
+            client.post(
+                "/administration/personnalisation/",
+                {"nom": "Réseau", "supprimer_logo": "on"},
+            )
+        identite = IdentiteReseau.charger()
+        self.assertFalse(identite.logo)
+        self.assertFalse(identite.logo.storage.exists(ancien))

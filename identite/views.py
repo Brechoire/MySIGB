@@ -15,7 +15,11 @@ def personnalisation(request):
         raise PermissionDenied
 
     identite = IdentiteReseau.charger()
-    form = IdentiteReseauForm(request.POST or None, instance=identite)
+    form = IdentiteReseauForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=identite,
+    )
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Identité du réseau mise à jour.")
