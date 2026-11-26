@@ -25,5 +25,6 @@ urlpatterns = [
     path('catalogue/', include('catalogue.urls')),
     path('suivi/', include('changelog.urls')),
     path('comptes/', include('accounts.urls')),
+    path('administration/', include('identite.urls')),
     path('', include('home.urls')),
 ]

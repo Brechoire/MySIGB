@@ -2,7 +2,19 @@
 from django.core.exceptions import ValidationError
 from django.test import Client, TestCase
 
+from accounts.models import Compte
 from identite.models import IdentiteReseau
+
+
+def _superuser(username="root"):
+    compte = Compte.objects.create_user(username=username, password="Motdepasse123!")
+    compte.is_staff = True
+    compte.is_superuser = True
+    compte.force_password_change = False
+    compte.save()
+    client = Client()
+    client.force_login(compte)
+    return client
 
 
 class IdentiteReseauModeleTest(TestCase):
@@ -47,3 +59,59 @@ class IdentiteContexteTest(TestCase):
         IdentiteReseau.objects.all().delete()
         Client().get("/comptes/connexion/")
         self.assertTrue(IdentiteReseau.objects.filter(pk=1).exists())
+
+
+class PersonnalisationAccesTest(TestCase):
+    def test_superuser_accede_a_la_page(self):
+        reponse = _superuser().get("/administration/personnalisation/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Personnalisation")
+
+    def test_staff_non_superuser_recoit_403(self):
+        compte = Compte.objects.create_user(username="chef")
+        compte.is_staff = True
+        compte.force_password_change = False
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+        self.assertEqual(
+            client.get("/administration/personnalisation/").status_code, 403
+        )
+
+    def test_anonyme_redirige_vers_connexion(self):
+        self.assertRedirects(
+            Client().get("/administration/personnalisation/"),
+            "/comptes/connexion/?next=/administration/personnalisation/",
+        )
+
+    def test_post_valide_met_a_jour_l_identite(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/",
+            {
+                "nom": "Réseau Test",
+                "accroche": "Accroche test",
+                "description": "Description test",
+            },
+        )
+        self.assertRedirects(reponse, "/administration/personnalisation/")
+        identite = IdentiteReseau.charger()
+        self.assertEqual(identite.nom, "Réseau Test")
+        self.assertEqual(identite.accroche, "Accroche test")
+
+    def test_nom_vide_est_refuse(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/", {"nom": "   "}
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(IdentiteReseau.charger().nom, "MySIGB")
+
+    def test_nom_trop_long_est_refuse(self):
+        reponse = _superuser().post(
+            "/administration/personnalisation/", {"nom": "x" * 121}
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "120")
+
+    def test_derniere_modification_est_affichee(self):
+        reponse = _superuser().get("/administration/personnalisation/")
+        self.assertContains(reponse, "Dernière modification")
