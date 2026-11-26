@@ -1,7 +1,8 @@
 """Administration des comptes.
 
-La page de changement de mot de passe de l'admin impose un nouveau
-changement à la prochaine connexion (hygiène après réinitialisation).
+Le changement de mot de passe réactive le forçage via le signal ``pre_save``
+de ``Compte`` (voir ``accounts/models.py``), y compris la page dédiée de
+réinitialisation de l'admin Django.
 """
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
@@ -26,10 +27,3 @@ class CompteAdmin(UserAdmin):
         ("Reprise PMB", {"fields": ("legacy_userid", "legacy_rights", "langue", "force_password_change")}),
     )
     inlines = [PreferencesInline]
-
-    def save_model(self, request, obj, form, change):
-        if change:
-            ancien = Compte.objects.get(pk=obj.pk)
-            if ancien.password != obj.password:
-                obj.force_password_change = True
-        super().save_model(request, obj, form, change)

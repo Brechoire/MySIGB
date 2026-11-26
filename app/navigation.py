@@ -215,6 +215,8 @@ def _navigation_vide() -> dict:
         "module_actif": None,
         "module_actif_label": "",
         "sidebar_groupes": [],
+        "sidebar_groupes_disponibles": [],
+        "sidebar_groupes_a_venir": [],
     }
 
 
@@ -313,13 +315,24 @@ def navigation(request) -> dict:
             ]
             if not liens:
                 continue
+            liens_disponibles = [lien for lien in liens if not lien["a_venir"]]
+            liens_a_venir = [lien for lien in liens if lien["a_venir"]]
             sidebar_groupes.append(
                 {
                     "titre": groupe["titre"],
                     "liens": liens,
-                    "ouvert": any(lien["actif"] for lien in liens),
+                    "liens_disponibles": liens_disponibles,
+                    "liens_a_venir": liens_a_venir,
+                    "ouvert": any(lien["actif"] for lien in liens_disponibles),
                 }
             )
+
+    sidebar_groupes_disponibles = [
+        groupe for groupe in sidebar_groupes if groupe["liens_disponibles"]
+    ]
+    sidebar_groupes_a_venir = [
+        groupe for groupe in sidebar_groupes if groupe["liens_a_venir"]
+    ]
 
     return {
         "navigation": {
@@ -327,5 +340,7 @@ def navigation(request) -> dict:
             "module_actif": module_actif["id"] if module_actif else None,
             "module_actif_label": module_actif["label"] if module_actif else "",
             "sidebar_groupes": sidebar_groupes,
+            "sidebar_groupes_disponibles": sidebar_groupes_disponibles,
+            "sidebar_groupes_a_venir": sidebar_groupes_a_venir,
         }
     }

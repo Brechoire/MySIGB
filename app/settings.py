@@ -13,20 +13,51 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
+from app.env import charger_env
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Charge le fichier .env local s'il existe, sans écraser l'environnement réel.
+charger_env(BASE_DIR / ".env")
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-e=%875rbwb)*kf4kod_ffrr_^*)-xxt-@uk_5mhami7a2=%x0!')
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() == 'true'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY est obligatoire lorsque DJANGO_DEBUG=False."
+        )
+    SECRET_KEY = 'django-insecure-e=%875rbwb)*kf4kod_ffrr_^*)-xxt-@uk_5mhami7a2=%x0!'
+elif not DEBUG and (
+    len(SECRET_KEY) < 50 or SECRET_KEY.startswith(('django-insecure-', 'change-me'))
+):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY doit être une valeur aléatoire d'au moins 50 "
+        "caractères en production."
+    )
 
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost,testserver').split(',')
+ALLOWED_HOSTS = [
+    hote.strip()
+    for hote in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost,testserver'
+    ).split(',')
+    if hote.strip()
+]
+
+_origines_csrf = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '')
+if _origines_csrf:
+    CSRF_TRUSTED_ORIGINS = [
+        origine.strip() for origine in _origines_csrf.split(',') if origine.strip()
+    ]
 
 
 # Application definition
@@ -141,11 +172,52 @@ LOGIN_URL = '/comptes/connexion/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
 
+# Sécurité de production : activée dès que DEBUG=False. Les valeurs restent
+# surchargeables par l'environnement pour les déploiements particuliers.
+if not DEBUG:
+    SECURE_SSL_REDIRECT = (
+        os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'True').strip().lower()
+        == 'true'
+    )
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(
+        os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '31536000')
+    )
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = (
+        os.environ.get('DJANGO_SECURE_HSTS_PRELOAD', 'False').strip().lower()
+        == 'true'
+    )
+    if os.environ.get('DJANGO_BEHIND_PROXY', 'False').strip().lower() == 'true':
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+if DEBUG:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.environ.get('DJANGO_EMAIL_HOST', 'localhost'),
+                'port': int(os.environ.get('DJANGO_EMAIL_PORT', '25')),
+                'username': os.environ.get('DJANGO_EMAIL_USER', ''),
+                'password': os.environ.get('DJANGO_EMAIL_PASSWORD', ''),
+                'use_tls': (
+                    os.environ.get('DJANGO_EMAIL_USE_TLS', 'False').strip().lower()
+                    == 'true'
+                ),
+                'use_ssl': (
+                    os.environ.get('DJANGO_EMAIL_USE_SSL', 'False').strip().lower()
+                    == 'true'
+                ),
+            },
+        },
+    }

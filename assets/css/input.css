@@ -14,13 +14,38 @@
 @plugin "@tailwindcss/forms";
 @import "../../node_modules/preline/theme.css";
 
+/*
+ * Échelle de lecture accessible (RGAA/WCAG).
+ * On agit sur les tokens de texte, pas sur la taille de `html`, pour ne pas
+ * agrandir aussi tous les espacements et largeurs exprimés en rem.
+ */
+@theme {
+  --text-xs: 0.875rem; /* 14 px */
+  --text-xs--line-height: 1.5;
+  --text-sm: 1rem; /* 16 px */
+  --text-sm--line-height: 1.5;
+  --text-base: 1.0625rem; /* 17 px */
+  --text-base--line-height: 1.65;
+  --text-lg: 1.25rem; /* 20 px */
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.375rem; /* 22 px */
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.75rem; /* 28 px */
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 2.125rem; /* 34 px */
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.5rem; /* 40 px */
+  --text-4xl--line-height: 1.15;
+}
+
 @layer base {
   html {
     @apply h-full scroll-smooth;
+    scroll-padding-top: 10rem;
   }
 
   body {
-    @apply min-h-full bg-gray-50 text-gray-900 antialiased;
+    @apply min-h-full bg-gray-50 text-base text-gray-900 antialiased;
   }
 
   h1,
@@ -42,11 +67,34 @@
   }
 
   p {
-    @apply text-gray-600;
+    @apply text-gray-700;
   }
 
+  /* Les liens dans le texte sont soulignés. Les liens de navigation et les
+     cartes ajoutent `no-underline` explicitement. */
   a {
-    @apply font-medium text-blue-700 hover:text-blue-800;
+    @apply font-medium text-blue-700 underline decoration-1 underline-offset-2 hover:text-blue-800;
+    overflow-wrap: break-word;
+  }
+
+  :where(a, button, summary, [tabindex="0"]):focus-visible {
+    outline: 3px solid var(--color-blue-600);
+    outline-offset: 2px;
+  }
+
+  :where(input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-blue-600);
+    outline-offset: 0;
+  }
+
+  main:focus {
+    outline: none;
+  }
+
+  abbr[title] {
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+    cursor: help;
   }
 
   ul {
@@ -62,19 +110,20 @@
   }
 
   dt {
-    @apply text-sm font-medium text-gray-900;
+    @apply text-base font-medium text-gray-900;
   }
 
   dd {
-    @apply text-sm text-gray-600;
+    @apply text-base text-gray-600;
+    overflow-wrap: anywhere;
   }
 
   table {
-    @apply w-full border-collapse text-left text-sm;
+    @apply w-full border-collapse text-left text-base;
   }
 
   caption {
-    @apply mb-2 text-left text-base font-semibold text-gray-900;
+    @apply mb-2 text-left text-lg font-semibold text-gray-900;
   }
 
   th {
@@ -90,11 +139,16 @@
   }
 
   legend {
-    @apply mb-2 text-base font-semibold text-gray-900;
+    @apply mb-2 text-lg font-semibold text-gray-900;
   }
 
   label {
-    @apply block text-sm font-medium text-gray-700;
+    @apply block text-base font-medium text-gray-700;
+  }
+
+  label.required::after {
+    content: " *";
+    @apply font-semibold text-red-700;
   }
 
   input[type="text"],
@@ -105,23 +159,31 @@
   input[type="number"],
   select,
   textarea {
-    @apply mt-1 block w-full rounded-lg border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500;
+    @apply mt-1 block w-full rounded-lg border-gray-500 bg-white px-3 py-2 text-base text-gray-900 shadow-sm focus:border-blue-600 focus:ring-blue-600;
+  }
+
+  input[aria-invalid="true"],
+  select[aria-invalid="true"],
+  textarea[aria-invalid="true"] {
+    @apply border-red-600;
   }
 
   input[type="file"] {
-    @apply mt-1 block w-full text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700 hover:file:bg-blue-100;
+    @apply mt-1 block w-full text-base text-gray-700 file:mr-4 file:min-h-11 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-base file:font-semibold file:text-blue-700 hover:file:bg-blue-100;
   }
 
   .errorlist {
-    @apply mt-1 list-none space-y-1 pl-0 text-sm text-red-600;
+    @apply mt-1 list-none space-y-1 pl-0 text-base text-red-700;
   }
 
   .helptext {
-    @apply block text-xs text-gray-500;
+    @apply block text-sm text-gray-600;
   }
 
   pre {
-    @apply overflow-x-auto rounded-xl bg-gray-900 p-4 text-sm text-gray-100;
+    @apply overflow-x-auto rounded-xl bg-gray-900 p-4 text-base text-gray-100;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   code {
@@ -130,10 +192,17 @@
 
   :not(pre) > code {
     @apply rounded bg-gray-100 px-1.5 py-0.5 text-[0.875em] text-gray-800;
+    overflow-wrap: anywhere;
   }
 
   hr {
     @apply my-6 border-gray-200;
+  }
+
+  .contenu-markdown p,
+  .contenu-markdown li,
+  .contenu-markdown blockquote {
+    max-width: 70ch;
   }
 
   button:not(:disabled),
@@ -142,6 +211,27 @@
   }
 
   button[type="submit"] {
-    @apply inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2;
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-base font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :where(a, button, summary, [tabindex="0"]):focus-visible {
+      outline-color: Highlight;
+    }
   }
 }

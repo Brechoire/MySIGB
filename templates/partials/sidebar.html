@@ -1,46 +1,62 @@
 <nav aria-label="Navigation {{ navigation.module_actif_label }}">
-    <h2 class="sr-only">Navigation {{ navigation.module_actif_label }}</h2>
-    {% for groupe in navigation.sidebar_groupes %}
+    {% for groupe in navigation.sidebar_groupes_disponibles %}
     <details class="group border-b border-gray-100 last:border-0" {% if groupe.ouvert %}open{% endif %}>
-        <summary class="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-base font-semibold text-gray-800 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
             <span class="flex min-w-0 items-center gap-2">
-                <svg class="size-4 shrink-0 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <svg class="size-5 shrink-0 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
                 </svg>
-                <span class="truncate">{{ groupe.titre }}</span>
+                <span class="break-words">{{ groupe.titre }}</span>
             </span>
-            <svg class="size-4 shrink-0 text-gray-400 transition-transform group-open:rotate-90" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+            <svg class="size-5 shrink-0 text-gray-600 transition-transform group-open:rotate-90" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
             </svg>
         </summary>
-        <ul class="mt-1 list-none space-y-0.5 pl-0">
-            {% for lien in groupe.liens %}
+        <ul class="mt-1 list-none space-y-1 pl-0">
+            {% for lien in groupe.liens_disponibles %}
             <li>
-                {% if lien.a_venir %}
-                <span class="flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 pl-8 text-sm text-gray-400" aria-disabled="true">
+                <a href="{{ lien.url }}" class="flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2.5 pl-8 text-base no-underline hover:underline {% if lien.actif %}bg-blue-50 font-medium text-blue-800{% else %}text-gray-700 hover:bg-gray-50 hover:text-gray-900{% endif %}" {% if lien.actif %}aria-current="page"{% endif %}>
                     <span class="flex min-w-0 items-center gap-2">
-                        <span class="size-1.5 shrink-0 rounded-full bg-gray-300" aria-hidden="true"></span>
-                        <span class="truncate">{{ lien.label }}</span>
-                    </span>
-                    <span class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-400">À venir</span>
-                </span>
-                {% else %}
-                <a href="{{ lien.url }}" class="flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 pl-8 text-sm {% if lien.actif %}bg-blue-50 font-medium text-blue-700{% else %}text-gray-600 hover:bg-gray-50 hover:text-gray-900{% endif %}" {% if lien.actif %}aria-current="page"{% endif %}>
-                    <span class="flex min-w-0 items-center gap-2">
-                        <span class="size-1.5 shrink-0 rounded-full {% if lien.actif %}bg-blue-600{% else %}bg-gray-300{% endif %}" aria-hidden="true"></span>
-                        <span class="truncate">{{ lien.label }}</span>
+                        <span class="size-2 shrink-0 rounded-full {% if lien.actif %}bg-blue-700{% else %}bg-gray-400{% endif %}" aria-hidden="true"></span>
+                        <span class="break-words">{{ lien.label }}</span>
                     </span>
                     {% if lien.externe %}
-                    <svg class="size-3.5 shrink-0 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <svg class="size-4 shrink-0 text-gray-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5 19.5 4.5m0 0H8.25m11.25 0v11.25" />
                     </svg>
                     <span class="sr-only">(administration Django)</span>
                     {% endif %}
                 </a>
-                {% endif %}
             </li>
             {% endfor %}
         </ul>
     </details>
     {% endfor %}
+
+    {% if navigation.sidebar_groupes_a_venir %}
+    <details class="group border-t border-gray-200">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-base font-semibold text-gray-800 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+            <span class="break-words">Fonctionnalités à venir</span>
+            <svg class="size-5 shrink-0 text-gray-600 transition-transform group-open:rotate-90" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+            </svg>
+        </summary>
+        <div class="mt-2 space-y-3 pb-2">
+            {% for groupe in navigation.sidebar_groupes_a_venir %}
+            <div>
+                <p class="px-2 text-sm font-semibold text-gray-700">{{ groupe.titre }}</p>
+                <ul class="mt-1 list-none space-y-1 pl-0">
+                    {% for lien in groupe.liens_a_venir %}
+                    <li class="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 pl-8 text-base text-gray-700">
+                        <span class="size-2 shrink-0 rounded-full bg-gray-400" aria-hidden="true"></span>
+                        <span class="break-words">{{ lien.label }}</span>
+                        <span class="ml-auto shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-sm font-medium text-gray-700">À venir</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
 </nav>

@@ -19,6 +19,8 @@ npm run build:css
 # 1.4 Configuration locale
 cp .env.example .env
 # Éditer .env si besoin : DJANGO_SECRET_KEY, DJANGO_DEBUG, DJANGO_ALLOWED_HOSTS
+# Le fichier est chargé automatiquement par app/settings.py.
+chmod 600 .env
 
 # 1.5 Base de données
 ./env/bin/python manage.py migrate
@@ -41,6 +43,13 @@ Notes :
   à partir de `package-lock.json`.
 - Sans `.env`, les valeurs de développement par défaut s’appliquent. Le
   fallback de `SECRET_KEY` ne doit jamais servir en production.
+- En production : `DJANGO_DEBUG=False`, `DJANGO_SECRET_KEY` aléatoire d’au
+  moins 50 caractères, `DJANGO_ALLOWED_HOSTS`, TLS et proxy éventuel
+  (`DJANGO_BEHIND_PROXY=True`, `DJANGO_CSRF_TRUSTED_ORIGINS`). Les cookies
+  sécurisés, HSTS et la redirection HTTPS sont alors activés automatiquement.
+  Vérifier avec `./env/bin/python manage.py check --deploy`.
+- Restreindre les données locales sensibles : `chmod 600 .env db.sqlite3` et
+  le dump PMB dans `sql/`.
 - Ne jamais committer `.env`, `db.sqlite3`, `sql/` ni `node_modules/`.
 
 ## 2. Lancement quotidien
@@ -82,6 +91,11 @@ Tests ciblés :
 ```
 
 La suite complète doit finir par `OK`.
+
+Avant une mise en production, lancer `manage.py check --deploy` avec
+l’environnement de production réel (`DJANGO_DEBUG=False`, secret et hôtes
+définis). Le seul avertissement attendu est `security.W021` si HSTS preload
+n’est pas activé ; ne l’activer qu’après vérification du domaine.
 
 ## 5. Après une modification de modèle
 
@@ -162,7 +176,8 @@ Remarques :
   conseillé.
 - Les secrets PMB ne sont jamais importés : les comptes importés ont un mot
   de passe inutilisable. Un admin doit définir un mot de passe dans `/admin/`
-  avant leur première connexion.
+  avant leur première connexion ; toute réinitialisation admin force un
+  nouveau changement à la connexion suivante.
 - La sortie ne contient que des compteurs agrégés, jamais de données
   personnelles.
 - L’import catalogue complet lit un dump volumineux (plusieurs minutes).

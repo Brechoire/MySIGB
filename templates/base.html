@@ -11,11 +11,11 @@
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body class="flex min-h-full flex-col bg-gray-50 text-gray-900 antialiased">
-    <a href="#contenu" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-blue-700 focus:shadow-lg">Aller au contenu</a>
+    <a href="#contenu" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-base focus:font-semibold focus:text-blue-700 focus:shadow-lg">Aller au contenu</a>
 
     {% include "partials/header.html" %}
 
-    <main id="contenu" class="flex-1">
+    <div class="flex-1">
         <div class="mx-auto flex w-full max-w-[96rem] gap-6 px-4 py-6 sm:px-6 lg:px-8">
             {% if navigation.sidebar_groupes %}
             <aside class="hidden w-64 shrink-0 lg:block">
@@ -28,14 +28,14 @@
             <div class="min-w-0 flex-1">
                 {% if navigation.sidebar_groupes %}
                 <details class="group mb-4 rounded-xl border border-gray-200 bg-white shadow-xs lg:hidden">
-                    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-gray-700 [&::-webkit-details-marker]:hidden">
+                    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-base font-semibold text-gray-700 [&::-webkit-details-marker]:hidden">
                         <span class="flex items-center gap-2">
-                            <svg class="size-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <svg class="size-5 text-gray-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                             </svg>
                             Menu {{ navigation.module_actif_label }}
                         </span>
-                        <svg class="size-4 text-gray-400 transition-transform group-open:rotate-180" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <svg class="size-5 text-gray-600 transition-transform group-open:rotate-180" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                         </svg>
                     </summary>
@@ -45,11 +45,13 @@
                 </details>
                 {% endif %}
 
-                {% include "partials/messages.html" %}
-                {% block content %}{% endblock %}
+                <main id="contenu" tabindex="-1">
+                    {% include "partials/messages.html" %}
+                    {% block content %}{% endblock %}
+                </main>
             </div>
         </div>
-    </main>
+    </div>
 
     {% include "partials/footer.html" %}
 </body>

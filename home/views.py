@@ -19,6 +19,11 @@ def index(request):
     return render(request, "home/index.html", {"comptes": comptes, "stats": stats})
 
 
+def accessibilite(request):
+    """Déclaration d'accessibilité de l'interface métier."""
+    return render(request, "home/accessibilite.html")
+
+
 def robots(request):
     """robots.txt : outil interne, indexation interdite partout."""
     return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")

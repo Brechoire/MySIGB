@@ -5,13 +5,14 @@
 {% block content %}
 <h1>Catalogue</h1>
 
-<form method="get" action="{% url 'catalogue:index' %}">
+<form method="get" action="{% url 'catalogue:index' %}" role="search" aria-label="Recherche dans le catalogue">
     <label for="q">Rechercher par titre ou code</label>
     <input type="search" id="q" name="q" value="{{ q }}">
     <button type="submit">Rechercher</button>
 </form>
 
 {% if page.object_list %}
+<div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs" role="region" aria-label="Liste des notices" tabindex="0">
 <table>
     <caption>{{ page.paginator.count }} notice{{ page.paginator.count|pluralize }}</caption>
     <thead>
@@ -40,16 +41,17 @@
         {% endfor %}
     </tbody>
 </table>
+</div>
 
 {% if page.has_other_pages %}
 <nav aria-label="Pagination">
-    <ul>
+    <ul class="flex list-none flex-wrap items-center gap-4 space-y-0 pl-0">
         {% if page.has_previous %}
-        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}">Page précédente</a></li>
+        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}" class="inline-flex min-h-11 items-center">Page précédente</a></li>
         {% endif %}
-        <li>Page {{ page.number }} / {{ page.paginator.num_pages }}</li>
+        <li><span aria-current="page">Page {{ page.number }} / {{ page.paginator.num_pages }}</span></li>
         {% if page.has_next %}
-        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}">Page suivante</a></li>
+        <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}" class="inline-flex min-h-11 items-center">Page suivante</a></li>
         {% endif %}
     </ul>
 </nav>
@@ -58,5 +60,5 @@
 <p>Aucune notice ne correspond à la recherche.</p>
 {% endif %}
 
-<p><a href="{% url 'catalogue:exemplaires' %}">Consulter les exemplaires</a></p>
+<p><a href="{% url 'catalogue:exemplaires' %}" class="inline-flex min-h-11 items-center">Consulter les exemplaires</a></p>
 {% endblock %}

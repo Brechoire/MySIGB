@@ -24,6 +24,13 @@ cp .env.example .env
 
 Ouvrir http://127.0.0.1:8000/
 
+> `.env` est chargé automatiquement par `app/settings.py` s'il existe, sans
+> écraser les variables déjà exportées. En production, définir
+> `DJANGO_DEBUG=False`, une `DJANGO_SECRET_KEY` aléatoire d'au moins 50
+> caractères et `DJANGO_ALLOWED_HOSTS`, puis lancer
+> `./env/bin/python manage.py check --deploy`. Restreindre les permissions :
+> `chmod 600 .env db.sqlite3`.
+
 > Référence complète et ordonnée (imports PMB, tests, watch CSS, dépannage) :
 > [`COMMANDES.md`](COMMANDES.md).
 

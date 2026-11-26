@@ -26,9 +26,10 @@ def _est_media_identite(path: str) -> bool:
 class ConnexionRequiseMiddleware:
     """Exige une connexion partout + anti-indexation systématique.
 
-    Exemptions : pages de connexion/déconnexion, robots.txt, identification
-    admin, fichiers statiques (dev). Le header ``X-Robots-Tag`` est ajouté
-    à chaque réponse, connecté ou non.
+    Exemptions : pages de connexion/déconnexion, robots.txt, déclaration
+    d'accessibilité, identification admin, fichiers statiques (dev) et médias
+    d'identité. Le header ``X-Robots-Tag`` est ajouté à chaque réponse,
+    connecté ou non.
     """
 
     EXEMPTIONS_PREFIXES = ("/admin/login", "/static/")
@@ -41,6 +42,7 @@ class ConnexionRequiseMiddleware:
             reverse("accounts:login"),
             reverse("accounts:logout"),
             reverse("robots"),
+            reverse("home:accessibilite"),
             "/admin/logout/",
         }
 
@@ -51,14 +53,22 @@ class ConnexionRequiseMiddleware:
             and not request.path.startswith(self.EXEMPTIONS_PREFIXES)
             and not _est_media_identite(request.path)
         ):
-            return redirect(f"{settings.LOGIN_URL}?next={request.path}")
+            reponse = redirect(f"{settings.LOGIN_URL}?next={request.path}")
+            reponse["X-Robots-Tag"] = "noindex, nofollow"
+            return reponse
         reponse = self.get_response(request)
         reponse["X-Robots-Tag"] = "noindex, nofollow"
         return reponse
 
 
 class ForcePasswordChangeMiddleware:
-    """Impose le changement de mot de passe quand le compte l'exige."""
+    """Impose le changement de mot de passe quand le compte l'exige.
+
+    Seuls le changement de mot de passe lui-même, la déconnexion et les
+    ressources statiques restent accessibles. L'admin Django n'est plus
+    exempté en bloc : un staff avec ``force_password_change`` doit d'abord
+    changer son mot de passe.
+    """
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -72,10 +82,12 @@ class ForcePasswordChangeMiddleware:
                 reverse("accounts:password_change"),
                 reverse("accounts:password_change_done"),
                 reverse("accounts:logout"),
+                reverse("admin:logout"),
+                reverse("home:accessibilite"),
             }
             if (
                 request.path not in autorises
-                and not request.path.startswith("/admin/")
+                and not request.path.startswith("/static/")
                 and not _est_media_identite(request.path)
             ):
                 return redirect("accounts:password_change")

@@ -3,7 +3,7 @@
 {% block title %}{{ notice.titre|default:"Notice" }} - Catalogue - {{ identite.nom }}{% endblock %}
 
 {% block content %}
-<p><a href="{% url 'catalogue:index' %}">Retour au catalogue</a></p>
+<p><a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center">Retour au catalogue</a></p>
 
 <h1>{{ notice.titre|default:"(sans titre)" }}</h1>
 {% if notice.titre_complement %}<p>{{ notice.titre_complement }}</p>{% endif %}
@@ -12,10 +12,10 @@
 
 <h2>Notice</h2>
 <dl>
-    <dt>Identifiant PMB</dt><dd>{{ notice.legacy_notice_id }}</dd>
-    <dt>Code type PMB</dt><dd>{{ notice.typdoc|default:"—" }}</dd>
+    <dt>Identifiant <abbr title="PhpMyBibli">PMB</abbr></dt><dd>{{ notice.legacy_notice_id }}</dd>
+    <dt>Code type <abbr title="PhpMyBibli">PMB</abbr></dt><dd>{{ notice.typdoc|default:"—" }}</dd>
     <dt>Année</dt><dd>{{ notice.annee|default:"—" }}</dd>
-    <dt>Code (ISBN/ISSN)</dt><dd>{{ notice.code|default:"—" }}</dd>
+    <dt>Code (<abbr title="International Standard Book Number">ISBN</abbr>/<abbr title="International Standard Serial Number">ISSN</abbr>)</dt><dd>{{ notice.code|default:"—" }}</dd>
     <dt>Éditeur</dt><dd>{{ notice.editeur_1|default:"—" }}{% if notice.editeur_2 %} ; {{ notice.editeur_2 }}{% endif %}</dd>
     <dt>Collection</dt><dd>{{ notice.collection|default:"—" }}{% if notice.sous_collection %} ; {{ notice.sous_collection }}{% endif %}</dd>
     <dt>Mention d'édition</dt><dd>{{ notice.mention_edition|default:"—" }}</dd>
@@ -37,6 +37,7 @@
 
 <h2>Auteurs</h2>
 {% if notice.responsabilites.all %}
+<div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs" role="region" aria-label="Auteurs de la notice" tabindex="0">
 <table>
     <caption>Auteurs de la notice</caption>
     <thead>
@@ -52,6 +53,7 @@
         {% endfor %}
     </tbody>
 </table>
+</div>
 {% else %}
 <p>Aucun auteur renseigné.</p>
 {% endif %}
@@ -69,6 +71,7 @@
 
 <h2>Exemplaires</h2>
 {% if notice.exemplaires.all %}
+<div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs" role="region" aria-label="Exemplaires de la notice" tabindex="0">
 <table>
     <caption>Exemplaires de la notice</caption>
     <thead>
@@ -94,12 +97,14 @@
         {% endfor %}
     </tbody>
 </table>
+</div>
 {% else %}
 <p>Aucun exemplaire rattaché.</p>
 {% endif %}
 
 {% if notice.bulletins.all %}
 <h2>Bulletins</h2>
+<div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs" role="region" aria-label="Bulletins de périodique" tabindex="0">
 <table>
     <caption>Bulletins de périodique</caption>
     <thead>
@@ -116,5 +121,6 @@
         {% endfor %}
     </tbody>
 </table>
+</div>
 {% endif %}
 {% endblock %}

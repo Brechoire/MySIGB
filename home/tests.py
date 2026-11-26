@@ -20,7 +20,7 @@ def _stats_vides():
 
 
 class AccueilUtilisateursTest(TestCase):
-    def test_accueil_liste_les_comptes_en_cartes(self):
+    def test_accueil_liste_les_comptes_en_tableau(self):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
         Compte.objects.create_user(username="pmb_api")
         reponse = _client_connecte().get("/")
@@ -28,7 +28,8 @@ class AccueilUtilisateursTest(TestCase):
         self.assertContains(reponse, "jdupont")
         self.assertContains(reponse, "pmb_api")
         self.assertContains(reponse, "Jeanne")
-        self.assertContains(reponse, "<article")
+        self.assertContains(reponse, "<table")
+        self.assertContains(reponse, "Liste des comptes enregistrés")
 
     def test_accueil_affiche_les_initiales(self):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")

@@ -92,6 +92,24 @@ class ServiceRendreMarkdownTest(TestCase):
     def test_texte_vide_retourne_chaine_vide(self):
         self.assertEqual(rendre_markdown(""), "")
 
+    def test_tableaux_markdown_ont_des_entetes_de_colonne(self):
+        html = rendre_markdown("| A | B |\n|---|---|\n| 1 | 2 |\n")
+        self.assertIn('<th scope="col">A</th>', html)
+        self.assertIn('<th scope="col">B</th>', html)
+
+    def test_titres_anglais_portent_leur_langue(self):
+        html = rendre_markdown("## Goal\n\nTexte.\n")
+        self.assertIn('<h2 lang="en">Goal</h2>', html)
+
+    def test_tableaux_markdown_sont_scrollables_au_clavier(self):
+        html = rendre_markdown("| A | B |\n|---|---|\n| 1 | 2 |\n")
+        self.assertIn('class="overflow-x-auto"', html)
+        self.assertIn('tabindex="0"', html)
+
+    def test_tableaux_markdown_ont_une_legende(self):
+        html = rendre_markdown("| A | B |\n|---|---|\n| 1 | 2 |\n")
+        self.assertIn("<caption>Tableau de données</caption>", html)
+
 
 class ChangelogMarkdownVuesTest(TestCase):
     def test_detail_rend_markdown_interprete(self):

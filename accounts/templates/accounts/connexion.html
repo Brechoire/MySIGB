@@ -6,12 +6,20 @@
 <div class="mx-auto max-w-md">
     <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
         <h1>Connexion</h1>
-        <p class="mt-1 text-sm">Identifiez-vous pour accéder à {{ identite.nom }}.</p>
+        <p class="mt-1 text-base text-gray-700">Identifiez-vous pour accéder à {{ identite.nom }}.</p>
+        <p class="mt-4 text-sm text-gray-700">Les champs marqués d'un astérisque (*) sont obligatoires.</p>
         <form method="post" class="mt-6 space-y-4">
             {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div class="rounded-lg border border-red-300 bg-red-50 p-4" role="alert">
+                {{ form.non_field_errors }}
+            </div>
+            {% endif %}
             <fieldset>
                 <legend class="sr-only">Identifiez-vous</legend>
-                {{ form.as_p }}
+                {% for field in form %}
+                {% include "partials/champ_formulaire.html" with field=field %}
+                {% endfor %}
             </fieldset>
             <button type="submit" class="w-full">Se connecter</button>
         </form>

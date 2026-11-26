@@ -3,8 +3,8 @@
 {% block title %}{{ plan.titre }} - Suivi - {{ identite.nom }}{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl">
-    <p><a href="{% url 'changelog:index' %}">Retour au suivi</a></p>
+<div class="contenu-markdown max-w-4xl">
+    <p><a href="{% url 'changelog:index' %}" class="inline-flex min-h-11 items-center">Retour au suivi</a></p>
 
     {% if plan.contenu_html %}
     {{ plan.contenu_html|safe }}

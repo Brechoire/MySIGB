@@ -14,7 +14,7 @@ Règles de reprise (sécurité + RGPD) :
 """
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 
@@ -185,6 +185,26 @@ class Preferences(models.Model):
 
     def __str__(self) -> str:
         return f"Préférences de {self.compte}"
+
+
+@receiver(pre_save, sender=Compte)
+def reactiver_forcage_si_mot_de_passe_change(sender, instance, **kwargs):
+    """Réactive le changement imposé dès que le hash du mot de passe change.
+
+    Couvre la vue dédiée, la réinitialisation par l'admin Django et les
+    scripts : aucun chemin ne doit laisser un mot de passe connu de l'admin
+    sans obligation de le changer. La vue ``MotDePasseChangeView`` remet
+    ensuite le drapeau à ``False`` après un changement réussi.
+    """
+    if kwargs.get("raw") or not instance.pk:
+        return
+    ancien = (
+        sender.objects.filter(pk=instance.pk)
+        .values_list("password", flat=True)
+        .first()
+    )
+    if ancien is not None and ancien != instance.password:
+        instance.force_password_change = True
 
 
 @receiver(post_save, sender=Compte)

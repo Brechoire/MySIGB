@@ -33,6 +33,18 @@ class AccesRestreintTest(TestCase):
         reponse = Client().get("/admin/login/")
         self.assertEqual(reponse.status_code, 200)
 
+    def test_staff_force_ne_contourne_pas_admin(self):
+        compte = Compte.objects.create_user(username="chef", password="Secret123!")
+        compte.force_password_change = True
+        compte.is_staff = True
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+
+        reponse = client.get("/admin/")
+
+        self.assertRedirects(reponse, "/comptes/mot-de-passe/")
+
     def test_robots_public_et_interdit_tout(self):
         reponse = Client().get("/robots.txt")
         self.assertEqual(reponse.status_code, 200)
@@ -40,6 +52,11 @@ class AccesRestreintTest(TestCase):
 
     def test_entete_anti_indexation(self):
         reponse = Client().get("/comptes/connexion/")
+        self.assertEqual(reponse["X-Robots-Tag"], "noindex, nofollow")
+
+    def test_redirection_anonyme_porte_anti_indexation(self):
+        reponse = Client().get("/")
+        self.assertEqual(reponse.status_code, 302)
         self.assertEqual(reponse["X-Robots-Tag"], "noindex, nofollow")
 
 

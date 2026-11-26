@@ -3,11 +3,14 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.views import PasswordChangeView
 from django.shortcuts import get_object_or_404, render
 
+from accounts.forms import MotDePasseChangeForm
 from accounts.models import Compte, Preferences
 
 
 class MotDePasseChangeView(PasswordChangeView):
     """Changement de mot de passe qui lève le forçage une fois réussi."""
+
+    form_class = MotDePasseChangeForm
 
     def form_valid(self, form):
         reponse = super().form_valid(form)

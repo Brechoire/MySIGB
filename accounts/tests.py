@@ -11,6 +11,7 @@ from django.contrib import admin
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase, Client
+from django.urls import reverse
 
 DUMP_FICTIF = """-- MariaDB dump fictif
 CREATE TABLE `users` (
@@ -85,6 +86,30 @@ class CompteModeleTest(TestCase):
         from accounts.models import Compte
         compte = Compte(username="jdupont", first_name="Jeanne")
         self.assertEqual(compte.initiales, "J")
+
+    def test_changement_de_mot_de_passe_reactive_le_forcage(self):
+        from accounts.models import Compte
+        compte = Compte.objects.create_user(username="jdupont", password="Secret123!")
+        compte.force_password_change = False
+        compte.save(update_fields=["force_password_change"])
+
+        compte.set_password("Nouveau-Secret456!")
+        compte.save()
+
+        compte.refresh_from_db()
+        self.assertTrue(compte.force_password_change)
+
+    def test_sauvegarde_sans_changement_de_mot_de_passe_ne_force_pas(self):
+        from accounts.models import Compte
+        compte = Compte.objects.create_user(username="jdupont", password="Secret123!")
+        compte.force_password_change = False
+        compte.save(update_fields=["force_password_change"])
+
+        compte.first_name = "Jeanne"
+        compte.save()
+
+        compte.refresh_from_db()
+        self.assertFalse(compte.force_password_change)
 
 
 class ImportPmbUsersTest(TestCase):
@@ -194,6 +219,26 @@ class ConnexionVuesTest(TestCase):
         compte.refresh_from_db()
         self.assertFalse(compte.force_password_change)
 
+    def test_nouveau_mot_de_passe_doit_differer_de_lancien(self):
+        from accounts.models import Compte
+        compte = Compte.objects.create_user(username="jdupont", password="Secret123!")
+        compte.force_password_change = True
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+
+        reponse = client.post("/comptes/mot-de-passe/", {
+            "old_password": "Secret123!",
+            "new_password1": "Secret123!",
+            "new_password2": "Secret123!",
+        })
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "différent")
+        compte.refresh_from_db()
+        self.assertTrue(compte.force_password_change)
+        self.assertTrue(compte.check_password("Secret123!"))
+
     def test_deconnexion_en_post(self):
         from accounts.models import Compte
         compte = Compte.objects.create_user(username="jdupont", password="Secret123!")
@@ -209,3 +254,28 @@ class CompteAdminTest(TestCase):
     def test_compte_enregistre_dans_ladmin(self):
         from accounts.models import Compte
         self.assertIn(Compte, admin.site._registry)
+
+    def test_reinitialisation_admin_force_le_changement(self):
+        from accounts.models import Compte
+        admin_user = Compte.objects.create_superuser(
+            username="admin", password="Admin-Secret123!"
+        )
+        admin_user.force_password_change = False
+        admin_user.save(update_fields=["force_password_change"])
+        cible = Compte.objects.create_user(username="jdupont", password="Secret123!")
+        cible.force_password_change = False
+        cible.save(update_fields=["force_password_change"])
+
+        client = Client()
+        client.force_login(admin_user)
+        url = reverse("admin:auth_user_password_change", args=[cible.pk])
+        reponse = client.post(url, {
+            "password1": "Nouveau-Secret456!",
+            "password2": "Nouveau-Secret456!",
+            "usable_password": "true",
+        })
+
+        self.assertEqual(reponse.status_code, 302)
+        cible.refresh_from_db()
+        self.assertTrue(cible.force_password_change)
+        self.assertTrue(cible.check_password("Nouveau-Secret456!"))

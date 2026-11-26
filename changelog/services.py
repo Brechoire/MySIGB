@@ -3,6 +3,8 @@ from pathlib import Path
 
 import markdown as _markdown
 from django.conf import settings
+from markdown.extensions import Extension
+from markdown.treeprocessors import Treeprocessor, etree
 
 NOM_PLAN_VALIDE = re.compile(r"^[0-9]{3}-[a-z0-9-]+$")
 NUMERO_COURT_VALIDE = re.compile(r"^[0-9]{3}$")
@@ -33,10 +35,111 @@ def _lire_titre(fichier: Path, defaut: str) -> str:
     return defaut
 
 
+TITRES_ANGLAIS = frozenset(
+    {
+        "Architecture",
+        "Common Rationalizations",
+        "Debugging Integration",
+        "Execution Handoff",
+        "File Structure",
+        "Final Rule",
+        "Global Constraints",
+        "Goal",
+        "Good Tests",
+        "Interfaces",
+        "Overview",
+        "Plan Document Header",
+        "Red Flags",
+        "Review Focus",
+        "Self-Review",
+        "Step Granularity",
+        "Task Structure",
+        "Tasks",
+        "Tech Stack",
+        "The Iron Law",
+        "The Rule",
+        "Verification",
+        "Verification Checklist",
+        "When Stuck",
+        "When to Use",
+    }
+)
+
+
+class _EntetesTableaux(Treeprocessor):
+    """Ajoute légende, `scope="col"` et scroll clavier aux tableaux Markdown."""
+
+    def _traiter(self, parent, dernier_titre=None):
+        for index, enfant in enumerate(list(parent)):
+            if enfant.tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                dernier_titre = "".join(enfant.itertext()).strip() or dernier_titre
+            elif enfant.tag == "table":
+                if enfant.find("caption") is None:
+                    legende = etree.Element("caption")
+                    legende.text = (
+                        f"Tableau : {dernier_titre}"
+                        if dernier_titre
+                        else "Tableau de données"
+                    )
+                    enfant.insert(0, legende)
+                for entete in enfant.iter("th"):
+                    entete.set("scope", "col")
+                parent.remove(enfant)
+                conteneur = etree.Element("div")
+                conteneur.set("class", "overflow-x-auto")
+                conteneur.set("role", "region")
+                conteneur.set(
+                    "aria-label",
+                    f"Tableau : {dernier_titre}"
+                    if dernier_titre
+                    else "Tableau de données",
+                )
+                conteneur.set("tabindex", "0")
+                conteneur.append(enfant)
+                parent.insert(index, conteneur)
+            else:
+                dernier_titre = self._traiter(enfant, dernier_titre)
+        return dernier_titre
+
+    def run(self, root):
+        self._traiter(root)
+        return root
+
+
+class _LangueTitres(Treeprocessor):
+    """Déclare la langue des titres de plan rédigés en anglais."""
+
+    def run(self, root):
+        for titre in root.iter():
+            if titre.tag not in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                continue
+            texte = "".join(titre.itertext()).strip()
+            if texte in TITRES_ANGLAIS:
+                titre.set("lang", "en")
+        return root
+
+
+class _AccessibiliteMarkdownExtension(Extension):
+    def extendMarkdown(self, md):
+        md.treeprocessors.register(
+            _EntetesTableaux(md),
+            "entetes_tableaux",
+            5,
+        )
+        md.treeprocessors.register(
+            _LangueTitres(md),
+            "langue_titres",
+            4,
+        )
+
+
 def rendre_markdown(texte: str) -> str:
     if not texte or not texte.strip():
         return ""
-    return _markdown.markdown(texte, extensions=["fenced_code", "tables"])
+    return _markdown.markdown(
+        texte,
+        extensions=["fenced_code", "tables", _AccessibiliteMarkdownExtension()],
+    )
 
 
 def list_plans(base_dir=None) -> list[dict]:

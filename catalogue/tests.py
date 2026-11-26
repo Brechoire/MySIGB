@@ -224,5 +224,7 @@ class CatalogueVuesTest(TestCase):
     def test_lien_catalogue_present_header_et_footer(self):
         reponse = self.client.get("/")
         contenu = reponse.content.decode()
-        self.assertEqual(contenu.count('href="/catalogue/"'), 2)
+        # Le header, le footer et les accès rapides de l'accueil pointent
+        # vers le catalogue.
+        self.assertGreaterEqual(contenu.count('href="/catalogue/"'), 2)
 

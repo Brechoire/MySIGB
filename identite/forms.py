@@ -12,6 +12,8 @@ FORMATS_LOGO = {"PNG", "JPEG", "WEBP"}
 
 
 class IdentiteReseauForm(forms.ModelForm):
+    required_css_class = "required"
+
     supprimer_logo = forms.BooleanField(
         label="Supprimer le logo actuel",
         required=False,

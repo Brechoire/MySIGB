@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Déclaration d'accessibilité — {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-prose space-y-6">
+    <header>
+        <h1>Déclaration d'accessibilité</h1>
+        <p class="mt-2 text-base text-gray-700">
+            Cette interface est en cours de mise en conformité avec le
+            <abbr title="Référentiel général d'amélioration de l'accessibilité">RGAA</abbr>
+            4.1.2 (niveau AA) et les
+            <abbr title="Web Content Accessibility Guidelines">WCAG</abbr>
+            2.2 (niveau AA).
+        </p>
+    </header>
+
+    <section aria-labelledby="etat-conformite">
+        <h2 id="etat-conformite">État de conformité</h2>
+        <p class="mt-2 text-base text-gray-700">
+            Un audit complet sera réalisé à l'issue des corrections. La présente
+            déclaration sera mise à jour avec le taux de conformité, la liste des
+            non-conformités éventuelles et la date de l'audit.
+        </p>
+    </section>
+
+    <section aria-labelledby="mesures-accessibilite">
+        <h2 id="mesures-accessibilite">Mesures mises en place</h2>
+        <ul class="mt-2">
+            <li>Langue française déclarée sur toutes les pages.</li>
+            <li>Lien d'évitement vers le contenu principal.</li>
+            <li>Navigation clavier et indication de la page active.</li>
+            <li>Contrastes renforcés et taille de texte confortable.</li>
+            <li>Formulaires étiquetés et erreurs associées aux champs.</li>
+            <li>Tableaux de données avec en-têtes et légendes.</li>
+            <li>Respect du réglage système de réduction des animations.</li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="signaler-probleme">
+        <h2 id="signaler-probleme">Signaler un problème</h2>
+        <p class="mt-2 text-base text-gray-700">
+            Si vous rencontrez un obstacle pour accéder à un contenu ou utiliser
+            une fonctionnalité, contactez l'administrateur de votre réseau en
+            précisant la page concernée et la difficulté rencontrée.
+        </p>
+    </section>
+
+    <p class="text-sm text-gray-700">
+        Dernière mise à jour : {% now "d/m/Y" %}.
+    </p>
+</div>
+{% endblock %}
