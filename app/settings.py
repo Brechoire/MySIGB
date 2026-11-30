@@ -59,6 +59,10 @@ if _origines_csrf:
         origine.strip() for origine in _origines_csrf.split(',') if origine.strip()
     ]
 
+# Les pages véhiculent des secrets (mots de passe) : le navigateur ne doit
+# jamais joindre l'URL complète en Referer vers un site tiers.
+SECURE_REFERRER_POLICY = "same-origin"
+
 
 # Application definition
 
@@ -131,7 +135,10 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
     },
     {
+        # Minimum exigé par la politique MySIGB : 8 caractères.
+        # Explicite (et non implicite) pour ne pas dépendre du défaut Django.
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 8},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
@@ -194,30 +201,22 @@ if not DEBUG:
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# Noms de réglages Django standards (l'ancienne clé maison MAILERS était
+# ignorée par Django : le backend console prévu en dev ne s'appliquait pas).
 
 if DEBUG:
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-        },
-    }
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 else:
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': os.environ.get('DJANGO_EMAIL_HOST', 'localhost'),
-                'port': int(os.environ.get('DJANGO_EMAIL_PORT', '25')),
-                'username': os.environ.get('DJANGO_EMAIL_USER', ''),
-                'password': os.environ.get('DJANGO_EMAIL_PASSWORD', ''),
-                'use_tls': (
-                    os.environ.get('DJANGO_EMAIL_USE_TLS', 'False').strip().lower()
-                    == 'true'
-                ),
-                'use_ssl': (
-                    os.environ.get('DJANGO_EMAIL_USE_SSL', 'False').strip().lower()
-                    == 'true'
-                ),
-            },
-        },
-    }
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = os.environ.get('DJANGO_EMAIL_HOST', 'localhost')
+    EMAIL_PORT = int(os.environ.get('DJANGO_EMAIL_PORT', '25'))
+    EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('DJANGO_EMAIL_PASSWORD', '')
+    EMAIL_USE_TLS = (
+        os.environ.get('DJANGO_EMAIL_USE_TLS', 'False').strip().lower()
+        == 'true'
+    )
+    EMAIL_USE_SSL = (
+        os.environ.get('DJANGO_EMAIL_USE_SSL', 'False').strip().lower()
+        == 'true'
+    )

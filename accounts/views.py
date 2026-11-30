@@ -2,13 +2,22 @@
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.views import PasswordChangeView
 from django.shortcuts import get_object_or_404, render
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 
 from accounts.forms import MotDePasseChangeForm
 from accounts.models import Compte, Preferences
 
 
+@method_decorator(never_cache, name="dispatch")
 class MotDePasseChangeView(PasswordChangeView):
-    """Changement de mot de passe qui lève le forçage une fois réussi."""
+    """Changement de mot de passe qui lève le forçage une fois réussi.
+
+    ``never_cache`` : la page véhicule des secrets et des données
+    personnelles (``data-*``) — elle ne doit jamais finir dans le cache
+    disque du navigateur, notamment sur poste partagé. La vue mère applique
+    déjà ``sensitive_post_parameters``, ``csrf_protect`` et ``login_required``.
+    """
 
     form_class = MotDePasseChangeForm
 

@@ -306,6 +306,46 @@ class MotDePasseDynamiqueTest(TestCase):
         self.assertContains(reponse, "trop court")
         self.assertContains(reponse, "data-checklist")
 
+    def test_mot_de_passe_7_caracteres_refuse_8_caracteres_exige(self):
+        reponse = self._client_connecte().post("/comptes/mot-de-passe/", {
+            "old_password": "Secret123!",
+            "new_password1": "Jz8!kq2",
+            "new_password2": "Jz8!kq2",
+        })
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "au minimum 8 caract")
+
+    def test_mot_de_passe_8_caracteres_valide_accepte(self):
+        from accounts.models import Compte
+        compte = Compte.objects.create_user(username="courte", password="Secret123!")
+        compte.force_password_change = False
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+        reponse = client.post("/comptes/mot-de-passe/", {
+            "old_password": "Secret123!",
+            "new_password1": "Jz8!kq2m",
+            "new_password2": "Jz8!kq2m",
+        })
+        self.assertEqual(reponse.status_code, 302)
+        compte.refresh_from_db()
+        self.assertTrue(compte.check_password("Jz8!kq2m"))
+
+    def test_page_mot_de_passe_non_mise_en_cache(self):
+        reponse = self._client_connecte().get("/comptes/mot-de-passe/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn("no-store", reponse["Cache-Control"])
+
+    def test_referrer_policy_same_origin(self):
+        reponse = self._client_connecte().get("/comptes/mot-de-passe/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.headers.get("Referrer-Policy"), "same-origin")
+
+    def test_reglage_email_utilise_les_cles_django(self):
+        from django.conf import settings
+        self.assertTrue(hasattr(settings, "EMAIL_BACKEND"))
+        self.assertFalse(hasattr(settings, "MAILERS"))
+
 
 class CompteAdminTest(TestCase):
     def test_compte_enregistre_dans_ladmin(self):
