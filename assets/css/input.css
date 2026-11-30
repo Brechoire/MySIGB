@@ -312,11 +312,74 @@
     @apply bg-green-600;
   }
 
+  /*
+   * Rendu des plans du suivi (Markdown assaini, HTML généré en Python).
+   * Classes émises par `changelog/services.py` : `section-plan`, `tache`,
+   * `tache-faite`, `tache-a-faire`, `case`, `etat-tache`. Styles propres
+   * (pas de dépendance aux utilitaires détectés dans les gabarits).
+   */
+  .contenu-markdown .section-plan {
+    @apply mt-6 rounded-xl border border-gray-200 bg-gray-50 p-5 sm:p-6;
+  }
+
+  .contenu-markdown .section-plan > :first-child {
+    @apply mt-0;
+  }
+
+  .contenu-markdown li + li {
+    @apply mt-1.5;
+  }
+
+  .contenu-markdown ul > li::marker {
+    @apply font-bold text-blue-700;
+  }
+
+  .contenu-markdown :not(pre) > code {
+    @apply border border-gray-200;
+  }
+
+  .contenu-markdown li.tache {
+    list-style-type: none;
+  }
+
+  .contenu-markdown .case {
+    @apply mr-2 inline-flex size-5 shrink-0 translate-y-0.5 items-center justify-center rounded-md border-2 border-gray-500 bg-white;
+  }
+
+  .contenu-markdown .tache-faite .case {
+    @apply border-blue-700 bg-blue-700 text-white;
+  }
+
+  .contenu-markdown .tache-faite .case::after {
+    content: "✓";
+    @apply text-sm font-bold leading-none;
+  }
+
+  .contenu-markdown .etat-tache {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   @media (forced-colors: active) {
     .regle-valide [data-icone],
     .regle-invalide [data-icone],
     .regle-attente [data-icone] {
       border: 1px solid ButtonText;
+    }
+
+    .contenu-markdown .case {
+      border: 2px solid ButtonText;
+    }
+
+    .contenu-markdown .tache-faite .case {
+      background: Highlight;
     }
   }
 }

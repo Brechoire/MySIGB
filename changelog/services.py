@@ -5,6 +5,7 @@ import markdown as _markdown
 import nh3
 from django.conf import settings
 from markdown.extensions import Extension
+from markdown.extensions.toc import TocExtension
 from markdown.treeprocessors import Treeprocessor, etree
 
 NOM_PLAN_VALIDE = re.compile(r"^[0-9]{3}-[a-z0-9-]+$")
@@ -120,6 +121,78 @@ class _LangueTitres(Treeprocessor):
         return root
 
 
+class _CasesACocher(Treeprocessor):
+    """Rend les cases des todolists (`- [x]` / `- [ ]`) en pastilles CSS.
+
+    Remplace le marqueur textuel par une pastille décorative (`aria-hidden`) suivie
+    d'une mention d'état réservée aux lecteurs d'écran ; le texte du `<li>` reste
+    le libellé. Pas de `<input>` : `nh3` le supprimerait et une case désactivée
+    n'apporte rien au clavier.
+    """
+
+    _MARQUEUR = re.compile(r"^\[([ xX])\]\s*")
+
+    def run(self, root):
+        for puce in root.iter("li"):
+            # Liste serrée : marqueur dans le texte du <li> ; liste lâche :
+            # marqueur dans le texte du premier <p> enfant.
+            conteneur = puce
+            texte = puce.text or ""
+            correspondance = self._MARQUEUR.match(texte)
+            if not correspondance and len(puce) and puce[0].tag == "p":
+                conteneur = puce[0]
+                texte = conteneur.text or ""
+                correspondance = self._MARQUEUR.match(texte)
+            if not correspondance:
+                continue
+            cochee = correspondance.group(1).lower() == "x"
+            puce.set("class", "tache " + ("tache-faite" if cochee else "tache-a-faire"))
+            reste = texte[correspondance.end() :]
+            conteneur.text = ""
+            etat = etree.Element("span")
+            etat.set("class", "etat-tache")
+            etat.text = "Tâche effectuée : " if cochee else "Tâche à faire : "
+            etat.tail = reste
+            pastille = etree.Element("span")
+            pastille.set("class", "case")
+            pastille.set("aria-hidden", "true")
+            # Insertion en tête pour conserver l'ordre même si l'élément
+            # contient déjà des enfants (code, lien, sous-liste...).
+            conteneur.insert(0, etat)
+            conteneur.insert(0, pastille)
+        return root
+
+
+class _SectionsPlans(Treeprocessor):
+    """Regroupe chaque section `h2` dans un conteneur carte.
+
+    Le titre et le contenu qui suit (jusqu'au prochain `h1`/`h2`) sont déplacés
+    dans un `<div class=\"section-plan\">` labellisé par le titre quand `toc` lui
+    a donné un `id`. Exécuté après `toc` (priorité inférieure).
+    """
+
+    def run(self, root):
+        section = None
+        for enfant in list(root):
+            if enfant.tag == "h1":
+                section = None
+            elif enfant.tag == "h2":
+                section = etree.Element("div")
+                section.set("class", "section-plan")
+                identifiant = enfant.get("id")
+                if identifiant:
+                    section.set("role", "region")
+                    section.set("aria-labelledby", identifiant)
+                index = list(root).index(enfant)
+                root.remove(enfant)
+                section.append(enfant)
+                root.insert(index, section)
+            elif section is not None:
+                root.remove(enfant)
+                section.append(enfant)
+        return root
+
+
 class _AccessibiliteMarkdownExtension(Extension):
     def extendMarkdown(self, md):
         md.treeprocessors.register(
@@ -132,40 +205,82 @@ class _AccessibiliteMarkdownExtension(Extension):
             "langue_titres",
             4,
         )
+        md.treeprocessors.register(
+            _CasesACocher(md),
+            "cases_a_cocher",
+            3,
+        )
+        md.treeprocessors.register(
+            _SectionsPlans(md),
+            "sections_plans",
+            2,
+        )
 
 
 # Allowlist nh3 : tags par défaut de nh3, attributs restreints à ceux produits
 # par le Markdown (liens, images, code) et par nos treeprocessors d'accessibilité
-# (conteneur de tableau scrollable au clavier, langue des titres, portées).
-# Tout le reste (script, style, iframe, form, on*, ...) est supprimé.
+# (conteneur de tableau scrollable au clavier, langue des titres, portées, ancres
+# `toc`, cartes de section, cases des todolists).
+# Tout le reste (script, style, iframe, form, input, on*, ...) est supprimé.
+# Note : `input` et `section` ne sont pas émis justement parce que nh3 les
+# supprimerait ; les cases et les cartes utilisent `span`/`div` + CSS dédié.
 _ATTRIBUTS_AUTORISES = {
     "a": {"href", "title"},
     "code": {"class"},
-    "div": {"aria-label", "class", "role", "tabindex"},
-    "h1": {"lang"},
-    "h2": {"lang"},
-    "h3": {"lang"},
-    "h4": {"lang"},
-    "h5": {"lang"},
-    "h6": {"lang"},
+    "div": {"aria-label", "aria-labelledby", "class", "role", "tabindex"},
+    "h1": {"id", "lang"},
+    "h2": {"id", "lang"},
+    "h3": {"id", "lang"},
+    "h4": {"id", "lang"},
+    "h5": {"id", "lang"},
+    "h6": {"id", "lang"},
     "img": {"alt", "src", "title"},
+    "li": {"class"},
+    "span": {"aria-hidden", "class"},
     "td": {"colspan", "rowspan"},
     "th": {"scope"},
 }
 
 
-def rendre_markdown(texte: str) -> str:
+def _convertir(texte: str, sommaire: bool = False):
+    """Convertit le Markdown et assainit le HTML ; avec `sommaire`, renvoie
+    aussi la table des matières (`toc_tokens` aplatie : niveau, ancre, libellé)."""
     if not texte or not texte.strip():
-        return ""
-    html = _markdown.markdown(
-        texte,
-        extensions=["fenced_code", "tables", _AccessibiliteMarkdownExtension()],
+        return ("", []) if sommaire else ""
+    convertisseur = _markdown.Markdown(
+        extensions=["fenced_code", "tables", TocExtension(), _AccessibiliteMarkdownExtension()]
     )
+    html = convertisseur.convert(texte)
     # Python-Markdown laisse passer le HTML brut : on neutralise scripts,
     # gestionnaires d'événements et balises actives, tout en conservant les
     # attributs ajoutés par nos treeprocessors (tableaux accessibles, langue
-    # des titres, coloration des blocs de code).
-    return nh3.clean(html, attributes=_ATTRIBUTS_AUTORISES)
+    # des titres, ancres, cartes de section, cases, coloration des blocs).
+    propre = nh3.clean(html, attributes=_ATTRIBUTS_AUTORISES)
+    if not sommaire:
+        return propre
+    entrees = []
+
+    def _aplatir(noeuds):
+        for noeud in noeuds:
+            entrees.append(
+                {"niveau": noeud["level"], "ancre": noeud["id"], "libelle": noeud["name"]}
+            )
+            _aplatir(noeud.get("children", []))
+
+    _aplatir(convertisseur.toc_tokens)
+    return propre, entrees
+
+
+def rendre_markdown(texte: str) -> str:
+    return _convertir(texte)
+
+
+def rendre_markdown_avec_sommaire(texte: str) -> tuple[str, list[dict]]:
+    """Variante pour la page détail : HTML assaini + sommaire (niveau, ancre, libellé)."""
+    resultat = _convertir(texte, sommaire=True)
+    if isinstance(resultat, str):
+        return resultat, []
+    return resultat
 
 
 def list_plans(base_dir=None) -> list[dict]:

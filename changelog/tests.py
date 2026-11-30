@@ -1,10 +1,16 @@
+import re
 import tempfile
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client, override_settings
 
-from changelog.services import list_plans, get_plan, rendre_markdown
+from changelog.services import (
+    get_plan,
+    list_plans,
+    rendre_markdown,
+    rendre_markdown_avec_sommaire,
+)
 
 
 def _client_connecte():
@@ -86,8 +92,8 @@ class ChangelogVuesTest(TestCase):
 class ServiceRendreMarkdownTest(TestCase):
     def test_convertit_titre_et_section(self):
         html = rendre_markdown("# Bonjour\n\n## Demande\n\nTest.\n")
-        self.assertIn("<h1>Bonjour</h1>", html)
-        self.assertIn("<h2>Demande</h2>", html)
+        self.assertIn('<h1 id="bonjour">Bonjour</h1>', html)
+        self.assertIn('<h2 id="demande">Demande</h2>', html)
 
     def test_texte_vide_retourne_chaine_vide(self):
         self.assertEqual(rendre_markdown(""), "")
@@ -99,7 +105,7 @@ class ServiceRendreMarkdownTest(TestCase):
 
     def test_titres_anglais_portent_leur_langue(self):
         html = rendre_markdown("## Goal\n\nTexte.\n")
-        self.assertIn('<h2 lang="en">Goal</h2>', html)
+        self.assertIn('<h2 id="goal" lang="en">Goal</h2>', html)
 
     def test_tableaux_markdown_sont_scrollables_au_clavier(self):
         html = rendre_markdown("| A | B |\n|---|---|\n| 1 | 2 |\n")
@@ -153,7 +159,7 @@ class ChangelogMarkdownVuesTest(TestCase):
             with override_settings(BASE_DIR=Path(tmp)):
                 reponse = _client_connecte().get("/suivi/001-premier/")
             self.assertEqual(reponse.status_code, 200)
-            self.assertContains(reponse, "<h2>Demande</h2>", html=True)
+            self.assertContains(reponse, '<h2 id="demande">Demande</h2>', html=True)
 
     def test_pied_de_page_contient_lien_suivi(self):
         reponse = _client_connecte().get("/")
@@ -161,3 +167,97 @@ class ChangelogMarkdownVuesTest(TestCase):
         contenu = reponse.content.decode()
         self.assertIn("<footer", contenu)
         self.assertIn("/suivi/", contenu)
+
+
+class ServiceCasesACocherTest(TestCase):
+    def test_case_cochee_rendue_en_pastille(self):
+        html = rendre_markdown("- [x] Dépendances installées.\n")
+        self.assertNotIn("[x]", html)
+        self.assertIn('class="tache tache-faite"', html)
+        self.assertIn('<span aria-hidden="true" class="case"></span>', html)
+        self.assertIn("Tâche effectuée", html)
+
+    def test_case_non_cochee_rendue_en_pastille(self):
+        html = rendre_markdown("- [ ] Prochaine étape.\n")
+        self.assertNotIn("[ ]", html)
+        self.assertIn('class="tache tache-a-faire"', html)
+        self.assertIn("Tâche à faire", html)
+
+    def test_puce_ordinaire_inchangee(self):
+        html = rendre_markdown("- Simple puce.\n")
+        self.assertNotIn("tache", html)
+        self.assertIn("Simple puce", html)
+
+
+class ServiceSommaireTest(TestCase):
+    def test_sommaire_renvoie_entrees_ordonnees(self):
+        html, sommaire = rendre_markdown_avec_sommaire(
+            "# Titre\n\n## Demande\n\nTexte.\n\n## Objectif\n\nTexte.\n"
+        )
+        self.assertIn('<h2 id="demande">Demande</h2>', html)
+        self.assertEqual(
+            [(e["niveau"], e["ancre"]) for e in sommaire],
+            [(1, "titre"), (2, "demande"), (2, "objectif")],
+        )
+        self.assertEqual(sommaire[1]["libelle"], "Demande")
+
+    def test_texte_vide_renvoie_sommaire_vide(self):
+        html, sommaire = rendre_markdown_avec_sommaire("")
+        self.assertEqual(html, "")
+        self.assertEqual(sommaire, [])
+
+
+class ServiceSectionsPlansTest(TestCase):
+    def test_sections_h2_regroupees_en_cartes_labellisees(self):
+        html = rendre_markdown("## Demande\n\nTexte.\n\n## Objectif\n\nTexte.\n")
+        self.assertIn(
+            '<div aria-labelledby="demande" class="section-plan" role="region">', html
+        )
+        self.assertIn('aria-labelledby="objectif"', html)
+        self.assertEqual(html.count("section-plan"), 2)
+
+    def test_contenu_avant_premier_h2_reste_hors_carte(self):
+        html = rendre_markdown("Intro.\n\n## Demande\n\nTexte.\n")
+        self.assertTrue(html.index("Intro.") < html.index("section-plan"))
+
+
+class ServiceNouvellesConstructionsSecuriteTest(TestCase):
+    def test_neutralise_attaque_dans_todolist_et_titres(self):
+        html = rendre_markdown(
+            "## Titre <img src=x onerror=evil()>\n\n"
+            "- [x] Fait <a href=https://example.org onclick=evil()>lien</a>\n"
+        )
+        self.assertNotIn("onerror", html)
+        self.assertNotIn("onclick", html)
+        self.assertNotIn("<input", html)
+        self.assertNotIn("<section", html)
+        self.assertIn("tache-faite", html)
+        self.assertIn("section-plan", html)
+
+    def test_plans_versionnes_gardent_cases_et_sommaire_sains(self):
+        for plan in list_plans():
+            with self.subTest(plan=plan["nom"]):
+                detail = get_plan(plan["nom"])
+                html, sommaire = rendre_markdown_avec_sommaire(detail.get("contenu", ""))
+                self.assertNotIn("<script", html.lower())
+                self.assertNotIn(" onerror=", html.lower())
+                self.assertNotIn(" onclick=", html.lower())
+                hors_code = re.sub(r"<pre.*?</pre>", "", html, flags=re.DOTALL)
+                # Les mentions `- [x]` / `- [ ]` citées en code inline (ex. dans
+                # la prose) ne sont pas des todolists : on les ignore aussi.
+                hors_code = re.sub(r"<code.*?</code>", "", hors_code, flags=re.DOTALL)
+                self.assertNotIn("[x]", hors_code)
+                self.assertNotIn("[ ]", hors_code)
+                for entree in sommaire:
+                    self.assertRegex(entree["ancre"], r"^[a-z0-9_-]+$")
+
+
+class ChangelogDetailSommaireVuesTest(TestCase):
+    def test_detail_affiche_sommaire_et_cases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _creer_plan(Path(tmp) / "workflow", "001-premier", "Premier suivi")
+            with override_settings(BASE_DIR=Path(tmp)):
+                reponse = _client_connecte().get("/suivi/001-premier/")
+            self.assertEqual(reponse.status_code, 200)
+            self.assertContains(reponse, "Sommaire du plan")
+            self.assertContains(reponse, 'href="#demande"')
