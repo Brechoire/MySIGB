@@ -90,7 +90,7 @@
             <div class="max-w-2xl">
                 <h2 id="comptes-titre">Comptes enregistrés</h2>
                 <p class="mt-1 text-base text-gray-700">
-                    Annuaire des agents et comptes techniques.{% if user.is_staff %} Cliquez sur « Voir la fiche » pour le détail.{% endif %}
+                    {% if user.is_staff %}Annuaire des agents et comptes techniques. Cliquez sur « Voir la fiche » pour le détail.{% else %}L'annuaire détaillé des comptes est réservé aux administrateurs.{% endif %}
                 </p>
             </div>
             <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-base font-medium text-blue-800 ring-1 ring-inset ring-blue-200">
@@ -98,6 +98,7 @@
             </span>
         </div>
 
+        {% if user.is_staff %}
         <dl class="mt-4 flex flex-wrap gap-x-6 gap-y-2 space-y-0 text-base text-gray-700">
             <div class="flex items-center gap-2">
                 <dt class="font-medium text-gray-900">Comptes</dt>
@@ -117,6 +118,9 @@
             </div>
         </dl>
 
+        {% endif %}
+
+        {% if user.is_staff %}
         {% if comptes %}
         <details class="group mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
             <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-5 py-4 text-base font-semibold text-gray-900 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
@@ -201,6 +205,7 @@
             <h3 class="mt-4">Aucun compte enregistré</h3>
             <p class="mt-1 text-base text-gray-700">Les comptes créés apparaîtront ici.</p>
         </div>
+        {% endif %}
         {% endif %}
     </section>
 </div>

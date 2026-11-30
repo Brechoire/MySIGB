@@ -88,6 +88,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.middleware.LimitationTentativesMiddleware',
     'accounts.middleware.ConnexionRequiseMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -178,6 +179,15 @@ MEDIA_ROOT = BASE_DIR / "media"
 LOGIN_URL = '/comptes/connexion/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+
+# Limitation des tentatives sur les portes d'authentification (middleware
+# accounts.middleware.LimitationTentativesMiddleware : clé = adresse IP,
+# réponse 429 + Retry-After). Le cache par défaut est local au processus :
+# suffisant en dev (runserver), prévoir un cache partagé (Redis/Memcached)
+# en production multi-workers.
+RATELIMIT_CONNEXION = os.environ.get('DJANGO_RATELIMIT_CONNEXION', '5/5m')
+RATELIMIT_MOT_DE_PASSE = os.environ.get('DJANGO_RATELIMIT_MOT_DE_PASSE', '10/5m')
+RATELIMIT_ADMIN = os.environ.get('DJANGO_RATELIMIT_ADMIN', '5/5m')
 
 # Sécurité de production : activée dès que DEBUG=False. Les valeurs restent
 # surchargeables par l'environnement pour les déploiements particuliers.

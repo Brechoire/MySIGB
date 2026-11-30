@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 import markdown as _markdown
+import nh3
 from django.conf import settings
 from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor, etree
@@ -133,13 +134,38 @@ class _AccessibiliteMarkdownExtension(Extension):
         )
 
 
+# Allowlist nh3 : tags par défaut de nh3, attributs restreints à ceux produits
+# par le Markdown (liens, images, code) et par nos treeprocessors d'accessibilité
+# (conteneur de tableau scrollable au clavier, langue des titres, portées).
+# Tout le reste (script, style, iframe, form, on*, ...) est supprimé.
+_ATTRIBUTS_AUTORISES = {
+    "a": {"href", "title"},
+    "code": {"class"},
+    "div": {"aria-label", "class", "role", "tabindex"},
+    "h1": {"lang"},
+    "h2": {"lang"},
+    "h3": {"lang"},
+    "h4": {"lang"},
+    "h5": {"lang"},
+    "h6": {"lang"},
+    "img": {"alt", "src", "title"},
+    "td": {"colspan", "rowspan"},
+    "th": {"scope"},
+}
+
+
 def rendre_markdown(texte: str) -> str:
     if not texte or not texte.strip():
         return ""
-    return _markdown.markdown(
+    html = _markdown.markdown(
         texte,
         extensions=["fenced_code", "tables", _AccessibiliteMarkdownExtension()],
     )
+    # Python-Markdown laisse passer le HTML brut : on neutralise scripts,
+    # gestionnaires d'événements et balises actives, tout en conservant les
+    # attributs ajoutés par nos treeprocessors (tableaux accessibles, langue
+    # des titres, coloration des blocs de code).
+    return nh3.clean(html, attributes=_ATTRIBUTS_AUTORISES)
 
 
 def list_plans(base_dir=None) -> list[dict]:

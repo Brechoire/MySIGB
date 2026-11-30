@@ -5,11 +5,13 @@ La SIGB est un outil interne : toutes les pages exigent une connexion
 toutes les réponses portent ``X-Robots-Tag: noindex, nofollow``.
 """
 import posixpath
+import re
 from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
-from django.shortcuts import redirect
-from django.urls import reverse
+from django.shortcuts import redirect, render
+from django.urls import NoReverseMatch, reverse
+from django_ratelimit.core import is_ratelimited
 
 
 def _est_media_identite(path: str) -> bool:
@@ -90,5 +92,66 @@ class ForcePasswordChangeMiddleware:
                 and not request.path.startswith("/static/")
                 and not _est_media_identite(request.path)
             ):
-                return redirect("accounts:password_change")
+                reponse = redirect("accounts:password_change")
+                reponse["X-Robots-Tag"] = "noindex, nofollow"
+                return reponse
+        return self.get_response(request)
+
+
+_DUREES_PERIODE = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+
+
+def _delai_renvoi(taux: str) -> int:
+    """Convertit un taux ``N[/M][s|m|h|d]`` en secondes pour ``Retry-After``."""
+    correspondance = re.fullmatch(r"\d+/(\d*)([smhd])", (taux or "").strip())
+    if not correspondance:
+        return 300
+    quantite = int(correspondance.group(1)) if correspondance.group(1) else 1
+    return quantite * _DUREES_PERIODE[correspondance.group(2)]
+
+
+class LimitationTentativesMiddleware:
+    """Ralentit le brute-force sur les portes d'authentification.
+
+    POST uniquement, clé = adresse IP, seuils configurables
+    (``RATELIMIT_CONNEXION``, ``RATELIMIT_MOT_DE_PASSE``, ``RATELIMIT_ADMIN``) :
+    au-delà, réponse 429 avec gabarit FR et ``Retry-After``. Le compteur est
+    incrémenté avant la vue, y compris pour les tentatives en échec.
+    """
+
+    PORTES = (
+        ("accounts:login", "RATELIMIT_CONNEXION", "connexion"),
+        ("accounts:password_change", "RATELIMIT_MOT_DE_PASSE", "mot-de-passe"),
+        ("admin:login", "RATELIMIT_ADMIN", "admin-login"),
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self._chemins = None
+
+    def _resoudre_chemins(self):
+        if self._chemins is None:
+            chemins = []
+            for nom_vue, reglage, groupe in self.PORTES:
+                try:
+                    chemins.append((reverse(nom_vue), reglage, groupe))
+                except NoReverseMatch:
+                    continue
+            self._chemins = chemins
+        return self._chemins
+
+    def __call__(self, request):
+        if request.method == "POST":
+            for chemin, reglage, groupe in self._resoudre_chemins():
+                if request.path == chemin:
+                    taux = getattr(settings, reglage, "10/5m")
+                    if is_ratelimited(
+                        request, group=groupe, key="ip",
+                        rate=taux, method="POST", increment=True,
+                    ):
+                        reponse = render(request, "429.html", status=429)
+                        reponse["Retry-After"] = str(_delai_renvoi(taux))
+                        reponse["X-Robots-Tag"] = "noindex, nofollow"
+                        return reponse
+                    break
         return self.get_response(request)

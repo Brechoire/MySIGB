@@ -209,6 +209,7 @@ rm db.sqlite3
 | Aucun compte sur l’accueil | Créer un superuser ou lancer `import_pmb_users`. |
 | Logo du réseau absent | Vérifier `media/identite/`, les droits sur `MEDIA_ROOT` et l’exemption de `/media/identite/` ; redémarrer `runserver` après une modification de settings. |
 | Logo refusé à l’upload | Formats PNG/JPEG/WebP uniquement, 2 Mo maximum ; SVG, GIF et BMP sont refusés. |
+| Page « Trop de tentatives » (429) | Protection anti-brute-force (connexion, mot de passe, `/admin/login/`, clé = IP). Patienter (header `Retry-After`), puis réessayer. Seuils via `DJANGO_RATELIMIT_CONNEXION`, `DJANGO_RATELIMIT_MOT_DE_PASSE`, `DJANGO_RATELIMIT_ADMIN` (ex. `5/5m`). En production multi-workers, prévoir un cache partagé (Redis/Memcached) au lieu du cache local par processus. |
 | Port 8000 déjà utilisé | `./env/bin/python manage.py runserver 8001` ou arrêter l’autre processus. |
 
 ## 9. Fichiers utiles

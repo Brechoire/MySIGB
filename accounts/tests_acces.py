@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.http import HttpResponse
-from django.test import Client, RequestFactory, TestCase
+from django.test import Client, RequestFactory, TestCase, override_settings
 
 from accounts.middleware import ConnexionRequiseMiddleware, ForcePasswordChangeMiddleware
 from accounts.models import Compte
@@ -58,6 +59,82 @@ class AccesRestreintTest(TestCase):
         reponse = Client().get("/")
         self.assertEqual(reponse.status_code, 302)
         self.assertEqual(reponse["X-Robots-Tag"], "noindex, nofollow")
+
+    def test_redirection_forcage_porte_anti_indexation(self):
+        compte = Compte.objects.create_user(username="chef", password="Secret123!")
+        compte.force_password_change = True
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+        reponse = client.get("/admin/")
+        self.assertEqual(reponse.status_code, 302)
+        self.assertEqual(reponse["X-Robots-Tag"], "noindex, nofollow")
+
+
+class LimitationTentativesTest(TestCase):
+    """Brute-force ralenti sur les 3 portes (429 + Retry-After, sans log de secret)."""
+
+    def setUp(self):
+        cache.clear()
+        self.compte = Compte.objects.create_user(username="victime", password="Secret123!")
+        self.compte.force_password_change = False
+        self.compte.save()
+
+    def tearDown(self):
+        cache.clear()
+
+    @override_settings(RATELIMIT_CONNEXION="3/m")
+    def test_connexion_bloquee_apres_trop_de_tentatives(self):
+        client = Client()
+        for _ in range(3):
+            reponse = client.post("/comptes/connexion/", {
+                "username": "victime", "password": "mauvais",
+            })
+            self.assertEqual(reponse.status_code, 200)
+        reponse = client.post("/comptes/connexion/", {
+            "username": "victime", "password": "mauvais",
+        })
+        self.assertEqual(reponse.status_code, 429)
+        self.assertIn("Retry-After", reponse)
+        self.assertContains(reponse, "Trop de tentatives", status_code=429)
+        self.assertTrue(self.compte.check_password("Secret123!"))
+
+    @override_settings(RATELIMIT_MOT_DE_PASSE="3/m")
+    def test_mot_de_passe_bloque_apres_trop_de_tentatives(self):
+        client = Client()
+        client.force_login(self.compte)
+        donnees = {
+            "old_password": "mauvais",
+            "new_password1": "Nouveau-Secret456!",
+            "new_password2": "Nouveau-Secret456!",
+        }
+        for _ in range(3):
+            reponse = client.post("/comptes/mot-de-passe/", donnees)
+            self.assertEqual(reponse.status_code, 200)
+        reponse = client.post("/comptes/mot-de-passe/", donnees)
+        self.assertEqual(reponse.status_code, 429)
+        self.assertIn("Retry-After", reponse)
+        self.assertTrue(self.compte.check_password("Secret123!"))
+
+    @override_settings(RATELIMIT_ADMIN="3/m")
+    def test_admin_login_bloque_apres_trop_de_tentatives(self):
+        client = Client()
+        for _ in range(3):
+            reponse = client.post("/admin/login/", {
+                "username": "victime", "password": "mauvais", "next": "/admin/",
+            })
+            self.assertEqual(reponse.status_code, 200)
+        reponse = client.post("/admin/login/", {
+            "username": "victime", "password": "mauvais", "next": "/admin/",
+        })
+        self.assertEqual(reponse.status_code, 429)
+
+    def test_connexion_normale_non_bloquee_sous_le_seuil(self):
+        client = Client()
+        reponse = client.post("/comptes/connexion/", {
+            "username": "victime", "password": "Secret123!",
+        })
+        self.assertEqual(reponse.status_code, 302)
 
 
 class CompteDetailTest(TestCase):

@@ -111,6 +111,41 @@ class ServiceRendreMarkdownTest(TestCase):
         self.assertIn("<caption>Tableau de données</caption>", html)
 
 
+class ServiceRendreMarkdownSecuriteTest(TestCase):
+    def test_neutralise_script_et_gestionnaires_evenements(self):
+        html = rendre_markdown(
+            '<script>alert(1)</script>\n\n'
+            '<img src="x" onerror="alert(2)">\n\n'
+            '<a href="https://example.org" onclick="evil()">lien</a>\n'
+        )
+        self.assertNotIn("<script", html)
+        self.assertNotIn("onerror", html)
+        self.assertNotIn("onclick", html)
+        self.assertIn("lien", html)
+
+    def test_conserve_tableaux_accessibles_coloration_et_langue(self):
+        html = rendre_markdown(
+            "# Architecture\n\n"
+            "| A | B |\n|---|---|\n| 1 | 2 |\n\n"
+            "```python\nprint(1)\n```\n"
+        )
+        self.assertIn('role="region"', html)
+        self.assertIn('aria-label="Tableau : Architecture"', html)
+        self.assertIn('tabindex="0"', html)
+        self.assertIn('scope="col"', html)
+        self.assertIn('class="language-python"', html)
+        self.assertIn('lang="en"', html)
+
+    def test_plans_versionnes_sans_html_actif(self):
+        for plan in list_plans():
+            with self.subTest(plan=plan["nom"]):
+                detail = get_plan(plan["nom"])
+                html = rendre_markdown(detail.get("contenu", ""))
+                self.assertNotIn("<script", html.lower())
+                self.assertNotIn(" onerror=", html.lower())
+                self.assertNotIn(" onclick=", html.lower())
+
+
 class ChangelogMarkdownVuesTest(TestCase):
     def test_detail_rend_markdown_interprete(self):
         with tempfile.TemporaryDirectory() as tmp:

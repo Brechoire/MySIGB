@@ -6,15 +6,22 @@ from accounts.models import Compte
 
 
 def index(request):
-    """Page d'accueil : présentation + annuaire des comptes enregistrés."""
-    comptes = list(Compte.objects.order_by("username"))
+    """Page d'accueil : présentation + annuaire des comptes (staff uniquement).
+
+    L'annuaire (usernames, noms, rôles, dernière connexion, forçage) n'est
+    visible que par le staff : il expose la structure interne et la posture
+    de sécurité des comptes. Les autres connectés voient la présentation et
+    le compteur total uniquement.
+    """
+    if request.user.is_staff:
+        comptes = list(Compte.objects.order_by("username"))
+    else:
+        comptes = []
     stats = {
-        "total": len(comptes),
-        "actifs": sum(1 for compte in comptes if compte.is_active),
-        "staff": sum(1 for compte in comptes if compte.is_staff),
-        "mot_de_passe_a_changer": sum(
-            1 for compte in comptes if compte.force_password_change
-        ),
+        "total": Compte.objects.count(),
+        "actifs": sum(1 for compte in Compte.objects.filter(is_active=True)),
+        "staff": Compte.objects.filter(is_staff=True).count(),
+        "mot_de_passe_a_changer": Compte.objects.filter(force_password_change=True).count(),
     }
     return render(request, "home/index.html", {"comptes": comptes, "stats": stats})
 
