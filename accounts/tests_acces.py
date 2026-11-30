@@ -159,7 +159,7 @@ class CompteDetailTest(TestCase):
         for attendu in ["jdupont", "Jeanne", "Dupont", "7", "16", "Pagination", "Catalogage"]:
             self.assertIn(attendu, contenu)
         self.assertContains(reponse, "<table>")
-        self.assertContains(reponse, "<caption>Catalogage</caption>", html=True)
+        self.assertContains(reponse, "Détail Catalogage")
 
     def test_detail_ne_montre_jamais_le_mot_de_passe(self):
         cible = Compte.objects.create_user(username="jdupont", password="Secret123!")
@@ -171,6 +171,102 @@ class CompteDetailTest(TestCase):
         client = _connecte(username="chef", staff=True)
         reponse = client.get("/comptes/inconnu/")
         self.assertEqual(reponse.status_code, 404)
+
+    def test_fiche_affiche_le_fil_et_la_carte_profil(self):
+        Compte.objects.create_user(
+            username="jdupont", first_name="Jeanne", last_name="Dupont",
+        )
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/comptes/jdupont/")
+        self.assertContains(reponse, 'aria-label="Fil d\'Ariane"')
+        self.assertContains(reponse, 'aria-current="page"')
+        self.assertContains(reponse, "Informations du compte")
+        self.assertContains(reponse, "Préférences de travail")
+        self.assertContains(reponse, "Jeanne Dupont")
+
+    def test_fiche_affiche_les_badges_et_resumes_lisibles(self):
+        Compte.objects.create_user(username="jdupont")
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/comptes/jdupont/")
+        self.assertContains(reponse, "Agent")
+        self.assertContains(reponse, "Actif")
+        self.assertContains(reponse, "Mot de passe à changer")
+        self.assertContains(reponse, "par page")
+        self.assertContains(reponse, "réglages par défaut")
+        self.assertContains(reponse, "Créé le")
+        # Valeurs booléennes brutes jamais exposées telles quelles.
+        self.assertNotContains(reponse, ">True<")
+        self.assertNotContains(reponse, ">False<")
+
+    def test_fiche_affiche_le_badge_structure_pour_un_compte_staff(self):
+        Compte.objects.create_user(username="biblio")
+        cible = Compte.objects.get(username="biblio")
+        cible.is_staff = True
+        cible.save()
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/comptes/biblio/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Structure")
+        self.assertNotContains(reponse, "Superadministrateur")
+
+    def test_fiche_affiche_le_badge_administrateur_pour_un_superuser(self):
+        Compte.objects.create_superuser(username="root", password="Secret123!")
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/comptes/root/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Administrateur")
+        self.assertNotContains(reponse, "Superadministrateur")
+
+    def test_accueil_affiche_les_nouveaux_libelles_de_role(self):
+        cible = Compte.objects.create_user(username="biblio")
+        cible.is_staff = True
+        cible.save()
+        Compte.objects.create_superuser(username="root", password="Secret123!")
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Structures enregistrées")
+        self.assertContains(reponse, "Structure")
+        self.assertContains(reponse, "Administrateur")
+        self.assertNotContains(reponse, "Superadministrateur")
+
+    def test_fiche_propose_le_retour_annuaire_et_ladmin(self):
+        cible = Compte.objects.create_user(username="jdupont")
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/comptes/jdupont/")
+        self.assertContains(reponse, 'href="/#comptes"')
+        self.assertContains(reponse, "Retour à l'annuaire")
+        self.assertContains(
+            reponse, f"/admin/accounts/compte/{cible.pk}/change/"
+        )
+
+    def test_fiche_replie_les_preferences_en_trois_details(self):
+        Compte.objects.create_user(username="jdupont")
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/comptes/jdupont/")
+        # La page compte aussi les <details> de la sidebar mobile/desktop :
+        # on vérifie les trois rubriques via leurs tableaux détaillés.
+        self.assertContains(reponse, "<table", count=3)
+        self.assertContains(reponse, "Pagination")
+        self.assertContains(reponse, "Affichage")
+        self.assertContains(reponse, "Détail Pagination")
+        self.assertContains(reponse, "Détail Affichage")
+        self.assertContains(reponse, "Détail Catalogage")
+        self.assertContains(reponse, 'scope="row"')
+
+    def test_fiche_expose_des_infobulles_accessibles_et_le_script(self):
+        Compte.objects.create_user(username="jdupont", legacy_rights=16)
+        client = _connecte(username="chef", staff=True)
+        reponse = client.get("/comptes/jdupont/")
+        self.assertContains(reponse, "data-infobulle")
+        self.assertContains(reponse, 'role="tooltip"')
+        self.assertContains(reponse, 'aria-expanded="false"')
+        self.assertContains(reponse, "js/infobulle.js")
+        self.assertContains(reponse, "defer")
+        # Aide PMB : le bitmask brut est déclaré sans effet.
+        self.assertContains(
+            reponse, "seuls les groupes et permissions Django comptent"
+        )
 
 
 class MediasIdentiteAccessiblesTest(TestCase):

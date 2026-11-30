@@ -72,10 +72,10 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
                     </svg>
                 </span>
-                <h3 class="mt-4 text-xl">Comptes agents</h3>
-                <p class="mt-2 text-base text-gray-700">Consulter les comptes enregistrés, leurs rôles et leur dernière connexion.</p>
+                <h3 class="mt-4 text-xl">Structures</h3>
+                <p class="mt-2 text-base text-gray-700">Consulter les structures enregistrées, leur rôle et leur dernière connexion.</p>
                 <span class="mt-4 inline-flex items-center gap-1 text-base font-semibold text-blue-800">
-                    Voir les comptes
+                    Voir les structures
                     <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
                     </svg>
@@ -88,9 +88,9 @@
     <section id="comptes" class="scroll-mt-28" aria-labelledby="comptes-titre">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-2xl">
-                <h2 id="comptes-titre">Comptes enregistrés</h2>
+                <h2 id="comptes-titre">Structures enregistrées</h2>
                 <p class="mt-1 text-base text-gray-700">
-                    {% if user.is_staff %}Annuaire des agents et comptes techniques. Cliquez sur « Voir la fiche » pour le détail.{% else %}L'annuaire détaillé des comptes est réservé aux administrateurs.{% endif %}
+                    {% if user.is_staff %}Annuaire des structures et comptes techniques. Cliquez sur « Voir la fiche » pour le détail.{% else %}L'annuaire détaillé est réservé aux structures et à l'administrateur.{% endif %}
                 </p>
             </div>
             <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-base font-medium text-blue-800 ring-1 ring-inset ring-blue-200">
@@ -109,7 +109,7 @@
                 <dd class="font-semibold text-emerald-800">{{ stats.actifs }}</dd>
             </div>
             <div class="flex items-center gap-2">
-                <dt class="font-medium text-gray-900">Administrateurs</dt>
+                <dt class="font-medium text-gray-900">Structures</dt>
                 <dd class="font-semibold text-blue-800">{{ stats.staff }}</dd>
             </div>
             <div class="flex items-center gap-2">
@@ -132,10 +132,10 @@
             <div class="min-w-0 border-t border-gray-200 p-2">
             <div class="w-full max-w-full overflow-x-auto" role="region" aria-labelledby="comptes-titre" tabindex="0">
             <table>
-                <caption class="sr-only">Liste des comptes enregistrés</caption>
+                <caption class="sr-only">Liste des structures enregistrées</caption>
                 <thead>
                     <tr>
-                        <th scope="col">Agent</th>
+                        <th scope="col">Compte</th>
                         <th scope="col">Identifiant</th>
                         <th scope="col">Rôle</th>
                         <th scope="col">Statut</th>
@@ -155,9 +155,9 @@
                         <td class="text-gray-700">@{{ compte.username }}</td>
                         <td>
                             {% if compte.is_superuser %}
-                            <span class="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-medium text-violet-800 ring-1 ring-inset ring-violet-200">Superadministrateur</span>
+                            <span class="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-medium text-violet-800 ring-1 ring-inset ring-violet-200">Administrateur</span>
                             {% elif compte.is_staff %}
-                            <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-sm font-medium text-blue-800 ring-1 ring-inset ring-blue-200">Administrateur</span>
+                            <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-sm font-medium text-blue-800 ring-1 ring-inset ring-blue-200">Structure</span>
                             {% else %}
                             <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-sm font-medium text-gray-800 ring-1 ring-inset ring-gray-200">Agent</span>
                             {% endif %}
@@ -202,8 +202,8 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
                 </svg>
             </span>
-            <h3 class="mt-4">Aucun compte enregistré</h3>
-            <p class="mt-1 text-base text-gray-700">Les comptes créés apparaîtront ici.</p>
+            <h3 class="mt-4">Aucune structure enregistrée</h3>
+            <p class="mt-1 text-base text-gray-700">Les structures créées apparaîtront ici.</p>
         </div>
         {% endif %}
         {% endif %}

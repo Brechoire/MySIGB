@@ -8,6 +8,66 @@ from django.views.decorators.cache import never_cache
 from accounts.forms import MotDePasseChangeForm
 from accounts.models import Compte, Preferences
 
+# Aides en français simple pour la fiche compte. Le `help_text` des modèles
+# reste la source de vérité technique (« Reprend PMB users.… ») ; ces textes
+# expliquent ce que la valeur change concrètement pour l'agent.
+AIDES_COMPTE = {
+    "langue": "Langue d'interface de l'agent, reprise de PMB (par exemple « fr_FR » devient « fr »).",
+    "est_actif": "Un compte inactif ne peut plus se connecter, mais reste conservé pour l'historique.",
+    "est_staff": "Compte d'une structure (médiathèque, portage à domicile, …) : permet de gérer le catalogue et d'accéder aux fiches des comptes.",
+    "est_superuser": "Administrateur technique : tous les droits, y compris la personnalisation du réseau.",
+    "force_password_change": "« Oui » après un import ou une réinitialisation : l'agent devra choisir un nouveau mot de passe à sa prochaine connexion.",
+    "legacy_userid": "Identifiant d'origine dans PMB (colonne userid). Conservé pour la traçabilité, jamais réutilisé comme clé.",
+    "legacy_rights": "Nombre conservé pour l'audit de la reprise PMB. Il n'a aucun effet : seuls les groupes et permissions Django comptent.",
+}
+
+AIDES_PREFERENCES = {
+    "nb_per_page_search": "Nombre de résultats affichés par page dans l'écran de recherche.",
+    "nb_per_page_select": "Nombre de résultats affichés par page dans l'écran de sélection.",
+    "nb_per_page_gestion": "Nombre de résultats affichés par page dans l'écran de gestion.",
+    "param_popup_ticket": "Si oui, le ticket de prêt s'ouvre dans une fenêtre surgissante.",
+    "param_sounds": "Si oui, des sons confirment les actions (prêt, retour, erreur).",
+    "param_rfid_activate": "Si oui, la lecture RFID est proposée sur ce poste.",
+    "param_chat_activate": "Si oui, la messagerie interne est disponible.",
+    "param_licence": "Indique si l'agent a accepté la licence d'utilisation.",
+    "deflt_notice_statut": "Statut appliqué par défaut à la création d'une notice.",
+    "deflt_notice_statut_analysis": "Statut de dépouillement proposé par défaut.",
+    "deflt_integration_notice_statut": "Statut d'intégration proposé par défaut.",
+    "xmlta_indexation_lang": "Langue utilisée par défaut pour l'indexation.",
+    "deflt_docs_type": "Type de document proposé par défaut à la création d'un exemplaire.",
+    "deflt_serials_docs_type": "Type de périodique proposé par défaut.",
+    "deflt_lenders": "Prêteur proposé par défaut (0 signifie aucun).",
+    "deflt_styles": "Feuille de style proposée par défaut.",
+    "deflt_docs_statut": "Statut d'exemplaire proposé par défaut.",
+    "deflt_docs_codestat": "Code statistique proposé par défaut pour les exemplaires.",
+    "value_deflt_lang": "Code langue proposé par défaut en catalogage (par exemple « fre » pour le français).",
+    "value_deflt_fonction": "Code fonction d'auteur proposé par défaut (070 signifie auteur).",
+    "value_deflt_relation": "Type de relation proposé par défaut entre notices.",
+    "value_deflt_relation_serial": "Type de relation proposé par défaut pour les périodiques.",
+}
+
+
+def _champ_preference(prefs, nom):
+    """Construit la ligne d'affichage d'une préférence (jamais de secret)."""
+    champ = Preferences._meta.get_field(nom)
+    valeur = getattr(prefs, nom)
+    if isinstance(valeur, bool):
+        valeur_affichee = "Oui" if valeur else "Non"
+    elif valeur in (None, ""):
+        valeur_affichee = "—"
+    else:
+        valeur_affichee = str(valeur)
+    return {
+        "nom": nom,
+        "libelle": champ.verbose_name,
+        "valeur_affichee": valeur_affichee,
+        "est_bool": isinstance(valeur, bool),
+        "est_vrai": valeur is True,
+        "est_vide": valeur in (None, ""),
+        "aide": AIDES_PREFERENCES.get(nom, champ.help_text),
+        "ancre_id": f"tt-{nom}",
+    }
+
 
 @method_decorator(never_cache, name="dispatch")
 class MotDePasseChangeView(PasswordChangeView):
@@ -48,8 +108,38 @@ def detail(request, username):
             "value_deflt_relation_serial",
         ),
     }
-    sections = [
-        (titre, [(Preferences._meta.get_field(n).verbose_name, getattr(prefs, n)) for n in noms])
-        for titre, noms in groupes.items()
-    ]
-    return render(request, "accounts/detail.html", {"compte": compte, "sections": sections})
+    sections = []
+    for titre, noms in groupes.items():
+        champs = [_champ_preference(prefs, nom) for nom in noms]
+        if titre == "Pagination":
+            resume = (
+                f"{prefs.nb_per_page_search} / {prefs.nb_per_page_select} / "
+                f"{prefs.nb_per_page_gestion} par page"
+            )
+        elif titre == "Affichage":
+            actives = sum(1 for champ in champs if champ["est_vrai"])
+            resume = f"{actives} option{'s' if actives > 1 else ''} activée{'s' if actives > 1 else ''} sur {len(champs)}"
+        else:
+            resume = f"{len(champs)} réglages par défaut"
+        sections.append({"titre": titre, "resume": resume, "champs": champs})
+    if compte.get_full_name().strip():
+        nom_affiche = compte.get_full_name()
+    else:
+        nom_affiche = f"@{compte.username}"
+    if compte.is_superuser:
+        role = "Administrateur"
+    elif compte.is_staff:
+        role = "Structure"
+    else:
+        role = "Agent"
+    return render(
+        request,
+        "accounts/detail.html",
+        {
+            "compte": compte,
+            "sections": sections,
+            "nom_affiche": nom_affiche,
+            "role": role,
+            "aides_compte": AIDES_COMPTE,
+        },
+    )

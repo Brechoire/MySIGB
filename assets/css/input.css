@@ -313,6 +313,44 @@
   }
 
   /*
+   * Infobulles d'aide de la fiche compte (progressive enhancement).
+   * Sans JS, le CSS révèle le texte au survol et au clavier
+   * (`:hover` / `:focus-within`). Avec JS, `.ouvert` + `hidden`
+   * synchronisent l'état (clic, Echap, clic extérieur).
+   */
+  .infobulle {
+    @apply relative inline-flex items-center;
+  }
+
+  .bouton-aide {
+    @apply inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-gray-400 bg-white text-sm font-bold text-blue-700 shadow-sm transition hover:bg-blue-50;
+  }
+
+  .texte-infobulle {
+    @apply absolute bottom-[calc(100%+0.625rem)] left-1/2 z-30 w-max max-w-64 -translate-x-1/2 rounded-lg bg-gray-900 px-3 py-2 text-left text-sm font-normal text-white shadow-lg;
+  }
+
+  .texte-infobulle[hidden] {
+    display: none;
+  }
+
+  .infobulle:hover > .texte-infobulle,
+  .infobulle:focus-within > .texte-infobulle,
+  .infobulle.ouvert > .texte-infobulle {
+    display: block;
+  }
+
+  /* Variante bloc pour les tableaux : pas de découpe par `overflow-x-auto`,
+     l'aide s'affiche sous le libellé en poussant la ligne. */
+  .infobulle--bloc {
+    @apply inline;
+  }
+
+  .infobulle--bloc .texte-infobulle {
+    @apply static left-auto z-auto mt-2 max-w-88 translate-x-0;
+  }
+
+  /*
    * Rendu des plans du suivi (Markdown assaini, HTML généré en Python).
    * Classes émises par `changelog/services.py` : `section-plan`, `tache`,
    * `tache-faite`, `tache-a-faire`, `case`, `etat-tache`. Styles propres
@@ -371,6 +409,16 @@
     .regle-valide [data-icone],
     .regle-invalide [data-icone],
     .regle-attente [data-icone] {
+      border: 1px solid ButtonText;
+    }
+
+    .bouton-aide {
+      border: 1px solid ButtonText;
+    }
+
+    .texte-infobulle {
+      background: Canvas;
+      color: CanvasText;
       border: 1px solid ButtonText;
     }
 

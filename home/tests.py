@@ -29,7 +29,7 @@ class AccueilUtilisateursTest(TestCase):
         self.assertContains(reponse, "pmb_api")
         self.assertContains(reponse, "Jeanne")
         self.assertContains(reponse, "<table")
-        self.assertContains(reponse, "Liste des comptes enregistrés")
+        self.assertContains(reponse, "Liste des structures enregistrées")
 
     def test_accueil_masque_lannuaire_aux_non_staff(self):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
@@ -40,7 +40,7 @@ class AccueilUtilisateursTest(TestCase):
         self.assertNotContains(reponse, "<table")
         self.assertNotContains(reponse, "Jamais connecté")
         self.assertNotContains(reponse, "Mot de passe à changer")
-        self.assertContains(reponse, "réservé aux administrateurs")
+        self.assertContains(reponse, "réservé aux structures et à l'administrateur")
 
     def test_accueil_affiche_les_initiales_au_staff(self):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
@@ -86,4 +86,4 @@ class AccueilUtilisateursTest(TestCase):
             {"comptes": [], "stats": _stats_vides()},
             request=request,
         )
-        self.assertIn("Les comptes créés apparaîtront ici.", html)
+        self.assertIn("Les structures créées apparaîtront ici.", html)

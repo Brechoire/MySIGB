@@ -36,7 +36,7 @@ class NavigationModulesTest(TestCase):
         ]
         for attendu in (
             "Vue d'ensemble",
-            "Comptes enregistrés",
+            "Structures enregistrées",
             "Fonctionnalités",
             "Suivi des travaux",
         ):
@@ -130,7 +130,7 @@ class AdministrationNavigationTest(TestCase):
         self.assertEqual(gestion["titre"], "Gestion")
         self.assertEqual(
             [lien["label"] for lien in gestion["liens"]],
-            ["Vue d'ensemble", "Comptes agents", "Groupes et permissions"],
+            ["Vue d'ensemble", "Comptes structures", "Groupes et permissions"],
         )
         self.assertTrue(gestion["liens"][0]["actif"])
         self.assertContains(reponse, "Administration")

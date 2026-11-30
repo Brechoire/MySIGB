@@ -33,7 +33,7 @@ MODULES = (
                         "views": ("home:index",),
                     },
                     {
-                        "label": "Comptes enregistrés",
+                        "label": "Structures enregistrées",
                         "url_name": "home:index",
                         "fragment": "comptes",
                     },
@@ -182,7 +182,7 @@ MODULES = (
                         "superuser_only": True,
                     },
                     {
-                        "label": "Comptes agents",
+                        "label": "Comptes structures",
                         "url_name": "admin:accounts_compte_changelist",
                         "externe": True,
                     },

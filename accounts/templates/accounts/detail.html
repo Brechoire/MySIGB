@@ -1,41 +1,226 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Fiche de {{ compte.username }} — {{ identite.nom }}{% endblock %}
 
 {% block content %}
-<h1>Fiche de {{ compte.username }}</h1>
+<div class="mx-auto max-w-5xl space-y-8">
+    <nav aria-label="Fil d'Ariane">
+        <ol class="flex list-none flex-wrap items-center gap-2 pl-0 text-base">
+            <li><a href="{% url 'home:index' %}" class="no-underline">Accueil</a></li>
+            <li aria-hidden="true" class="text-gray-400">/</li>
+            <li><a href="{% url 'home:index' %}#comptes" class="no-underline">Structures</a></li>
+            <li aria-hidden="true" class="text-gray-400">/</li>
+            <li><span aria-current="page" class="font-semibold text-gray-900">@{{ compte.username }}</span></li>
+        </ol>
+    </nav>
 
-<dl>
-    <dt>Identifiant</dt><dd>{{ compte.username }}</dd>
-    <dt>Prénom</dt><dd>{{ compte.first_name|default:"—" }}</dd>
-    <dt>Nom</dt><dd>{{ compte.last_name|default:"—" }}</dd>
-    <dt>Langue</dt><dd>{{ compte.langue }}</dd>
-    <dt>Compte actif</dt><dd>{% if compte.is_active %}Oui{% else %}Non{% endif %}</dd>
-    <dt>Administrateur</dt><dd>{% if compte.is_staff %}Oui{% else %}Non{% endif %}</dd>
-    <dt>Superadministrateur</dt><dd>{% if compte.is_superuser %}Oui{% else %}Non{% endif %}</dd>
-    <dt>Date de création</dt><dd>{{ compte.date_joined }}</dd>
-    <dt>Dernière connexion</dt><dd>{{ compte.last_login|default:"Jamais" }}</dd>
-    <dt>Changement de mot de passe imposé</dt><dd>{% if compte.force_password_change %}Oui{% else %}Non{% endif %}</dd>
-    <dt>Référence <abbr title="PhpMyBibli">PMB</abbr></dt><dd>{{ compte.legacy_userid|default:"—" }}</dd>
-    <dt>Droits <abbr title="PhpMyBibli">PMB</abbr> bruts</dt><dd>{{ compte.legacy_rights }}</dd>
-</dl>
+    <section aria-labelledby="fiche-titre" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <span class="flex size-16 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xl font-semibold text-blue-800 ring-1 ring-inset ring-blue-200" aria-hidden="true">{{ compte.initiales }}</span>
+            <div class="min-w-0 flex-1">
+                <h1 id="fiche-titre">{{ nom_affiche }}</h1>
+                <p class="mt-1 text-base text-gray-600">@{{ compte.username }} · Langue {{ compte.langue|default:"fr" }}</p>
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                    {% if compte.is_superuser %}
+                    <span class="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-medium text-violet-800 ring-1 ring-inset ring-violet-200">Administrateur</span>
+                    {% elif compte.is_staff %}
+                    <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-sm font-medium text-blue-800 ring-1 ring-inset ring-blue-200">Structure</span>
+                    {% else %}
+                    <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-sm font-medium text-gray-800 ring-1 ring-inset ring-gray-200">Agent</span>
+                    {% endif %}
+                    {% if compte.is_active %}
+                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-800 ring-1 ring-inset ring-emerald-200">Actif</span>
+                    {% else %}
+                    <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-sm font-medium text-red-800 ring-1 ring-inset ring-red-200">Inactif</span>
+                    {% endif %}
+                    {% if compte.force_password_change %}
+                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-900 ring-1 ring-inset ring-amber-200">Mot de passe à changer</span>
+                    {% else %}
+                    <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-200">Mot de passe à jour</span>
+                    {% endif %}
+                </div>
+                <p class="mt-3 text-base text-gray-700">
+                    Créé le {{ compte.date_joined|date:"d/m/Y" }} ·
+                    {% if compte.last_login %}Dernière connexion le {{ compte.last_login|date:"d/m/Y à H:i" }}{% else %}Jamais connecté{% endif %}
+                </p>
+                <div class="mt-5 flex flex-wrap items-center gap-3">
+                    <a href="{% url 'home:index' %}#comptes" class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
+                        <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                        </svg>
+                        Retour à l'annuaire
+                    </a>
+                    <a href="{% url 'admin:accounts_compte_change' compte.pk %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
+                        Gérer dans l'admin
+                        <span class="sr-only">le compte {{ compte.username }}</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
 
-<h2>Préférences</h2>
-{% for titre, champs in sections %}
-<div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs" role="region" aria-label="{{ titre }}" tabindex="0">
-<table>
-    <caption>{{ titre }}</caption>
-    <thead>
-        <tr><th scope="col">Paramètre</th><th scope="col">Valeur</th></tr>
-    </thead>
-    <tbody>
-        {% for libelle, valeur in champs %}
-        <tr><th scope="row">{{ libelle }}</th><td>{{ valeur }}</td></tr>
+    <section aria-labelledby="infos-titre" class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs sm:p-8">
+        <h2 id="infos-titre">Informations du compte</h2>
+        <p class="mt-1 max-w-prose text-base text-gray-700">Identité, rôles et traçabilité de la reprise <abbr title="PhpMyBibli">PMB</abbr>. Aucun mot de passe n'est affiché.</p>
+        <dl class="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+            <div>
+                <dt class="text-base font-medium text-gray-900">Identifiant</dt>
+                <dd class="mt-1 text-base text-gray-700">@{{ compte.username }}</dd>
+            </div>
+            <div>
+                <dt class="text-base font-medium text-gray-900">Nom affiché</dt>
+                <dd class="mt-1 text-base text-gray-700">{{ nom_affiche }}</dd>
+            </div>
+            <div>
+                <dt class="text-base font-medium text-gray-900">Prénom</dt>
+                <dd class="mt-1 text-base text-gray-700">{{ compte.first_name|default:"—" }}</dd>
+            </div>
+            <div>
+                <dt class="text-base font-medium text-gray-900">Nom</dt>
+                <dd class="mt-1 text-base text-gray-700">{{ compte.last_name|default:"—" }}</dd>
+            </div>
+            <div>
+                <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
+                    <span>Langue</span>
+                    <span class="infobulle" data-infobulle>
+                        <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-langue"><span aria-hidden="true">?</span><span class="sr-only">Aide : langue</span></button>
+                        <span class="texte-infobulle" role="tooltip" id="tt-langue" hidden>{{ aides_compte.langue }}</span>
+                    </span>
+                </dt>
+                <dd class="mt-1 text-base text-gray-700">{{ compte.langue|default:"—" }}</dd>
+            </div>
+            <div>
+                <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
+                    <span>Rôle</span>
+                    <span class="infobulle" data-infobulle>
+                        <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-role"><span aria-hidden="true">?</span><span class="sr-only">Aide : rôle</span></button>
+                        <span class="texte-infobulle" role="tooltip" id="tt-role" hidden>{{ aides_compte.est_staff }} {{ aides_compte.est_superuser }}</span>
+                    </span>
+                </dt>
+                <dd class="mt-1">
+                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset {% if compte.is_superuser %}bg-violet-50 text-violet-800 ring-violet-200{% elif compte.is_staff %}bg-blue-50 text-blue-800 ring-blue-200{% else %}bg-gray-100 text-gray-800 ring-gray-200{% endif %}">{{ role }}</span>
+                </dd>
+            </div>
+            <div>
+                <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
+                    <span>Compte actif</span>
+                    <span class="infobulle" data-infobulle>
+                        <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-actif"><span aria-hidden="true">?</span><span class="sr-only">Aide : compte actif</span></button>
+                        <span class="texte-infobulle" role="tooltip" id="tt-actif" hidden>{{ aides_compte.est_actif }}</span>
+                    </span>
+                </dt>
+                <dd class="mt-1">
+                    {% if compte.is_active %}
+                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-800 ring-1 ring-inset ring-emerald-200">Oui</span>
+                    {% else %}
+                    <span class="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-sm font-medium text-red-800 ring-1 ring-inset ring-red-200">Non</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
+                    <span>Mot de passe à changer</span>
+                    <span class="infobulle" data-infobulle>
+                        <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-forcage"><span aria-hidden="true">?</span><span class="sr-only">Aide : mot de passe à changer</span></button>
+                        <span class="texte-infobulle" role="tooltip" id="tt-forcage" hidden>{{ aides_compte.force_password_change }}</span>
+                    </span>
+                </dt>
+                <dd class="mt-1">
+                    {% if compte.force_password_change %}
+                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-900 ring-1 ring-inset ring-amber-200">Oui</span>
+                    {% else %}
+                    <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-200">Non</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt class="text-base font-medium text-gray-900">Créé le</dt>
+                <dd class="mt-1 text-base text-gray-700">{{ compte.date_joined|date:"d/m/Y" }}</dd>
+            </div>
+            <div>
+                <dt class="text-base font-medium text-gray-900">Dernière connexion</dt>
+                <dd class="mt-1 text-base text-gray-700">{% if compte.last_login %}{{ compte.last_login|date:"d/m/Y à H:i" }}{% else %}Jamais connecté{% endif %}</dd>
+            </div>
+            <div>
+                <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
+                    <span>Référence <abbr title="PhpMyBibli">PMB</abbr></span>
+                    <span class="infobulle" data-infobulle>
+                        <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-reference"><span aria-hidden="true">?</span><span class="sr-only">Aide : référence PMB</span></button>
+                        <span class="texte-infobulle" role="tooltip" id="tt-reference" hidden>{{ aides_compte.legacy_userid }}</span>
+                    </span>
+                </dt>
+                <dd class="mt-1 text-base text-gray-700">{{ compte.legacy_userid|default:"—" }}</dd>
+            </div>
+            <div>
+                <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
+                    <span>Droits <abbr title="PhpMyBibli">PMB</abbr> bruts</span>
+                    <span class="infobulle" data-infobulle>
+                        <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-droits"><span aria-hidden="true">?</span><span class="sr-only">Aide : droits PMB bruts</span></button>
+                        <span class="texte-infobulle" role="tooltip" id="tt-droits" hidden>{{ aides_compte.legacy_rights }}</span>
+                    </span>
+                </dt>
+                <dd class="mt-1 text-base text-gray-700">{{ compte.legacy_rights }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section aria-labelledby="prefs-titre" class="space-y-4">
+        <h2 id="prefs-titre">Préférences de travail</h2>
+        <p class="max-w-prose text-base text-gray-700">Valeurs reprises de <abbr title="PhpMyBibli">PMB</abbr> et appliquées par défaut à la création des notices et des exemplaires. Ouvrez une rubrique pour voir le détail ; survolez ou activez « ? » pour comprendre un réglage.</p>
+        {% for section in sections %}
+        <details class="group overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs" {% if forloop.first %}open{% endif %}>
+            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+                <span>
+                    <span class="block text-base font-semibold text-gray-900">{{ section.titre }}</span>
+                    <span class="mt-0.5 block text-sm font-normal text-gray-600">{{ section.resume }}</span>
+                </span>
+                <svg class="size-5 shrink-0 text-gray-600 transition-transform group-open:rotate-180" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                </svg>
+            </summary>
+            <div class="border-t border-gray-200 p-2">
+                <div class="w-full max-w-full overflow-x-auto" role="region" aria-label="{{ section.titre }}" tabindex="0">
+                    <table>
+                        <caption class="sr-only">Détail {{ section.titre }}</caption>
+                        <thead>
+                            <tr><th scope="col">Paramètre</th><th scope="col">Valeur</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for champ in section.champs %}
+                            <tr>
+                                <th scope="row">
+                                    <span class="flex items-start gap-2">
+                                        <span>{{ champ.libelle }}</span>
+                                        <span class="infobulle infobulle--bloc" data-infobulle>
+                                            <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="{{ champ.ancre_id }}"><span aria-hidden="true">?</span><span class="sr-only">Aide : {{ champ.libelle }}</span></button>
+                                            <span class="texte-infobulle" role="tooltip" id="{{ champ.ancre_id }}" hidden>{{ champ.aide }}</span>
+                                        </span>
+                                    </span>
+                                </th>
+                                <td>
+                                    {% if champ.est_bool %}
+                                        {% if champ.est_vrai %}
+                                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-800 ring-1 ring-inset ring-emerald-200">Oui</span>
+                                        {% else %}
+                                        <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-sm font-medium text-gray-800 ring-1 ring-inset ring-gray-200">Non</span>
+                                        {% endif %}
+                                    {% else %}
+                                        {{ champ.valeur_affichee }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </details>
         {% endfor %}
-    </tbody>
-</table>
+    </section>
 </div>
-{% endfor %}
+{% endblock %}
 
-<p><a href="{% url 'home:index' %}" class="inline-flex min-h-11 items-center">Retour à l'accueil</a></p>
+{% block extra_js %}
+<script src="{% static 'js/infobulle.js' %}" defer></script>
 {% endblock %}

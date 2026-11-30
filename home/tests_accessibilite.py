@@ -62,7 +62,7 @@ class AccueilAccessibiliteTest(TestCase):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
         reponse = _client(staff=True).get("/")
         self.assertContains(reponse, "<table")
-        self.assertContains(reponse, "Liste des comptes enregistrés")
+        self.assertContains(reponse, "Liste des structures enregistrées")
         self.assertContains(reponse, 'scope="col"')
 
     def test_accueil_masque_le_tableau_des_comptes_aux_non_staff(self):

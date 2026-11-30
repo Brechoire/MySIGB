@@ -6,7 +6,7 @@ from accounts.models import Compte
 
 
 def index(request):
-    """Page d'accueil : présentation + annuaire des comptes (staff uniquement).
+    """Page d'accueil : présentation + annuaire des structures (staff uniquement).
 
     L'annuaire (usernames, noms, rôles, dernière connexion, forçage) n'est
     visible que par le staff : il expose la structure interne et la posture
@@ -20,7 +20,9 @@ def index(request):
     stats = {
         "total": Compte.objects.count(),
         "actifs": sum(1 for compte in Compte.objects.filter(is_active=True)),
-        "staff": Compte.objects.filter(is_staff=True).count(),
+        # Comptes des structures : le superuser (administrateur technique)
+        # est exclu du décompte.
+        "staff": Compte.objects.filter(is_staff=True, is_superuser=False).count(),
         "mot_de_passe_a_changer": Compte.objects.filter(force_password_change=True).count(),
     }
     return render(request, "home/index.html", {"comptes": comptes, "stats": stats})
