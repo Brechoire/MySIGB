@@ -250,6 +250,63 @@ class ConnexionVuesTest(TestCase):
         self.assertEqual(reponse.status_code, 302)
 
 
+class MotDePasseDynamiqueTest(TestCase):
+    def _client_connecte(self):
+        from accounts.models import Compte
+        compte = Compte.objects.create_user(
+            username="jdupont",
+            password="Secret123!",
+            first_name="Jeanne",
+            last_name="Dupont",
+            email="jeanne.dupont@example.fr",
+        )
+        compte.force_password_change = False
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+        return client
+
+    def test_page_contient_la_checklist_dynamique(self):
+        reponse = self._client_connecte().get("/comptes/mot-de-passe/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "data-checklist")
+        self.assertContains(reponse, 'data-regle="longueur"')
+        self.assertContains(reponse, 'data-regle="numerique"')
+        self.assertContains(reponse, 'data-regle="similarite"')
+        self.assertContains(reponse, 'data-regle="commun"')
+        self.assertContains(reponse, 'data-regle="different"')
+        self.assertContains(reponse, 'data-regle="confirmation"')
+        self.assertContains(reponse, 'aria-live="polite"')
+        self.assertContains(reponse, "data-resume")
+        self.assertContains(reponse, "data-jauge")
+
+    def test_page_charge_le_script_avec_defer(self):
+        reponse = self._client_connecte().get("/comptes/mot-de-passe/")
+        self.assertContains(reponse, "js/mot-de-passe.js")
+        self.assertContains(reponse, "defer")
+
+    def test_boutons_afficher_masquer_accessibles(self):
+        reponse = self._client_connecte().get("/comptes/mot-de-passe/")
+        self.assertContains(reponse, "data-basculer")
+        self.assertContains(reponse, 'aria-pressed="false"')
+
+    def test_infos_personnelles_fournies_en_donnees(self):
+        reponse = self._client_connecte().get("/comptes/mot-de-passe/")
+        self.assertContains(reponse, 'data-username="jdupont"')
+        self.assertContains(reponse, 'data-prenom="Jeanne"')
+        self.assertContains(reponse, 'data-nom="Dupont"')
+
+    def test_serveur_reste_arbitre_mot_de_passe_trop_court(self):
+        reponse = self._client_connecte().post("/comptes/mot-de-passe/", {
+            "old_password": "Secret123!",
+            "new_password1": "abc",
+            "new_password2": "abc",
+        })
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "trop court")
+        self.assertContains(reponse, "data-checklist")
+
+
 class CompteAdminTest(TestCase):
     def test_compte_enregistre_dans_ladmin(self):
         from accounts.models import Compte

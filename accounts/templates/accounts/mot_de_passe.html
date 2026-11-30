@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Changer le mot de passe — {{ identite.nom }}{% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-md">
+<div class="mx-auto max-w-4xl">
     <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
         <h1>Changer le mot de passe</h1>
         <p class="mt-1 text-base text-gray-700">Pour des raisons de sécurité, veuillez définir un nouveau mot de passe.</p>
         <p class="mt-4 text-sm text-gray-700">Les champs marqués d'un astérisque (*) sont obligatoires.</p>
-        <form method="post" class="mt-6 space-y-4">
+        <form method="post" class="mt-6" data-form-mot-de-passe novalidate>
             {% csrf_token %}
             {% if form.non_field_errors %}
             <div class="rounded-lg border border-red-300 bg-red-50 p-4" role="alert">
@@ -17,12 +18,106 @@
             {% endif %}
             <fieldset>
                 <legend class="sr-only">Choisissez un nouveau mot de passe</legend>
-                {% for field in form %}
-                {% include "partials/champ_formulaire.html" with field=field %}
-                {% endfor %}
+
+                <div class="grid gap-6 lg:grid-cols-2">
+                    <div class="lg:col-start-1 lg:row-start-1">
+                        <div>
+                            {{ form.old_password.label_tag }}
+                            <div class="champ-avec-bascule">
+                                {{ form.old_password }}
+                                <button type="button" class="bascule-mot-de-passe" hidden data-basculer="{{ form.old_password.id_for_label }}" aria-pressed="false" aria-controls="{{ form.old_password.id_for_label }}">Afficher</button>
+                            </div>
+                            {% if form.old_password.errors %}
+                            <div role="alert">{{ form.old_password.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="lg:col-start-1 lg:row-start-2">
+                        <div>
+                            {{ form.new_password1.label_tag }}
+                            <div class="champ-avec-bascule">
+                                {{ form.new_password1 }}
+                                <button type="button" class="bascule-mot-de-passe" hidden data-basculer="{{ form.new_password1.id_for_label }}" aria-pressed="false" aria-controls="{{ form.new_password1.id_for_label }}">Afficher</button>
+                            </div>
+                            {% if form.new_password1.errors %}
+                            <div role="alert">{{ form.new_password1.errors }}</div>
+                            {% endif %}
+                            <p class="helptext" id="{{ form.new_password1.id_for_label }}_indications">Le mot de passe est vérifié pendant la frappe, dans le panneau « Force et vérification ». La vérification complète est faite à l'envoi.</p>
+                        </div>
+                    </div>
+
+                    <section class="lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:self-start" aria-labelledby="titre-verification">
+                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                            <h2 id="titre-verification" class="text-lg">Force et vérification</h2>
+                            <div class="zone-force" data-jauge>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-medium text-gray-700" id="titre-force">Force du mot de passe</span>
+                                    <span class="text-sm text-gray-600" data-jauge-texte aria-hidden="true">En attente de saisie</span>
+                                </div>
+                                <div class="barre-force" role="presentation">
+                                    <div class="remplissage-force" data-jauge-barre></div>
+                                </div>
+                            </div>
+
+                            <ul class="checklist-mot-de-passe" data-checklist aria-describedby="{{ form.new_password1.id_for_label }}_indications" data-username="{{ user.username|default:''|escape }}" data-prenom="{{ user.first_name|default:''|escape }}" data-nom="{{ user.last_name|default:''|escape }}" data-email="{{ user.email|default:''|escape }}">
+                                <li class="regle-attente" data-regle="longueur" data-etat="attente">
+                                    <span aria-hidden="true" data-icone>○</span>
+                                    <span>Votre mot de passe doit contenir au minimum 8 caractères.</span>
+                                    <span class="sr-only" data-statut>En attente</span>
+                                </li>
+                                <li class="regle-attente" data-regle="numerique" data-etat="attente">
+                                    <span aria-hidden="true" data-icone>○</span>
+                                    <span>Votre mot de passe ne peut pas être entièrement numérique.</span>
+                                    <span class="sr-only" data-statut>En attente</span>
+                                </li>
+                                <li class="regle-attente" data-regle="similarite" data-etat="attente">
+                                    <span aria-hidden="true" data-icone>○</span>
+                                    <span>Votre mot de passe ne peut pas trop ressembler à vos autres informations personnelles.</span>
+                                    <span class="sr-only" data-statut>En attente</span>
+                                </li>
+                                <li class="regle-attente" data-regle="commun" data-etat="attente">
+                                    <span aria-hidden="true" data-icone>○</span>
+                                    <span>Votre mot de passe ne peut pas être un mot de passe couramment utilisé.</span>
+                                    <span class="sr-only" data-statut>En attente</span>
+                                </li>
+                                <li class="regle-attente" data-regle="different" data-etat="attente">
+                                    <span aria-hidden="true" data-icone>○</span>
+                                    <span>Le nouveau mot de passe doit être différent de l'ancien.</span>
+                                    <span class="sr-only" data-statut>En attente</span>
+                                </li>
+                                <li class="regle-attente" data-regle="confirmation" data-etat="attente">
+                                    <span aria-hidden="true" data-icone>○</span>
+                                    <span>La confirmation doit être identique au nouveau mot de passe.</span>
+                                    <span class="sr-only" data-statut>En attente</span>
+                                </li>
+                            </ul>
+                            <p class="helptext">Les points « ressemblance » et « mot courant » sont estimés dans votre navigateur ; la liste complète est vérifiée à l'envoi.</p>
+                            <p class="resume-checklist" role="status" aria-live="polite" data-resume>Saisissez un mot de passe pour voir les règles se valider.</p>
+                        </div>
+                    </section>
+
+                    <div class="lg:col-start-1 lg:row-start-3">
+                        <div>
+                            {{ form.new_password2.label_tag }}
+                            <div class="champ-avec-bascule">
+                                {{ form.new_password2 }}
+                                <button type="button" class="bascule-mot-de-passe" hidden data-basculer="{{ form.new_password2.id_for_label }}" aria-pressed="false" aria-controls="{{ form.new_password2.id_for_label }}">Afficher</button>
+                            </div>
+                            {% if form.new_password2.errors %}
+                            <div role="alert">{{ form.new_password2.errors }}</div>
+                            {% endif %}
+                            <div class="helptext" id="{{ form.new_password2.id_for_label }}_helptext">Saisissez le même mot de passe que précédemment, pour vérification.</div>
+                        </div>
+                    </div>
+                </div>
             </fieldset>
-            <button type="submit" class="w-full">Changer le mot de passe</button>
+            <button type="submit" class="mt-6 w-full">Changer le mot de passe</button>
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/mot-de-passe.js' %}" defer></script>
 {% endblock %}
