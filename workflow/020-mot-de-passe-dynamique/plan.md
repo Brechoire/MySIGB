@@ -14,13 +14,13 @@ Rendre le formulaire « Changer le mot de passe » (`/comptes/mot-de-passe/`) dy
 
 ## Todolist
 
-- [ ] Créer le dossier de suivi 020.
-- [ ] Ajouter le bloc `extra_js` à `templates/base.html`.
-- [ ] Restructurer `accounts/templates/accounts/mot_de_passe.html` (checklist `data-checklist`, résumé `aria-live`, jauge, bascules afficher/masquer, `data-*` utilisateur).
-- [ ] Créer `static/js/mot-de-passe.js` (vanilla, `defer`, fonctions pures, états attente/valide/invalide).
-- [ ] Ajouter les styles checklist/jauge dans `assets/css/input.css` puis `npm run build:css`.
-- [ ] Étendre `accounts/tests.py` (checklist présente, script chargé, erreurs serveur conservées).
-- [ ] Vérifier : `manage.py check`, `manage.py test accounts`, suite complète, `build:css`, essais manuels avec/sans JS + clavier.
+- [x] Créer le dossier de suivi 020.
+- [x] Ajouter le bloc `extra_js` à `templates/base.html`.
+- [x] Restructurer `accounts/templates/accounts/mot_de_passe.html` (checklist `data-checklist`, résumé `aria-live`, jauge, bascules afficher/masquer, `data-*` utilisateur).
+- [x] Créer `static/js/mot-de-passe.js` (vanilla, `defer`, fonctions pures, états attente/valide/invalide).
+- [x] Ajouter les styles checklist/jauge dans `assets/css/input.css` puis `npm run build:css`.
+- [x] Étendre `accounts/tests.py` (checklist présente, script chargé, erreurs serveur conservées).
+- [x] Vérifier : `manage.py check`, `manage.py test accounts`, suite complète, `build:css`, essais manuels avec/sans JS + clavier.
 
 ## Fait
 
