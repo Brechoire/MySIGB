@@ -9,7 +9,7 @@ Django 6.1 (Python 3.12 à 3.14). SIGB : catalogue, emprunts, adhérents, rôles
 - Vérifier : `./env/bin/python manage.py check`
 - Lint : `ruff check .` (configuration `ruff.toml`, Ruff installé par `requirements-dev.txt`).
 - Tests : `./env/bin/python manage.py test` (`accounts`, `catalogue`, `changelog`, `home`, `identite`).
-- CI : `.github/workflows/ci.yml` (Python 3.12/3.14, Ruff, check, migrations, `check --deploy`, tests, CSS), plus Gitleaks et dependency review. `main` est protégée : PR obligatoire, checks requis.
+- CI : `.github/workflows/ci.yml` (Python 3.12/3.14, Ruff, check, migrations, `check --deploy`, tests, CSS), plus Gitleaks et dependency review. `main` doit rester protégée : PR obligatoire, checks requis.
 - Lancer : `./env/bin/python manage.py runserver` → http://127.0.0.1:8000/
 - Après modif de modèles : `./env/bin/python manage.py makemigrations && ./env/bin/python manage.py migrate` (`db.sqlite3` est gitignoré).
 - Après modif de `requirements.txt` : `./env/bin/pip install -r requirements-dev.txt`.

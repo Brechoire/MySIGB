@@ -76,7 +76,9 @@ Les pull requests vers `main` sont vérifiées par GitHub Actions :
 - Gitleaks et dependency review.
 
 Les commandes locales équivalentes sont dans [`COMMANDES.md`](COMMANDES.md).
-Une pull request est obligatoire pour modifier `main`.
+Les changements de code passent par une pull request vers `main` ; la
+protection de branche (PR obligatoire + checks requis) est à activer dans les
+réglages GitHub.
 
 ## Structure
 

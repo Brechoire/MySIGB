@@ -88,9 +88,10 @@ git diff --check
 `requirements-dev.txt`).
 
 La CI GitHub exécute ces vérifications sur Python 3.12 et 3.14, avec en plus
-`check --deploy`, Gitleaks et dependency review. Une pull request est
-obligatoire pour modifier `main`. Le CSS compilé doit être commité : le job
-`CSS` échoue si `static/css/app.css` n'est pas à jour.
+`check --deploy`, Gitleaks et dependency review. Les changements de code
+passent par une pull request vers `main` ; activer la protection de branche
+dans GitHub pour rendre les checks obligatoires. Le CSS compilé doit être
+commité : le job `CSS` échoue si `static/css/app.css` n'est pas à jour.
 
 Tests ciblés :
 
