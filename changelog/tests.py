@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 
 from changelog.services import (
+    dernier_nom_plan,
     get_plan,
     list_plans,
     rendre_markdown,
@@ -44,6 +45,28 @@ class ServiceListPlansTest(TestCase):
     def test_dossier_vide_retourne_liste_vide(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(list_plans(base_dir=Path(tmp)), [])
+
+
+class ServiceDernierNomPlanTest(TestCase):
+    def test_retourne_le_plan_le_plus_recent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            _creer_plan(base / "workflow", "001-premier", "Premier")
+            _creer_plan(base / "workflow", "002-deuxieme", "Deuxième")
+            self.assertEqual(dernier_nom_plan(base_dir=base), "002-deuxieme")
+
+    def test_ignore_fichiers_et_noms_invalides(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            dossier = base / "workflow"
+            _creer_plan(dossier, "001-premier", "Premier")
+            (dossier / "002-fichier").write_text("pas un dossier", encoding="utf-8")
+            (dossier / "plan-invalide").mkdir()
+            self.assertEqual(dernier_nom_plan(base_dir=base), "001-premier")
+
+    def test_dossier_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(dernier_nom_plan(base_dir=Path(tmp)))
 
 
 class ServiceGetPlanTest(TestCase):

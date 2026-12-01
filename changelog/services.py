@@ -303,6 +303,25 @@ def list_plans(base_dir=None) -> list[dict]:
     return plans
 
 
+def dernier_nom_plan(base_dir=None) -> str | None:
+    """Renvoie le nom du plan le plus récent, ou ``None``.
+
+    Seuls les noms de dossiers sont examinés : le pied de page n'a pas besoin
+    de lire les titres des ``plan.md`` à chaque requête.
+    """
+    dossier = (
+        _dossier_workflow(base_dir) if base_dir is None else _normaliser_base(base_dir)
+    )
+    if not dossier.is_dir():
+        return None
+    noms = [
+        entree.name
+        for entree in dossier.iterdir()
+        if entree.is_dir() and NOM_PLAN_VALIDE.match(entree.name)
+    ]
+    return max(noms) if noms else None
+
+
 def get_plan(numero: str, base_dir=None) -> dict | None:
     if not isinstance(numero, str):
         return None

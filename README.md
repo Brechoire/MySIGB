@@ -56,6 +56,18 @@ Administration pour le staff). La sidebar est contextuelle : elle change
 selon l'onglet actif et ses groupes sont repliables sans JavaScript. Le
 registre des modules et des liens se trouve dans `app/navigation.py`.
 
+## Version et dépôt
+
+La version affichée dans le pied de page est lue depuis le fichier `VERSION`
+à la racine (format `MAJOR.MINOR.PATCH`). Le pied de page affiche aussi le
+dernier plan du suivi (`workflow/`) et un lien vers le dépôt GitHub.
+
+Pour une release, mettre à jour `VERSION` et aligner la version de
+`package.json` dans le même commit. L'URL du dépôt est le réglage
+`DEPOT_URL` (`app/settings.py`), surchargeable par `DJANGO_DEPOT_URL` ; seules
+les URL `http(s)` sont affichées. Le fichier `VERSION` doit être déployé avec
+le code.
+
 ## Personnalisation du réseau
 
 L'identité du réseau (nom, accroche, description, logo) est modifiable depuis
@@ -83,6 +95,7 @@ réglages GitHub.
 ## Structure
 
 - `COMMANDES.md` : référence des commandes (installation, dev, imports, dépannage)
+- `VERSION` : version du projet affichée dans le pied de page
 - `app/` : configuration Django (settings, urls, navigation)
 - `home/` : page d'accueil (`/`) et accueil administration (`/administration/`)
 - `accounts/` : connexion et comptes agents

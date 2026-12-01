@@ -104,6 +104,20 @@ Tests ciblés :
 
 La suite complète doit finir par `OK`.
 
+### Version et pied de page
+
+Le pied de page affiche la version lue dans `VERSION` (racine, format
+`MAJOR.MINOR.PATCH`), le dernier plan de `workflow/` et l'URL du dépôt.
+
+```bash
+# Bump : modifier VERSION et aligner package.json, puis vérifier
+./env/bin/python manage.py test home.tests_version
+./env/bin/python manage.py runserver
+```
+
+L'URL du dépôt se règle par `DJANGO_DEPOT_URL` (http/https uniquement) ;
+sans variable, `DEPOT_URL` utilise `https://github.com/Brechoire/MySIGB`.
+
 Avant une mise en production, lancer `manage.py check --deploy` avec
 l’environnement de production réel (`DJANGO_DEBUG=False`, secret et hôtes
 définis). Le seul avertissement attendu est `security.W021` si HSTS preload

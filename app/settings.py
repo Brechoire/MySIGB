@@ -23,6 +23,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Charge le fichier .env local s'il existe, sans écraser l'environnement réel.
 charger_env(BASE_DIR / ".env")
 
+# Version affichée dans le pied de page (source : fichier VERSION à la racine)
+# et URL du dépôt source. Seules les URL http(s) valides sont affichées par le
+# context processor `app.version.version_projet`.
+VERSION_FILE = BASE_DIR / "VERSION"
+DEPOT_URL = os.environ.get(
+    'DJANGO_DEPOT_URL', 'https://github.com/Brechoire/MySIGB'
+).strip()
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
@@ -108,6 +116,8 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'app.navigation.navigation',
+                'app.version.version_projet',
+                'changelog.context_processors.dernier_plan',
                 'identite.context_processors.identite',
             ],
         },
