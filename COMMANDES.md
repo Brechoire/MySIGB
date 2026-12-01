@@ -9,8 +9,8 @@ le venv local `env/` : préférer `./env/bin/python` à `python3` système.
 # 1.1 Créer le venv si nécessaire (Python 3.12)
 python3.12 -m venv env
 
-# 1.2 Dépendances Python
-./env/bin/pip install -r requirements.txt
+# 1.2 Dépendances Python (runtime + Ruff)
+./env/bin/pip install -r requirements-dev.txt
 
 # 1.3 Dépendances front et CSS compilé
 npm install
@@ -76,10 +76,21 @@ reconstruire et committer le CSS.
 
 ```bash
 ./env/bin/python manage.py check
+./env/bin/python manage.py makemigrations --check --dry-run
 ./env/bin/python manage.py test
+ruff check .
 npm run build:css
+git diff --exit-code -- static/css/app.css
 git diff --check
 ```
+
+`ruff check .` utilise la configuration `ruff.toml` (Ruff est installé par
+`requirements-dev.txt`).
+
+La CI GitHub exécute ces vérifications sur Python 3.12 et 3.14, avec en plus
+`check --deploy`, Gitleaks et dependency review. Une pull request est
+obligatoire pour modifier `main`. Le CSS compilé doit être commité : le job
+`CSS` échoue si `static/css/app.css` n'est pas à jour.
 
 Tests ciblés :
 
@@ -95,7 +106,9 @@ La suite complète doit finir par `OK`.
 Avant une mise en production, lancer `manage.py check --deploy` avec
 l’environnement de production réel (`DJANGO_DEBUG=False`, secret et hôtes
 définis). Le seul avertissement attendu est `security.W021` si HSTS preload
-n’est pas activé ; ne l’activer qu’après vérification du domaine.
+n’est pas activé ; ne l’activer qu’après vérification du domaine. La CI lance
+ce contrôle avec `DJANGO_SECURE_HSTS_PRELOAD=True` et une clé générée, donc
+sans avertissement attendu.
 
 ## 5. Après une modification de modèle
 
@@ -105,10 +118,10 @@ n’est pas activé ; ne l’activer qu’après vérification du domaine.
 ./env/bin/python manage.py test
 ```
 
-Après une modification de `requirements.txt` :
+Après une modification de `requirements.txt` ou `requirements-dev.txt` :
 
 ```bash
-./env/bin/pip install -r requirements.txt
+./env/bin/pip install -r requirements-dev.txt
 ```
 
 ### Médias (logo du réseau)

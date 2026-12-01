@@ -1,11 +1,13 @@
 # MySIGB
 
+[![CI](https://github.com/Brechoire/MySIGB/actions/workflows/ci.yml/badge.svg)](https://github.com/Brechoire/MySIGB/actions/workflows/ci.yml)
+
 Système intégré de gestion de bibliothèque (Django).
 
 ## Prérequis
 
-- Python 3.12
-- Node.js 20+ (build CSS Tailwind / Preline)
+- Python 3.12 à 3.14 (la CI teste 3.12 et 3.14)
+- Node.js 20+ (build CSS Tailwind / Preline ; la CI utilise Node 24)
 
 ## Installation
 
@@ -13,7 +15,7 @@ Système intégré de gestion de bibliothèque (Django).
 # Si le venv n'existe pas encore (Python 3.12)
 python3.12 -m venv env
 
-./env/bin/pip install -r requirements.txt
+./env/bin/pip install -r requirements-dev.txt
 npm install
 npm run build:css
 cp .env.example .env
@@ -21,6 +23,9 @@ cp .env.example .env
 ./env/bin/python manage.py createsuperuser
 ./env/bin/python manage.py runserver
 ```
+
+`requirements-dev.txt` inclut `requirements.txt` et Ruff ; en production,
+`requirements.txt` suffit.
 
 Ouvrir http://127.0.0.1:8000/
 
@@ -60,6 +65,19 @@ pages. Le logo est uploadé dans `media/identite/` (ignoré par Git) ; `Pillow`
 est requis. Sans logo, l'icône livre actuelle est utilisée. En production, ne
 servir que `/media/identite/`, pas tout le dossier `media/`.
 
+## Qualité et CI
+
+Les pull requests vers `main` sont vérifiées par GitHub Actions :
+
+- Ruff, `manage.py check`, contrôle des migrations et suite de tests sur
+  Python 3.12 et 3.14 ;
+- `check --deploy` avec une clé générée à la volée ;
+- reconstruction du CSS et contrôle que `static/css/app.css` est à jour ;
+- Gitleaks et dependency review.
+
+Les commandes locales équivalentes sont dans [`COMMANDES.md`](COMMANDES.md).
+Une pull request est obligatoire pour modifier `main`.
+
 ## Structure
 
 - `COMMANDES.md` : référence des commandes (installation, dev, imports, dépannage)
@@ -69,6 +87,8 @@ servir que `/media/identite/`, pas tout le dossier `media/`.
 - `catalogue/` : consultation du catalogue
 - `changelog/` : suivi des travaux (`/suivi/`)
 - `identite/` : identité du réseau et page de personnalisation superuser
+- `.github/` : workflows CI, Dependabot et modèle de PR
+- `workflow/` : plans de suivi des demandes
 - `templates/` : gabarit `base.html` + partials (`header`, `sidebar`, `footer`, `messages`)
 - `assets/css/` : source Tailwind
 - `static/css/` : CSS compilé
