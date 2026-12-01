@@ -16,6 +16,33 @@
         </nav>
     </div>
     <div class="border-t border-gray-100">
-        <p class="mx-auto max-w-[96rem] px-4 py-4 text-sm text-gray-600 sm:px-6 lg:px-8">© {% now "Y" %} {{ identite.nom }}</p>
+        <div class="mx-auto flex max-w-[96rem] flex-col gap-3 px-4 py-4 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+            <p>© {% now "Y" %} {{ identite.nom }}</p>
+            <ul class="flex list-none flex-wrap items-center gap-x-4 gap-y-1 pl-0" role="list" aria-label="Version, suivi et dépôt">
+                <li>
+                    {% if version_projet %}
+                    <span class="inline-flex items-center">Version {{ version_projet }}</span>
+                    {% else %}
+                    <span class="inline-flex items-center">Version non renseignée</span>
+                    {% endif %}
+                </li>
+                {% if dernier_plan_suivi %}
+                <li>
+                    <a href="{% url 'changelog:detail' numero=dernier_plan_suivi.nom %}" class="inline-flex min-h-11 items-center text-gray-700 underline hover:text-gray-900">Dernier plan {{ dernier_plan_suivi.numero }}</a>
+                </li>
+                {% endif %}
+                {% if depot_url %}
+                <li>
+                    <a href="{{ depot_url }}" class="inline-flex min-h-11 items-center gap-1 text-gray-700 underline hover:text-gray-900" target="_blank" rel="noopener noreferrer">
+                        Dépôt GitHub
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                        </svg>
+                        <span class="sr-only">(nouvelle fenêtre)</span>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
     </div>
 </footer>

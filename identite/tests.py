@@ -445,7 +445,10 @@ class IdentiteGabaritsTest(TestCase):
             html=True,
         )
 
+    @override_settings(DEPOT_URL="")
     def test_header_et_footer_utilisent_l_identite(self):
+        # L'URL par défaut du dépôt contient « MySIGB » : la neutraliser pour
+        # vérifier que l'identité remplace bien le nom par défaut dans l'UI.
         _identite()
         reponse = _client().get("/")
         for texte in ("Réseau Test", "Accroche test", "Description test"):
