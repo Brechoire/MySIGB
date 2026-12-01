@@ -17,7 +17,7 @@ Règles (confidentialité + sécurité) :
 import json
 import re
 from collections import Counter
-from datetime import datetime, time, timezone as fuseau
+from datetime import UTC, datetime, time
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -140,7 +140,7 @@ def convertir_date_reunion(valeur):
         jour = datetime.strptime(valeur[:10], "%Y-%m-%d").date()
     except ValueError:
         return None
-    return timezone.make_aware(datetime.combine(jour, time.min), fuseau.utc)
+    return timezone.make_aware(datetime.combine(jour, time.min), UTC)
 
 
 class Command(BaseCommand):
@@ -218,7 +218,7 @@ class Command(BaseCommand):
                     compteurs["rejets"] += 1
                     motifs.append({"motif": "nombre de colonnes inattendu"})
                     continue
-                ligne = dict(zip(lignes["colonnes"], valeurs))
+                ligne = dict(zip(lignes["colonnes"], valeurs, strict=True))
                 compteurs["lus"] += 1
                 droits[ligne.get("rights", 0)] += 1
                 if appliquer:

@@ -1,16 +1,18 @@
 # MySIGB — notes agent
 
-Django 6.1 (Python 3.12). SIGB : catalogue, emprunts, adhérents, rôles, API (en construction — pages existantes : `/` (home), `/catalogue/` (catalogue : notices, exemplaires, référentiels en lecture seule), `/suivi/` (changelog : suivi workflow + lecteur markdown), `/comptes/` (accounts : connexion, mot de passe forcé à la 1re connexion), `/administration/` (accueil admin staff), `/administration/personnalisation/` (identité du réseau, superusers)).
+Django 6.1 (Python 3.12 à 3.14). SIGB : catalogue, emprunts, adhérents, rôles, API (en construction — pages existantes : `/` (home), `/catalogue/` (catalogue : notices, exemplaires, référentiels en lecture seule), `/suivi/` (changelog : suivi workflow + lecteur markdown), `/comptes/` (accounts : connexion, mot de passe forcé à la 1re connexion), `/administration/` (accueil admin staff), `/administration/personnalisation/` (identité du réseau, superusers)).
 
 ## Commandes
 
 - Référence complète et ordonnée : `COMMANDES.md` (installation, dev, imports PMB, tests, dépannage).
 - Toujours utiliser le venv du projet : `./env/bin/python ...` (pas `python3` système, pas de nouveau venv).
 - Vérifier : `./env/bin/python manage.py check`
+- Lint : `ruff check .` (configuration `ruff.toml`, Ruff installé par `requirements-dev.txt`).
 - Tests : `./env/bin/python manage.py test` (`accounts`, `catalogue`, `changelog`, `home`, `identite`).
+- CI : `.github/workflows/ci.yml` (Python 3.12/3.14, Ruff, check, migrations, `check --deploy`, tests, CSS), plus Gitleaks et dependency review. `main` doit rester protégée : PR obligatoire, checks requis.
 - Lancer : `./env/bin/python manage.py runserver` → http://127.0.0.1:8000/
 - Après modif de modèles : `./env/bin/python manage.py makemigrations && ./env/bin/python manage.py migrate` (`db.sqlite3` est gitignoré).
-- Après modif de `requirements.txt` : `./env/bin/pip install -r requirements.txt`.
+- Après modif de `requirements.txt` : `./env/bin/pip install -r requirements-dev.txt`.
 - Front-end : `npm install` à la racine, puis `npm run build:css` après toute modification de template (ou `npm run watch:css` en développement). Le CSS compilé `static/css/app.css` est versionné.
 - Imports PMB (dump local `sql/`, jamais commité) : `./env/bin/python manage.py import_pmb_users --source=... [--apply]` (comptes) et `./env/bin/python manage.py import_pmb_catalogue --source=... [--apply] [--limite=N]` (catalogue ; simulation par défaut, `--rejets` pour le journal local).
 
@@ -24,6 +26,7 @@ Django 6.1 (Python 3.12). SIGB : catalogue, emprunts, adhérents, rôles, API (e
 - Navigation par modules : `app/navigation.py` décrit les onglets du header et les groupes de la sidebar contextuelle (ajouter un module/lien là, pas dans le header). Header = onglets de modules ; la sidebar (`templates/partials/sidebar.html`) change selon l'onglet actif, groupes repliables en `<details>` sans JS ; footer = liens Accueil/Catalogue/Suivi (Suivi obligatoire header + footer). `Administration` est réservé au staff (`home:administration`) ; les liens `superuser_only` (ex. Personnalisation) ne sont visibles que pour les superusers.
 - `identite/` : identité du réseau (singleton `IdentiteReseau`) exposée par le context processor `identite` ; page `/administration/personnalisation/` réservée aux superusers (403 pour le staff non-superuser). Logo `ImageField` (Pillow) stocké dans `media/identite/` ; `/media/identite/` est exempté des middlewares de connexion et de changement de mot de passe. Les gabarits utilisent `{{ identite.nom }}`, `{{ identite.accroche }}`, `{{ identite.description }}` et `{{ identite.logo.url }}`, jamais « MySIGB » en dur. Formats acceptés : PNG/JPEG/WebP, 2 Mo max.
 - Suivi : dossier versionné `workflow/`, un sous-dossier `NNN-slug/plan.md` par demande, numéro incrémenté (`001-...`, `002-...`), rubriques demande / objectif / todolist / fait / vérification. À chaque demande, créer le dossier suivant.
+- Git : une branche `NNN-slug` par demande (même numéro que `workflow/`), PR vers `main` avec le modèle `.github/pull_request_template.md` ; pas de commit direct sur `main`.
 - `changelog/` : app lecture seule, sans modèle ni DB, lit uniquement `workflow/` via `services.py` (`list_plans`, `get_plan`, `rendre_markdown` avec `Markdown==3.8`, extensions `fenced_code`, `tables`). Vues `index` (dernier plan + historique) / `detail` (404 si inexistant), anti-traversée (`^[0-9]{3}-[a-z0-9-]+$` + `is_relative_to`). `|safe` uniquement sur le HTML généré depuis `workflow/` (fichiers versionnés de confiance).
 - `catalogue/` : modèles miroirs PMB en lecture seule (`Notice`, `Exemplaire`, `Bulletin`, `Auteur`, `Responsabilite`, `NoticeCategorie` + référentiels). Vues `/catalogue/` (liste + recherche titre/code), `/catalogue/<legacy_notice_id>/` (fiche), `/catalogue/exemplaires/` (recherche CB/cote). Identifiants source conservés en `legacy_*` ; exclus `index_*`, `map_*`, `opac_*`, `thumbnail_url`. Import : `import_pmb_catalogue` (extraction en flux, lots, dry-run par défaut, idempotent).
 - UI en français.

@@ -50,6 +50,9 @@ htmlcov/
 .pytest_cache/
 .hypothesis/
 
+# Lint
+.ruff_cache/
+
 # IDE / éditeurs
 .vscode/
 .idea/
