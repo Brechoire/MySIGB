@@ -1,10 +1,9 @@
 """Tests de l'app catalogue : modèles miroirs PMB (jeu synthétique uniquement)."""
 from django.db import IntegrityError, connection, transaction
-from django.test import TestCase, Client
+from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from accounts.models import Compte
-
 from catalogue.models import (
     Auteur,
     Categorie,

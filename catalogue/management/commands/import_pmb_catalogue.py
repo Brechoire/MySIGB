@@ -9,7 +9,7 @@ import json
 import shutil
 import tempfile
 from collections import Counter
-from datetime import datetime, timezone as dt_timezone
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -134,7 +134,7 @@ def _horodatage(valeur):
             naive = datetime.strptime(str(valeur)[:19], format_)
         except ValueError:
             continue
-        return timezone.make_aware(naive, dt_timezone.utc)
+        return timezone.make_aware(naive, UTC)
     return None
 
 
@@ -407,84 +407,84 @@ class Chargeur:
     def charger(self):
         self._charger(
             Site, "docs_location", "legacy_idlocation", "idlocation",
-            lambda l: {
-                "libelle": _texte(l.get("location_libelle")),
-                "visible_opac": bool(_int(l.get("location_visible_opac"), 1)),
+            lambda ligne: {
+                "libelle": _texte(ligne.get("location_libelle")),
+                "visible_opac": bool(_int(ligne.get("location_visible_opac"), 1)),
             },
         )
         self._charger(
             Section, "docs_section", "legacy_idsection", "idsection",
-            lambda l: {
-                "libelle": _texte(l.get("section_libelle")),
-                "libelle_opac": _texte(l.get("section_libelle_opac")),
+            lambda ligne: {
+                "libelle": _texte(ligne.get("section_libelle")),
+                "libelle_opac": _texte(ligne.get("section_libelle_opac")),
             },
         )
         self._charger(
             StatutExemplaire, "docs_statut", "legacy_idstatut", "idstatut",
-            lambda l: {
-                "libelle": _texte(l.get("statut_libelle")),
-                "libelle_opac": _texte(l.get("statut_libelle_opac")),
-                "pret_flag": _int(l.get("pret_flag"), 1),
-                "transfert_flag": _int(l.get("transfert_flag"), 1),
-                "allow_resa": bool(_int(l.get("statut_allow_resa"))),
+            lambda ligne: {
+                "libelle": _texte(ligne.get("statut_libelle")),
+                "libelle_opac": _texte(ligne.get("statut_libelle_opac")),
+                "pret_flag": _int(ligne.get("pret_flag"), 1),
+                "transfert_flag": _int(ligne.get("transfert_flag"), 1),
+                "allow_resa": bool(_int(ligne.get("statut_allow_resa"))),
             },
         )
         self._charger(
             TypeDocument, "docs_type", "legacy_idtyp_doc", "idtyp_doc",
-            lambda l: {
-                "libelle": _texte(l.get("tdoc_libelle")),
-                "duree_pret": _int(l.get("duree_pret"), 31),
-                "duree_resa": _int(l.get("duree_resa"), 15),
-                "tarif_pret": _decimal(l.get("tarif_pret")),
-                "codage_import": _texte(l.get("tdoc_codage_import")),
+            lambda ligne: {
+                "libelle": _texte(ligne.get("tdoc_libelle")),
+                "duree_pret": _int(ligne.get("duree_pret"), 31),
+                "duree_resa": _int(ligne.get("duree_resa"), 15),
+                "tarif_pret": _decimal(ligne.get("tarif_pret")),
+                "codage_import": _texte(ligne.get("tdoc_codage_import")),
             },
         )
         self._charger(
             CodeStat, "docs_codestat", "legacy_idcode", "idcode",
-            lambda l: {"libelle": _texte(l.get("codestat_libelle"))},
+            lambda ligne: {"libelle": _texte(ligne.get("codestat_libelle"))},
         )
         self._charger(
             Editeur, "publishers", "legacy_ed_id", "ed_id",
-            lambda l: {
-                "nom": _texte(l.get("ed_name")),
-                "site_web": _texte(l.get("ed_web")),
-                "commentaire": _texte(l.get("ed_comment")),
+            lambda ligne: {
+                "nom": _texte(ligne.get("ed_name")),
+                "site_web": _texte(ligne.get("ed_web")),
+                "commentaire": _texte(ligne.get("ed_comment")),
             },
         )
         self._charger(
             Collection, "collections", "legacy_collection_id", "collection_id",
-            lambda l: {
-                "nom": _texte(l.get("collection_name")),
-                "issn": _texte(l.get("collection_issn")),
+            lambda ligne: {
+                "nom": _texte(ligne.get("collection_name")),
+                "issn": _texte(ligne.get("collection_issn")),
             },
         )
         self._charger(
             SousCollection, "sub_collections", "legacy_sub_coll_id", "sub_coll_id",
-            lambda l: {
-                "nom": _texte(l.get("sub_coll_name")),
-                "issn": _texte(l.get("sub_coll_issn")),
+            lambda ligne: {
+                "nom": _texte(ligne.get("sub_coll_name")),
+                "issn": _texte(ligne.get("sub_coll_issn")),
             },
         )
         self._charger(
             Serie, "series", "legacy_serie_id", "serie_id",
-            lambda l: {"nom": _texte(l.get("serie_name"))},
+            lambda ligne: {"nom": _texte(ligne.get("serie_name"))},
         )
         self._charger_categories()
         self._charger(
             Auteur, "authors", "legacy_author_id", "author_id",
-            lambda l: {
-                "type_auteur": _texte(l.get("author_type")),
-                "nom": _texte(l.get("author_name")),
-                "nom_rejete": _texte(l.get("author_rejete")),
-                "date": _texte(l.get("author_date")),
-                "web": _texte(l.get("author_web")),
-                "commentaire": _texte(l.get("author_comment")),
-                "lieu": _texte(l.get("author_lieu")),
-                "ville": _texte(l.get("author_ville")),
-                "pays": _texte(l.get("author_pays")),
-                "subdivision": _texte(l.get("author_subdivision")),
-                "numero": _texte(l.get("author_numero")),
-                "isni": _texte(l.get("author_isni")),
+            lambda ligne: {
+                "type_auteur": _texte(ligne.get("author_type")),
+                "nom": _texte(ligne.get("author_name")),
+                "nom_rejete": _texte(ligne.get("author_rejete")),
+                "date": _texte(ligne.get("author_date")),
+                "web": _texte(ligne.get("author_web")),
+                "commentaire": _texte(ligne.get("author_comment")),
+                "lieu": _texte(ligne.get("author_lieu")),
+                "ville": _texte(ligne.get("author_ville")),
+                "pays": _texte(ligne.get("author_pays")),
+                "subdivision": _texte(ligne.get("author_subdivision")),
+                "numero": _texte(ligne.get("author_numero")),
+                "isni": _texte(ligne.get("author_isni")),
             },
         )
 
