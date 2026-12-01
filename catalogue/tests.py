@@ -151,7 +151,7 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "1862")
         self.assertContains(reponse, 'href="/catalogue/1/"')
         self.assertContains(reponse, "<table")
-        self.assertContains(reponse, "<td>2</td>", html=True)
+        self.assertContains(reponse, ">2</span>")
 
     def test_recherche_par_fragment_de_titre(self):
         Notice.objects.create(legacy_notice_id=2, titre="Notre-Dame de Paris")
@@ -226,4 +226,63 @@ class CatalogueVuesTest(TestCase):
         # Le header, le footer et les accès rapides de l'accueil pointent
         # vers le catalogue.
         self.assertGreaterEqual(contenu.count('href="/catalogue/"'), 2)
+
+
+class CatalogueDesignTest(TestCase):
+    def setUp(self):
+        self.client = _client_connecte(username="design")
+
+    def test_index_hero_recherche_et_resultats(self):
+        Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
+        reponse = self.client.get("/catalogue/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, 'id="catalogue-titre"')
+        self.assertContains(reponse, 'role="search"')
+        self.assertContains(reponse, 'id="resultats-titre"')
+        self.assertContains(reponse, "Consulter les exemplaires")
+        self.assertContains(reponse, "Les Misérables")
+
+    def test_index_rappelle_la_recherche_et_propose_effacer(self):
+        Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
+        Notice.objects.create(legacy_notice_id=2, titre="Notre-Dame de Paris")
+        reponse = self.client.get("/catalogue/?q=Mis%C3%A9rables")
+        self.assertContains(reponse, "1 résultat")
+        self.assertContains(reponse, "Les Misérables")
+        self.assertContains(reponse, "Effacer")
+        self.assertContains(reponse, 'href="/catalogue/"')
+        self.assertNotContains(reponse, "Notre-Dame de Paris")
+
+    def test_index_etat_vide_avec_recherche(self):
+        Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
+        reponse = self.client.get("/catalogue/?q=Introuvable")
+        self.assertContains(reponse, "Aucun résultat")
+        self.assertContains(reponse, "Aucune notice ne correspond")
+        self.assertContains(reponse, "Effacer la recherche")
+
+    def test_index_etat_vide_sans_recherche(self):
+        Notice.objects.all().delete()
+        reponse = self.client.get("/catalogue/")
+        self.assertContains(reponse, "Catalogue vide")
+        self.assertContains(reponse, "Aucune notice")
+
+    def test_exemplaires_hero_et_etat_vide(self):
+        reponse = self.client.get("/catalogue/exemplaires/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, 'id="exemplaires-titre"')
+        self.assertContains(reponse, 'role="search"')
+        self.assertContains(reponse, "Aucun exemplaire")
+        self.assertContains(reponse, "Retour au catalogue")
+
+    def test_detail_fil_ariane_et_sections(self):
+        auteur = Auteur.objects.create(legacy_author_id=1, nom="Hugo, Victor")
+        notice = Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
+        Responsabilite.objects.create(notice=notice, auteur=auteur, fonction="070", ordre=1)
+        reponse = self.client.get("/catalogue/1/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Fil d'Ariane")
+        self.assertContains(reponse, 'id="notice-titre"')
+        self.assertContains(reponse, "Hugo, Victor")
+        for section in ("Notice", "Auteurs", "Catégories", "Exemplaires"):
+            self.assertContains(reponse, section)
+        self.assertContains(reponse, "Retour au catalogue")
 
