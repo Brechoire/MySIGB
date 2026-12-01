@@ -10,7 +10,7 @@ from pathlib import Path
 from django.contrib import admin
 from django.core.management import call_command
 from django.db import IntegrityError
-from django.test import TestCase, Client
+from django.test import Client, TestCase
 from django.urls import reverse
 
 DUMP_FICTIF = """-- MariaDB dump fictif
@@ -39,7 +39,7 @@ def _ecrire_dump_fictif() -> Path:
 class CompteModeleTest(TestCase):
     def test_creation_avec_champs_pmb(self):
         from accounts.models import Compte
-        compte = Compte.objects.create_user(
+        Compte.objects.create_user(
             username="jdupont",
             first_name="Jeanne",
             last_name="Dupont",
@@ -156,11 +156,11 @@ class ImportPmbUsersTest(TestCase):
         tmp = Path(tempfile.mkdtemp())
         chemin = tmp / "users_latin.sql"
         chemin.write_bytes(
-            "CREATE TABLE `users` (\n"
-            "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
-            "  `username` varchar(100) NOT NULL DEFAULT '',\n"
-            "  PRIMARY KEY (`userid`)\n"
-            ") ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n".encode("utf-8")
+            b"CREATE TABLE `users` (\n"
+            b"  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+            b"  `username` varchar(100) NOT NULL DEFAULT '',\n"
+            b"  PRIMARY KEY (`userid`)\n"
+            b") ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n"
             + b"INSERT INTO `users` VALUES (1,'caf\xe9');\n"
         )
         sortie = io.StringIO()
@@ -173,11 +173,11 @@ class ImportPmbUsersTest(TestCase):
         chemin = tmp / "users_binaire.sql"
         chemin.write_bytes(
             b"INSERT INTO `autre` VALUES (1,'\x89\x9d binaire');\n"
-            + "CREATE TABLE `users` (\n"
-            "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
-            "  `username` varchar(100) NOT NULL DEFAULT '',\n"
-            "  PRIMARY KEY (`userid`)\n"
-            ") ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n".encode("utf-8")
+            + b"CREATE TABLE `users` (\n"
+            b"  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+            b"  `username` varchar(100) NOT NULL DEFAULT '',\n"
+            b"  PRIMARY KEY (`userid`)\n"
+            b") ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n"
             + b"INSERT INTO `users` VALUES (1,'jdupont');\n"
         )
         sortie = io.StringIO()

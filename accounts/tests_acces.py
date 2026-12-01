@@ -3,7 +3,10 @@ from django.core.cache import cache
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, TestCase, override_settings
 
-from accounts.middleware import ConnexionRequiseMiddleware, ForcePasswordChangeMiddleware
+from accounts.middleware import (
+    ConnexionRequiseMiddleware,
+    ForcePasswordChangeMiddleware,
+)
 from accounts.models import Compte
 
 
