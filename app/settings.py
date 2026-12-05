@@ -92,6 +92,9 @@ AUTH_USER_MODEL = 'accounts.Compte'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Compression des réponses dynamiques ; un reverse proxy peut aussi la
+    # prendre en charge en production.
+    'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -179,6 +182,25 @@ STATIC_URL = 'static/'
 
 # CSS compilé localement (Tailwind + Preline) et fichiers statiques partagés.
 STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Après `collectstatic`, activer DJANGO_MANIFEST_STATIC=True en production :
+# les URLs statiques deviennent versionnées (hash) et peuvent être mises en
+# cache longtemps par le serveur web. En développement et en tests, on garde
+# le stockage simple pour ne pas dépendre d'un manifeste.
+_manifest_static = (
+    os.environ.get("DJANGO_MANIFEST_STATIC", "False").strip().lower() == "true"
+)
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"
+            if _manifest_static
+            else "django.contrib.staticfiles.storage.StaticFilesStorage"
+        )
+    },
+}
 
 # Médias uploadés (logo du réseau). Ignoré par Git ; servi par le serveur web
 # en production et par Django en développement.

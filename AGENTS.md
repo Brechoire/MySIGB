@@ -13,7 +13,7 @@ Django 6.1 (Python 3.12 à 3.14). SIGB : catalogue, emprunts, adhérents, rôles
 - Lancer : `./env/bin/python manage.py runserver` → http://127.0.0.1:8000/
 - Après modif de modèles : `./env/bin/python manage.py makemigrations && ./env/bin/python manage.py migrate` (`db.sqlite3` est gitignoré).
 - Après modif de `requirements.txt` : `./env/bin/pip install -r requirements-dev.txt`.
-- Front-end : `npm install` à la racine, puis `npm run build:css` après toute modification de template (ou `npm run watch:css` en développement). Le CSS compilé `static/css/app.css` est versionné.
+- Front-end : `npm install` à la racine, puis `npm run build:css` après toute modification de template (ou `npm run watch:css` en développement). Le CSS compilé `static/css/app.css` est versionné. En production : `manage.py collectstatic` puis `DJANGO_MANIFEST_STATIC=True` pour des URLs statiques versionnées (cache long).
 - Imports PMB (dump local `sql/`, jamais commité) : `./env/bin/python manage.py import_pmb_users --source=... [--apply]` (comptes) et `./env/bin/python manage.py import_pmb_catalogue --source=... [--apply] [--limite=N]` (catalogue ; simulation par défaut, `--rejets` pour le journal local).
 
 ## Conventions du repo
