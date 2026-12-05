@@ -73,6 +73,10 @@ chargées pour l'annuaire staff, avec tests de non-régression.
     mesures précédentes ; le gain principal est la suppression du
     chargement complet des comptes actifs et des colonnes sensibles).
 - `git diff --check` : propre.
+- CI PR #6 : le build Tailwind détecte le mot `filter` dans `home/views.py`
+  et dans ce plan, ce qui ajoute l'utilitaire `.filter`. `npm run build:css`
+  a été relancé et `static/css/app.css` régénéré et commité pour que
+  `git diff --exit-code` passe.
 
 ## Suites possibles (hors périmètre de cette demande)
 
