@@ -1,5 +1,4 @@
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import render
 
@@ -31,16 +30,24 @@ def index(request):
         comptes = list(
             Compte.objects.order_by("username").only(*CHAMPS_ANNUAIRE)
         )
-    else:
-        comptes = []
-    stats = Compte.objects.aggregate(
-        total=Count("id"),
-        actifs=Count("id", filter=Q(is_active=True)),
+        # L'annuaire est déjà chargé : inutile de refaire des COUNT en base.
         # Comptes des structures : le superuser (administrateur technique)
         # est exclu du décompte.
-        staff=Count("id", filter=Q(is_staff=True, is_superuser=False)),
-        mot_de_passe_a_changer=Count("id", filter=Q(force_password_change=True)),
-    )
+        stats = {
+            "total": len(comptes),
+            "actifs": sum(1 for compte in comptes if compte.is_active),
+            "staff": sum(
+                1 for compte in comptes
+                if compte.is_staff and not compte.is_superuser
+            ),
+            "mot_de_passe_a_changer": sum(
+                1 for compte in comptes if compte.force_password_change
+            ),
+        }
+    else:
+        comptes = []
+        # Seul le total est affiché aux non-staff.
+        stats = {"total": Compte.objects.count()}
     return render(request, "home/index.html", {"comptes": comptes, "stats": stats})
 
 
