@@ -1,5 +1,7 @@
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 
 from accounts.models import Compte
 
@@ -86,3 +88,34 @@ class AccueilUtilisateursTest(TestCase):
             request=request,
         )
         self.assertIn("Les structures créées apparaîtront ici.", html)
+
+
+class AccueilRequetesTest(TestCase):
+    def test_stats_utilisent_une_seule_requete_agregee(self):
+        client = _client_connecte(staff=True)
+        with CaptureQueriesContext(connection) as ctx:
+            reponse = client.get("/")
+
+        self.assertEqual(reponse.status_code, 200)
+        requetes_compte = [
+            requete["sql"]
+            for requete in ctx.captured_queries
+            if 'FROM "accounts_compte"' in requete["sql"]
+        ]
+        # Authentification + annuaire + un seul agrégat de statistiques.
+        self.assertEqual(len(requetes_compte), 3)
+        self.assertEqual(sum("COUNT(" in sql for sql in requetes_compte), 1)
+
+    def test_annuaire_ne_charge_pas_les_colonnes_sensibles(self):
+        client = _client_connecte(staff=True)
+        with CaptureQueriesContext(connection) as ctx:
+            reponse = client.get("/")
+
+        self.assertEqual(reponse.status_code, 200)
+        requete_annuaire = next(
+            requete["sql"]
+            for requete in ctx.captured_queries
+            if 'FROM "accounts_compte"' in requete["sql"]
+            and "ORDER BY" in requete["sql"]
+        )
+        self.assertNotIn('"password"', requete_annuaire)
