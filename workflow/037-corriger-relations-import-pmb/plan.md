@@ -156,29 +156,73 @@ local pour réparer les liens et les textes déjà corrompus.
 > Opération destructive mais réversible par la sauvegarde. Les commits 1 à 4
 > doivent exister avant de lancer.
 
-- [ ] **5.1** Sauvegarder `db.sqlite3` dans
+- [x] **5.1** Sauvegarder `db.sqlite3` dans
   `/tmp/opencode/db.sqlite3.avant-037.bak`.
-- [ ] **5.2** Vider les tables `catalogue_*` dans l'ordre des dépendances
+- [x] **5.2** Vider les tables `catalogue_*` dans l'ordre des dépendances
   (responsabilite, noticecategorie, exemplaire, bulletin, notice, auteur,
   categorie, serie, souscollection, collection, editeur, codestat,
   typedocument, statutexemplaire, section, site). Vérifier que le compte et
   l'identité du réseau ne sont pas touchés.
-- [ ] **5.3** Appliquer les migrations.
-- [ ] **5.4** Lancer
-  `./env/bin/python manage.py import_pmb_catalogue --source=sql/base_fourmies_19_03_2026.sql --apply --rejets=/tmp/opencode/rejets-037.json`.
-- [ ] **5.5** Vérifier : notices 71 313, exemplaires 87 457, notices avec
+- [x] **5.3** Appliquer les migrations.
+- [x] **5.4** Lancer
+  `./env/bin/python manage.py import_pmb_catalogue --source=sql/base_fourmies_19_03_2026.sql --apply --rejets=/tmp/opencode/rejets-037-apply.json`.
+- [x] **5.5** Vérifier : notices 71 313, exemplaires 87 457, notices avec
   série 14 482, collections avec éditeur 7 567, résumés contenant `.rn` = 0,
   aucun rejet de parsing.
-- [ ] **5.6** Vérifier les triggers FTS et une recherche réelle.
-- [ ] **5.7** Relancer `ruff check .`, `manage.py check` et toute la suite de
+- [x] **5.6** Vérifier les triggers FTS et une recherche réelle.
+- [x] **5.7** Relancer `ruff check .`, `manage.py check` et toute la suite de
   tests.
-- [ ] **5.8** Renseigner les sections « Fait » et « Vérification » de ce plan,
+- [x] **5.8** Renseigner les sections « Fait » et « Vérification » de ce plan,
   puis commit : `chore(catalogue): reconstruire le catalogue apres correction`.
 
-## Vérification finale
+## Fait
 
-- [ ] `ruff check .`
-- [ ] `./env/bin/python manage.py check`
-- [ ] `./env/bin/python manage.py makemigrations --check --dry-run`
-- [ ] `./env/bin/python manage.py test`
-- [ ] `npm run build:css` (les templates ont été modifiés)
+### Relations
+
+- `Notice.titre_parent` remplacé par `Notice.serie` (FK `Serie`).
+- `Collection.parent` remplacé par `Collection.editeur` (FK `Editeur`).
+- `SousCollection.parent` reste une FK vers `Collection`.
+- Migration `0005_relations_pmb` : ajout/suppression des champs, puis
+  recréation des triggers FTS SQLite perdus lors de la reconstruction de
+  `catalogue_notice`.
+- Import : `tparent_id` → `Serie.legacy_serie_id` et
+  `collection_parent` → `Editeur.legacy_ed_id`.
+- Fiche notice : libellé « Série », sans lien vers une notice.
+
+### Parseur
+
+- Instructions SQL accumulées jusqu'au `;` réel (multilignes, `;` dans les
+  chaînes ou commentaires).
+- Listes de colonnes explicites (`INSERT INTO t (a,b) VALUES ...`) prises en
+  compte, y compris sans `CREATE TABLE`.
+- `INSERT IGNORE` accepté ; échappements MySQL décodés (`\n`, `\r`, `\t`,
+  `\0`, `\Z`, `\\`, `\'`, `\%`, `\_`) ; chaîne non terminée rejetée.
+- Parseur partagé avec `import_pmb_users`.
+
+### Reconstruction
+
+- Sauvegarde préalable : `/tmp/opencode/db.sqlite3.avant-037.bak`.
+- Catalogue vidé, migration appliquée, import `--apply` en 1 min 42 s.
+- Extraction : 0 rejet de parsing.
+- Chargement : 71 313 notices, 87 457 exemplaires, 135 214 responsabilités
+  (36 doublons), 40 768 catégories de notice (3 rejets).
+- `references_manquantes=15` (contre 13 239 avant), détail : 2 exemplaires,
+  10 notices, 3 notices-catégories.
+- 14 482 notices avec série (3 336 séries distinctes), 7 567 collections avec
+  éditeur (1 989 éditeurs distincts), 0 résumé contenant `.rn`, 19 675 résumés
+  avec un vrai saut de ligne.
+- Triggers FTS présents ; recherche « Misérables » : 14 résultats.
+
+### Documentation et version
+
+- `RELATIONS_SQL.md` : relations confirmées avec preuves.
+- `MAPPING_IMPORT.md` : correction et reconstruction datées.
+- `VERSION`, `package.json` et `package-lock.json` à `0.2.1`.
+
+## Vérification
+
+- [x] `ruff check .`
+- [x] `./env/bin/python manage.py check`
+- [x] `./env/bin/python manage.py makemigrations --check --dry-run`
+- [x] `./env/bin/python manage.py test` : 324 tests OK
+- [x] `npm run build:css` (les templates ont été modifiés)
