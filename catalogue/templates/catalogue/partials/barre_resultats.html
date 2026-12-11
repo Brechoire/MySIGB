@@ -1,0 +1,32 @@
+{% comment %}
+Barre des résultats : nombre de notices et sélecteur de mode d'affichage.
+Le formulaire POST mémorise le choix dans les préférences du compte, puis
+revient sur les mêmes résultats (recherche et page conservées).
+{% endcomment %}
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <p class="break-words text-sm font-medium text-gray-700">
+        {{ page.paginator.count }} notice{{ page.paginator.count|pluralize }}
+    </p>
+
+    <form method="post" action="{% url 'catalogue:index' %}" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+        {% csrf_token %}
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% if page.number > 1 %}<input type="hidden" name="page" value="{{ page.number }}">{% endif %}
+
+        <span id="affichage-label" class="text-sm font-medium text-gray-700">Affichage</span>
+        <div role="group" aria-labelledby="affichage-label" class="selecteur-affichage w-full sm:w-auto">
+            <button type="submit" name="affichage" value="tableau" data-mode="tableau" aria-pressed="{% if affichage == 'tableau' %}true{% else %}false{% endif %}">
+                {% include "partials/icone.html" with nom="tableau" classe="size-5" %}
+                <span>Tableau</span>
+            </button>
+            <button type="submit" name="affichage" value="cartes" data-mode="cartes" aria-pressed="{% if affichage == 'cartes' %}true{% else %}false{% endif %}">
+                {% include "partials/icone.html" with nom="cartes" classe="size-5" %}
+                <span>Cartes</span>
+            </button>
+            <button type="submit" name="affichage" value="compacte" data-mode="compacte" aria-pressed="{% if affichage == 'compacte' %}true{% else %}false{% endif %}">
+                {% include "partials/icone.html" with nom="compacte" classe="size-5" %}
+                <span>Compacte</span>
+            </button>
+        </div>
+    </form>
+</div>

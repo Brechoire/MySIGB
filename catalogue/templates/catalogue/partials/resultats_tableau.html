@@ -1,0 +1,38 @@
+{% comment %}
+Présentation tableau : comparaison des métadonnées, colonnes complètes.
+{% endcomment %}
+<div data-presentation="tableau" class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+    <p class="px-4 py-2 text-sm text-gray-600 sm:hidden">
+        Faites défiler le tableau horizontalement pour voir toutes les colonnes.
+    </p>
+    <div class="overflow-x-auto" role="region" aria-label="Liste des notices" tabindex="0">
+        <table>
+            <caption class="sr-only">Liste des notices pour la recherche « {{ q }} »</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Titre</th>
+                    <th scope="col">Auteur(s)</th>
+                    <th scope="col">Année</th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Exemplaires</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for notice in page.object_list %}
+                <tr class="transition hover:bg-gray-50">
+                    <td><a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}" class="font-semibold">{{ notice.titre|default:"(sans titre)" }}</a></td>
+                    <td>
+                        {% for responsabilite in notice.responsabilites.all %}
+                        {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}
+                        {% empty %}—
+                        {% endfor %}
+                    </td>
+                    <td class="whitespace-nowrap">{{ notice.annee|default:"—" }}</td>
+                    <td class="whitespace-nowrap">{{ notice.code|default:"—" }}</td>
+                    <td>{{ notice.nb_exemplaires }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

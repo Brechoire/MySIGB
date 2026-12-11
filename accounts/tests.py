@@ -71,6 +71,7 @@ class CompteModeleTest(TestCase):
         compte = Compte.objects.create_user(username="jdupont")
         self.assertIsNotNone(compte.preferences)
         self.assertEqual(compte.preferences.nb_per_page_search, 4)
+        self.assertEqual(compte.preferences.affichage_catalogue, "tableau")
 
     def test_initiales_prenom_et_nom(self):
         from accounts.models import Compte

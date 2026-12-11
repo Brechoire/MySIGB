@@ -1,8 +1,13 @@
 """Vues de consultation du catalogue (lecture seule)."""
+from urllib.parse import urlencode
+
 from django.core.paginator import Paginator
 from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+
+from accounts.models import AffichageCatalogue, Preferences
 
 from .models import Exemplaire, Notice, Section, Site, StatutExemplaire, TypeDocument
 from .services import PaginatorFts, rechercher_notices
@@ -18,6 +23,41 @@ RELATIONS_EXEMPLAIRE = (
     "type_document",
 )
 TRIS_LIBELLES = frozenset({"site", "type_doc", "statut"})
+MODES_AFFICHAGE = frozenset(choix.value for choix in AffichageCatalogue)
+
+
+def _preferences_compte(request):
+    """Retourne les préférences du compte, en les créant au besoin."""
+    try:
+        return request.user.preferences
+    except Preferences.DoesNotExist:
+        preferences, _ = Preferences.objects.get_or_create(compte=request.user)
+        return preferences
+
+
+def _affichage_catalogue(request) -> str:
+    """Mode d'affichage mémorisé, avec repli sur le tableau."""
+    if not request.user.is_authenticated:
+        return AffichageCatalogue.TABLEAU
+    preferences = _preferences_compte(request)
+    if preferences.affichage_catalogue in MODES_AFFICHAGE:
+        return preferences.affichage_catalogue
+    return AffichageCatalogue.TABLEAU
+
+
+def _redirection_resultats(request):
+    """Retourne aux résultats après un changement de mode d'affichage."""
+    parametres = {}
+    q = (request.POST.get("q") or "").strip()
+    if q:
+        parametres["q"] = q
+    page = (request.POST.get("page") or "").strip()
+    if page.isdigit() and int(page) > 1:
+        parametres["page"] = page
+    url = reverse("catalogue:index")
+    if parametres:
+        url = f"{url}?{urlencode(parametres)}"
+    return redirect(f"{url}#resultats")
 
 
 def _identifiant_valide(valeur, identifiants):
@@ -31,7 +71,17 @@ def _identifiant_valide(valeur, identifiants):
 
 def index(request):
     """Recherche des notices ; aucune liste tant qu'aucun terme n'est saisi."""
+    if request.method == "POST":
+        affichage = request.POST.get("affichage")
+        if request.user.is_authenticated and affichage in MODES_AFFICHAGE:
+            preferences = _preferences_compte(request)
+            if preferences.affichage_catalogue != affichage:
+                preferences.affichage_catalogue = affichage
+                preferences.save(update_fields=["affichage_catalogue"])
+        return _redirection_resultats(request)
+
     q = request.GET.get("q", "").strip()
+    affichage = _affichage_catalogue(request)
     page = None
     if q:
         notices, expression = rechercher_notices(q)
@@ -57,7 +107,11 @@ def index(request):
             .only("id", "legacy_notice_id", "titre", "annee", "code")
             .prefetch_related("responsabilites__auteur")
         )
-    return render(request, "catalogue/index.html", {"page": page, "q": q})
+    return render(
+        request,
+        "catalogue/index.html",
+        {"page": page, "q": q, "affichage": affichage},
+    )
 
 
 def notice_detail(request, notice_id: int):
