@@ -83,6 +83,14 @@ class Compte(AbstractUser):
         return initiales.upper() or self.username[:2].upper()
 
 
+class AffichageCatalogue(models.TextChoices):
+    """Modes d'affichage de la liste des notices du catalogue."""
+
+    TABLEAU = "tableau", "Tableau"
+    CARTES = "cartes", "Cartes"
+    COMPACTE = "compacte", "Compacte"
+
+
 class Preferences(models.Model):
     """Préférences de travail et défauts de catalogage d'un compte.
 
@@ -108,6 +116,13 @@ class Preferences(models.Model):
     nb_per_page_gestion = models.PositiveIntegerField(
         "résultats par page (gestion)", default=20,
         help_text="Reprend PMB users.nb_per_page_gestion.",
+    )
+    affichage_catalogue = models.CharField(
+        "affichage du catalogue",
+        max_length=10,
+        choices=AffichageCatalogue.choices,
+        default=AffichageCatalogue.TABLEAU,
+        help_text="Dernier mode d'affichage choisi sur la page Catalogue.",
     )
     param_popup_ticket = models.BooleanField(
         "ticket en fenêtre surgissante", default=False,
