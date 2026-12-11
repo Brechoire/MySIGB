@@ -1,9 +1,19 @@
 """Tests des modes d'affichage de la page Catalogue."""
+from django.db import connection
 from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from accounts.models import Compte, Preferences
-from catalogue.models import Auteur, Exemplaire, Notice, Responsabilite
+from catalogue.models import (
+    Auteur,
+    Collection,
+    Editeur,
+    Exemplaire,
+    Notice,
+    Responsabilite,
+    TypeDocument,
+)
 
 
 def _client_connecte(username="lecteur-affichage"):
@@ -30,10 +40,9 @@ class AffichageCatalogueTest(TestCase):
         Responsabilite.objects.create(
             notice=self.notice, auteur=auteur, fonction="070", ordre=1
         )
-        Exemplaire.objects.create(
+        self.exemplaire = Exemplaire.objects.create(
             legacy_expl_id=1, notice=self.notice, code_barres="000123"
         )
-
     def _get(self):
         return self.client.get(self.url, {"q": self.q})
 
@@ -183,3 +192,87 @@ class AffichageCatalogueTest(TestCase):
         self.assertContains(reponse, "Hugo, Victor")
         self.assertContains(reponse, "1862")
         self.assertContains(reponse, "1 exemplaire")
+
+    def test_cartes_explicitent_les_metadonnees(self):
+        self._enregistrer_mode("cartes")
+        reponse = self._get()
+        for libelle in ("Auteur(s)", "Année", "ISBN/ISSN"):
+            with self.subTest(libelle=libelle):
+                self.assertContains(reponse, libelle)
+
+    def test_cartes_affichent_le_type_principal_et_son_icone(self):
+        type_dvd = TypeDocument.objects.create(
+            legacy_idtyp_doc=63, libelle="DVD"
+        )
+        self.exemplaire.type_document = type_dvd
+        self.exemplaire.save(update_fields=["type_document"])
+        self._enregistrer_mode("cartes")
+        reponse = self._get()
+        self.assertContains(reponse, "DVD")
+        self.assertContains(reponse, 'data-icone="film"')
+
+    def test_cartes_choisissent_le_type_le_plus_frequent(self):
+        type_livre = TypeDocument.objects.create(
+            legacy_idtyp_doc=42, libelle="Livre"
+        )
+        type_dvd = TypeDocument.objects.create(
+            legacy_idtyp_doc=63, libelle="DVD"
+        )
+        self.exemplaire.type_document = type_livre
+        self.exemplaire.save(update_fields=["type_document"])
+        Exemplaire.objects.create(
+            legacy_expl_id=2,
+            notice=self.notice,
+            code_barres="000124",
+            type_document=type_livre,
+        )
+        Exemplaire.objects.create(
+            legacy_expl_id=3,
+            notice=self.notice,
+            code_barres="000125",
+            type_document=type_dvd,
+        )
+        self._enregistrer_mode("cartes")
+        reponse = self._get()
+        self.assertContains(reponse, "Livre")
+        self.assertContains(reponse, 'data-icone="livre"')
+        self.assertNotContains(reponse, "DVD")
+
+    def test_cartes_affichent_editeur_collection_tome_et_resume(self):
+        editeur = Editeur.objects.create(legacy_ed_id=1, nom="Glénat")
+        collection = Collection.objects.create(
+            legacy_collection_id=1, nom="Titeuf"
+        )
+        self.notice.editeur_1 = editeur
+        self.notice.collection = collection
+        self.notice.numero_volume = "42"
+        self.notice.resume = "Un résumé unique pour la carte."
+        self.notice.save()
+        self._enregistrer_mode("cartes")
+        reponse = self._get()
+        for texte in (
+            "Éditeur",
+            "Glénat",
+            "Collection",
+            "Titeuf",
+            "Tome",
+            "42",
+            "Résumé",
+            "Un résumé unique pour la carte.",
+        ):
+            with self.subTest(texte=texte):
+                self.assertContains(reponse, texte)
+
+    def test_cartes_masquent_les_lignes_sans_donnees(self):
+        self._enregistrer_mode("cartes")
+        reponse = self._get()
+        for libelle in ("Éditeur", "Collection", "Tome", "Résumé"):
+            with self.subTest(libelle=libelle):
+                self.assertNotContains(reponse, libelle)
+
+    def test_cartes_borne_le_nombre_de_requetes(self):
+        self._enregistrer_mode("cartes")
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = self._get()
+        self.assertEqual(reponse.status_code, 200)
+        self.assertLessEqual(len(requetes), 8)
