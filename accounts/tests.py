@@ -169,6 +169,72 @@ class ImportPmbUsersTest(TestCase):
         from accounts.models import Compte
         self.assertTrue(Compte.objects.filter(username="café").exists())
 
+    def test_echappement_nouvelle_ligne_dans_le_prenom(self):
+        tmp = Path(tempfile.mkdtemp())
+        chemin = tmp / "users_echappe.sql"
+        chemin.write_text(
+            "CREATE TABLE `users` (\n"
+            "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+            "  `username` varchar(100) NOT NULL DEFAULT '',\n"
+            "  `nom` varchar(30) NOT NULL DEFAULT '',\n"
+            "  `prenom` varchar(30) DEFAULT NULL,\n"
+            "  PRIMARY KEY (`userid`)\n"
+            ") ENGINE=MyISAM;\n"
+            "INSERT INTO `users` VALUES (1,'jdupont','Dupont','Ligne1\\nLigne2');\n",
+            encoding="utf-8",
+        )
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply", stdout=io.StringIO()
+        )
+        from accounts.models import Compte
+        self.assertEqual(
+            Compte.objects.get(username="jdupont").first_name, "Ligne1\nLigne2"
+        )
+
+    def test_insert_multiligne(self):
+        tmp = Path(tempfile.mkdtemp())
+        chemin = tmp / "users_multiligne.sql"
+        chemin.write_text(
+            "CREATE TABLE `users` (\n"
+            "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+            "  `username` varchar(100) NOT NULL DEFAULT '',\n"
+            "  `nom` varchar(30) NOT NULL DEFAULT '',\n"
+            "  `prenom` varchar(30) DEFAULT NULL,\n"
+            "  PRIMARY KEY (`userid`)\n"
+            ") ENGINE=MyISAM;\n"
+            "INSERT INTO `users` VALUES (1,'jdupont','Dupont','Jeanne'),\n"
+            "(2,'pmartin','Martin','Paul');\n",
+            encoding="utf-8",
+        )
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply", stdout=io.StringIO()
+        )
+        from accounts.models import Compte
+        self.assertEqual(Compte.objects.count(), 2)
+
+    def test_colonnes_explicites_inversees(self):
+        tmp = Path(tempfile.mkdtemp())
+        chemin = tmp / "users_colonnes.sql"
+        chemin.write_text(
+            "CREATE TABLE `users` (\n"
+            "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+            "  `username` varchar(100) NOT NULL DEFAULT '',\n"
+            "  `nom` varchar(30) NOT NULL DEFAULT '',\n"
+            "  `prenom` varchar(30) DEFAULT NULL,\n"
+            "  PRIMARY KEY (`userid`)\n"
+            ") ENGINE=MyISAM;\n"
+            "INSERT INTO `users` (`prenom`,`userid`,`username`) "
+            "VALUES ('Jeanne',1,'jdupont');\n",
+            encoding="utf-8",
+        )
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply", stdout=io.StringIO()
+        )
+        from accounts.models import Compte
+        compte = Compte.objects.get(username="jdupont")
+        self.assertEqual(compte.first_name, "Jeanne")
+        self.assertEqual(compte.legacy_userid, 1)
+
     def test_ligne_binaire_autre_table_ignoree_proprement(self):
         tmp = Path(tempfile.mkdtemp())
         chemin = tmp / "users_binaire.sql"

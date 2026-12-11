@@ -129,14 +129,14 @@ local pour réparer les liens et les textes déjà corrompus.
 **Fichiers :** `accounts/management/commands/import_pmb_users.py`,
 `accounts/tests.py`.
 
-- [ ] **3.1** Ajouter un test d'import d'un compte dont le prénom contient
+- [x] **3.1** Ajouter un test d'import d'un compte dont le prénom contient
   `Ligne1\nLigne2`, et un test d'INSERT users multiligne.
-- [ ] **3.2** Lancer ces tests : ils doivent échouer.
-- [ ] **3.3** Remplacer le parseur local par `catalogue.parsing`
+- [x] **3.2** Lancer ces tests : ils doivent échouer.
+- [x] **3.3** Remplacer le parseur local par `catalogue.parsing`
   (`decouper_valeurs`, `iter_tuples`, `instruction_complete`, `colonnes_create`)
   et accumuler les instructions comme dans le catalogue.
-- [ ] **3.4** Relancer `./env/bin/python manage.py test accounts`.
-- [ ] **3.5** Commit : `refactor(accounts): partager le parseur SQL du catalogue`.
+- [x] **3.4** Relancer `./env/bin/python manage.py test accounts`.
+- [x] **3.5** Commit : `refactor(accounts): partager le parseur SQL du catalogue`.
 
 ### Tâche 4 — Documentation et version
 

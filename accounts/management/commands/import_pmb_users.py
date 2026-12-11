@@ -15,7 +15,6 @@ Règles (confidentialité + sécurité) :
 - idempotent : rejouer ne crée aucun doublon (clé = ``legacy_userid``).
 """
 import json
-import re
 from collections import Counter
 from datetime import UTC, datetime, time
 from pathlib import Path
@@ -25,9 +24,9 @@ from django.db import models
 from django.utils import timezone
 
 from accounts.models import Compte, Preferences
+from catalogue import parsing
 
 TABLE = "users"
-INSERT_PREFIX = f"INSERT INTO `{TABLE}`"
 TAILLE_MAX_INSTRUCTION = 10_000_000  # borne anti-explosion (table users : minuscule)
 
 # Colonne PMB -> champ du profil Preferences (si présente dans l'export).
@@ -41,72 +40,6 @@ CHAMPS_PREFERENCES = {
     "value_deflt_lang", "value_deflt_fonction", "value_deflt_relation",
     "value_deflt_relation_serial",
 }
-
-
-def decouper_valeurs(texte):
-    """Découpe ``(a,'b',NULL,...)`` en valeurs Python (str/None/int).
-
-    Gère quotes simples, '' échappé et backslash. Lève ValueError si
-    le tuple est mal formé. Pur Python, multi-OS.
-    """
-    valeurs, i, n = [], 0, len(texte)
-    while i < n:
-        while i < n and texte[i] in " (, \t\r\n":
-            i += 1
-        if i >= n:
-            break
-        if texte[i] == ")":
-            break
-        if texte[i] == "'":
-            i += 1
-            tampon = []
-            while i < n:
-                c = texte[i]
-                if c == "\\" and i + 1 < n:
-                    tampon.append(texte[i + 1])
-                    i += 2
-                    continue
-                if c == "'":
-                    if i + 1 < n and texte[i + 1] == "'":
-                        tampon.append("'")
-                        i += 2
-                        continue
-                    i += 1
-                    break
-                tampon.append(c)
-                i += 1
-            else:
-                raise ValueError("chaîne non terminée")
-            valeurs.append("".join(tampon))
-        else:
-            j = i
-            while j < n and texte[j] not in ",)":
-                j += 1
-            brut = texte[i:j].strip()
-            if brut == "NULL":
-                valeurs.append(None)
-            elif re.fullmatch(r"-?\d+", brut):
-                valeurs.append(int(brut))
-            elif brut == "":
-                raise ValueError("valeur vide")
-            else:
-                valeurs.append(brut)
-            i = j
-        while i < n and texte[i] in " \t\r\n":
-            i += 1
-        if i < n and texte[i] == ",":
-            i += 1
-    return valeurs
-
-
-def colonnes_create(bloc):
-    """Ordre des colonnes d'un bloc CREATE TABLE (lignes `` `nom` ...``)."""
-    noms = []
-    for ligne in bloc.splitlines():
-        m = re.match(r"\s*`([^`]+)`\s+", ligne)
-        if m:
-            noms.append(m.group(1))
-    return noms
 
 
 def decode_robuste(brute):
@@ -178,85 +111,87 @@ class Command(BaseCommand):
             self.stdout.write(f"rejets detailles dans {options['rejets']} (local, a ne pas committer)")
 
     def _extraire_instructions(self, chemin):
-        colonnes, requetes, tampon, dans_create = [], [], [], False
+        colonnes, requetes, tampon = [], [], []
+        dans_instruction = None
         recodees = 0
         with open(chemin, "rb") as f:
             for brute in f:
-                ligne = decode_robuste(brute)
-                if ligne is None:
-                    continue
-                recodees += 1 if ligne[1] else 0
-                ligne = ligne[0]
-                if ligne.startswith(f"CREATE TABLE `{TABLE}`"):
-                    dans_create, tampon = True, [ligne]
-                    continue
-                if dans_create:
+                ligne, recodee = decode_robuste(brute)
+                recodees += 1 if recodee else 0
+                if dans_instruction is not None:
                     tampon.append(ligne)
-                    if ligne.rstrip().endswith(";"):
-                        colonnes = colonnes_create("".join(tampon))
-                        dans_create, tampon = False, []
+                    if parsing.instruction_complete("".join(tampon)):
+                        instruction = "".join(tampon)
+                        if dans_instruction == "create":
+                            colonnes = parsing.colonnes_create(instruction)
+                        else:
+                            requetes.append(instruction)
+                        dans_instruction, tampon = None, []
                     continue
-                if ligne.startswith(INSERT_PREFIX):
-                    if len(ligne) > TAILLE_MAX_INSTRUCTION:
-                        raise CommandError("instruction INSERT users trop volumineuse, abandon")
-                    requetes.append(ligne)
+                m = parsing.CREATE_RE.match(ligne)
+                if m and m.group(1) == TABLE:
+                    tampon = [ligne]
+                    if parsing.instruction_complete(ligne):
+                        colonnes = parsing.colonnes_create(ligne)
+                    else:
+                        dans_instruction = "create"
+                    continue
+                m = parsing.INSERT_RE.match(ligne)
+                if m and m.group(1) == TABLE:
+                    tampon = [ligne]
+                    if parsing.instruction_complete(ligne):
+                        requetes.append(ligne)
+                    else:
+                        dans_instruction = "insert"
+        if dans_instruction is not None:
+            raise CommandError("instruction SQL non terminée dans la source")
         return {"colonnes": colonnes, "requetes": requetes, "recodees": recodees}
 
     def _importer(self, lignes, appliquer):
         compteurs = Counter(lus=0, crees=0, existants=0, rejets=0)
         droits, motifs = Counter(), []
         for requete in lignes["requetes"]:
-            corps = requete[requete.find("VALUES") + len("VALUES"):]
-            for morceau in self._decouper_requetes(corps):
+            if len(requete) > TAILLE_MAX_INSTRUCTION:
+                raise CommandError("instruction INSERT users trop volumineuse, abandon")
+            m = parsing.INSERT_RE.match(requete)
+            if not m:
+                compteurs["rejets"] += 1
+                motifs.append({"motif": "INSERT illisible"})
+                continue
+            explicites = (
+                parsing.colonnes_insert(m.group("colonnes"))
+                if m.group("colonnes")
+                else None
+            )
+            noms = explicites or lignes["colonnes"]
+            if not noms:
+                compteurs["rejets"] += 1
+                motifs.append({"motif": "colonnes absentes"})
+                continue
+            try:
+                morceaux = list(parsing.iter_tuples(requete[m.end():]))
+            except ValueError:
+                compteurs["rejets"] += 1
+                motifs.append({"motif": "tuple mal formé"})
+                continue
+            for morceau in morceaux:
                 try:
-                    valeurs = decouper_valeurs(morceau)
+                    valeurs = parsing.decouper_valeurs(morceau)
                 except ValueError:
                     compteurs["rejets"] += 1
                     motifs.append({"motif": "tuple mal formé"})
                     continue
-                if len(valeurs) != len(lignes["colonnes"]):
+                if len(valeurs) != len(noms):
                     compteurs["rejets"] += 1
                     motifs.append({"motif": "nombre de colonnes inattendu"})
                     continue
-                ligne = dict(zip(lignes["colonnes"], valeurs, strict=True))
+                ligne = dict(zip(noms, valeurs, strict=True))
                 compteurs["lus"] += 1
                 droits[ligne.get("rights", 0)] += 1
                 if appliquer:
                     etat = self._appliquer_ligne(ligne, motifs)
                     compteurs[etat] += 1
         return {"compteurs": compteurs, "droits": droits, "motifs": motifs}
-
-    @staticmethod
-    def _decouper_requetes(corps):
-        """Découpe ``(...),(...) ;`` en tuples (parenthèses de premier niveau)."""
-        morceaux, profondeur, debut, guillemet = [], 0, None, None
-        i, n = 0, len(corps)
-        while i < n:
-            c = corps[i]
-            if guillemet:
-                if c == "\\" and i + 1 < n:
-                    i += 2
-                    continue
-                if c == guillemet:
-                    guillemet = None
-                i += 1
-                continue
-            if c == "'":
-                guillemet, i = c, i + 1
-                continue
-            if c == "(":
-                if profondeur == 0:
-                    debut = i
-                profondeur += 1
-            elif c == ")":
-                profondeur -= 1
-                if profondeur == 0 and debut is not None:
-                    morceaux.append(corps[debut:i + 1])
-                    debut = None
-            elif c == ";" and profondeur == 0:
-                break
-            i += 1
-        return morceaux
 
     @staticmethod
     def _appliquer_ligne(ligne, motifs):
