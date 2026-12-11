@@ -2,7 +2,15 @@
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
-from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery
+from django.db.models import (
+    CharField,
+    Count,
+    F,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+)
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -98,15 +106,52 @@ def index(request):
             .annotate(n=Count("*"))
             .values("n")
         )
-        page.object_list = (
-            page.object_list.annotate(
-                nb_exemplaires=Coalesce(
-                    Subquery(nb_exemplaires, output_field=IntegerField()), 0
+        page.object_list = page.object_list.annotate(
+            nb_exemplaires=Coalesce(
+                Subquery(nb_exemplaires, output_field=IntegerField()), 0
+            )
+        ).prefetch_related("responsabilites__auteur")
+        if affichage == AffichageCatalogue.CARTES:
+            type_principal = (
+                Exemplaire.objects.filter(
+                    notice_id=OuterRef("pk"), type_document__isnull=False
+                )
+                .values("notice_id", "type_document__libelle")
+                .annotate(n=Count("*"))
+                .order_by("-n", "type_document__libelle")
+                .values("type_document__libelle")[:1]
+            )
+            page.object_list = (
+                page.object_list.annotate(
+                    type_principal=Subquery(
+                        type_principal, output_field=CharField()
+                    )
+                )
+                .select_related(
+                    "editeur_1", "editeur_2", "collection", "sous_collection"
+                )
+                .only(
+                    "id",
+                    "legacy_notice_id",
+                    "titre",
+                    "annee",
+                    "code",
+                    "resume",
+                    "numero_volume",
+                    "editeur_1",
+                    "editeur_1__nom",
+                    "editeur_2",
+                    "editeur_2__nom",
+                    "collection",
+                    "collection__nom",
+                    "sous_collection",
+                    "sous_collection__nom",
                 )
             )
-            .only("id", "legacy_notice_id", "titre", "annee", "code")
-            .prefetch_related("responsabilites__auteur")
-        )
+        else:
+            page.object_list = page.object_list.only(
+                "id", "legacy_notice_id", "titre", "annee", "code"
+            )
     return render(
         request,
         "catalogue/index.html",

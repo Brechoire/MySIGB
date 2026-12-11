@@ -368,6 +368,22 @@
   }
 
   /*
+   * Métadonnées explicites des cartes du catalogue : libellé discret,
+   * valeur lisible, alignement en deux colonnes.
+   */
+  .carte-metadonnees {
+    @apply mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 space-y-0 text-sm;
+  }
+
+  .carte-metadonnees dt {
+    @apply font-medium text-gray-600;
+  }
+
+  .carte-metadonnees dd {
+    @apply m-0 break-words text-gray-900;
+  }
+
+  /*
    * Badges de statut des exemplaires. La variante est portée par
    * `data-variante`, le libellé textuel reste toujours visible.
    */
