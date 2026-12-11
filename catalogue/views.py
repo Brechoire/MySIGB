@@ -1,24 +1,52 @@
 """Vues de consultation du catalogue (lecture seule)."""
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, render
 
-from .models import Exemplaire, Notice
+from .models import Exemplaire, Notice, Section, Site, StatutExemplaire, TypeDocument
+from .services import PaginatorFts, rechercher_notices
+
+NOTICES_PAR_PAGE = 20
+
+
+def _identifiant_valide(valeur, identifiants):
+    """Renvoie l'identifiant entier s'il fait partie des valeurs autorisées."""
+    try:
+        identifiant = int(valeur)
+    except (TypeError, ValueError):
+        return None
+    return identifiant if identifiant in identifiants else None
 
 
 def index(request):
-    """Liste paginée des notices avec recherche simple."""
+    """Recherche des notices ; aucune liste tant qu'aucun terme n'est saisi."""
     q = request.GET.get("q", "").strip()
-    notices = (
-        Notice.objects.annotate(nb_exemplaires=Count("exemplaires"))
-        .order_by("titre")
-        .prefetch_related("responsabilites__auteur")
-    )
+    page = None
     if q:
-        notices = notices.filter(
-            Q(titre__icontains=q) | Q(titre_complement__icontains=q) | Q(code__icontains=q)
+        notices, expression = rechercher_notices(q)
+        notices = notices.order_by("titre")
+        if expression:
+            paginator = PaginatorFts(notices, NOTICES_PAR_PAGE, expression)
+        else:
+            paginator = Paginator(notices, NOTICES_PAR_PAGE)
+        page = paginator.get_page(request.GET.get("page"))
+        nb_exemplaires = (
+            Exemplaire.objects.filter(notice_id=OuterRef("pk"))
+            .order_by()
+            .values("notice_id")
+            .annotate(n=Count("*"))
+            .values("n")
         )
-    page = Paginator(notices, 20).get_page(request.GET.get("page"))
+        page.object_list = (
+            page.object_list.annotate(
+                nb_exemplaires=Coalesce(
+                    Subquery(nb_exemplaires, output_field=IntegerField()), 0
+                )
+            )
+            .only("id", "legacy_notice_id", "titre", "annee", "code")
+            .prefetch_related("responsabilites__auteur")
+        )
     return render(request, "catalogue/index.html", {"page": page, "q": q})
 
 
@@ -43,8 +71,39 @@ def notice_detail(request, notice_id: int):
 
 
 def exemplaires(request):
-    """Liste paginée des exemplaires avec recherche par code-barres ou cote."""
+    """Liste paginée des exemplaires avec recherche, filtres et tri."""
     q = request.GET.get("q", "").strip()
+
+    sites = list(Site.objects.only("pk", "libelle"))
+    sections = list(Section.objects.only("pk", "libelle"))
+    types_document = list(TypeDocument.objects.only("pk", "libelle"))
+    statuts = list(StatutExemplaire.objects.only("pk", "libelle"))
+
+    filtres = {
+        "site": _identifiant_valide(request.GET.get("site"), {site.pk for site in sites}),
+        "section": _identifiant_valide(
+            request.GET.get("section"), {section.pk for section in sections}
+        ),
+        "type_doc": _identifiant_valide(
+            request.GET.get("type_doc"), {type_doc.pk for type_doc in types_document}
+        ),
+        "statut": _identifiant_valide(
+            request.GET.get("statut"), {statut.pk for statut in statuts}
+        ),
+    }
+
+    tris = {
+        "code": (F("code_barres").asc(nulls_last=True), "legacy_expl_id"),
+        "cote": ("cote", "legacy_expl_id"),
+        "notice": ("notice__titre", "legacy_expl_id"),
+        "site": ("site__libelle", "legacy_expl_id"),
+        "type_doc": ("type_document__libelle", "legacy_expl_id"),
+        "statut": ("statut__libelle", "legacy_expl_id"),
+    }
+    tri = request.GET.get("tri", "code")
+    if tri not in tris:
+        tri = "code"
+
     exemplaires_qs = Exemplaire.objects.select_related(
         "notice", "site", "section", "statut", "type_document"
     )
@@ -52,5 +111,31 @@ def exemplaires(request):
         exemplaires_qs = exemplaires_qs.filter(
             Q(code_barres__icontains=q) | Q(cote__icontains=q)
         )
+    if filtres["site"]:
+        exemplaires_qs = exemplaires_qs.filter(site_id=filtres["site"])
+    if filtres["section"]:
+        exemplaires_qs = exemplaires_qs.filter(section_id=filtres["section"])
+    if filtres["type_doc"]:
+        exemplaires_qs = exemplaires_qs.filter(type_document_id=filtres["type_doc"])
+    if filtres["statut"]:
+        exemplaires_qs = exemplaires_qs.filter(statut_id=filtres["statut"])
+
+    exemplaires_qs = exemplaires_qs.order_by(*tris[tri])
     page = Paginator(exemplaires_qs, 20).get_page(request.GET.get("page"))
-    return render(request, "catalogue/exemplaires.html", {"page": page, "q": q})
+    nb_filtres_actifs = sum(valeur is not None for valeur in filtres.values())
+
+    return render(
+        request,
+        "catalogue/exemplaires.html",
+        {
+            "page": page,
+            "q": q,
+            "sites": sites,
+            "sections": sections,
+            "types_document": types_document,
+            "statuts": statuts,
+            "filtres": filtres,
+            "tri": tri,
+            "nb_filtres_actifs": nb_filtres_actifs,
+        },
+    )

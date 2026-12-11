@@ -351,6 +351,67 @@
   }
 
   /*
+   * Badges de statut des exemplaires. La variante est portée par
+   * `data-variante`, le libellé textuel reste toujours visible.
+   */
+  .badge-statut {
+    @apply inline-flex size-8 items-center justify-center rounded-full ring-1 ring-inset;
+  }
+
+  .badge-statut[data-variante="succes"] {
+    @apply bg-emerald-50 text-emerald-800 ring-emerald-200;
+  }
+
+  .badge-statut[data-variante="info"] {
+    @apply bg-blue-50 text-blue-800 ring-blue-200;
+  }
+
+  .badge-statut[data-variante="accent"] {
+    @apply bg-violet-50 text-violet-800 ring-violet-200;
+  }
+
+  .badge-statut[data-variante="attention"] {
+    @apply bg-amber-50 text-amber-900 ring-amber-200;
+  }
+
+  .badge-statut[data-variante="danger"] {
+    @apply bg-red-50 text-red-800 ring-red-200;
+  }
+
+  .badge-statut[data-variante="neutre"] {
+    @apply bg-gray-100 text-gray-800 ring-gray-200;
+  }
+
+  /*
+   * Infobulles des icônes de tableau. Le déclencheur est un bouton focusable,
+   * la bulle est reliée par `aria-describedby`. Sans JS, le survol et le focus
+   * suffisent ; avec `infobulle.js`, le clic, Échap et le clic extérieur
+   * fonctionnent aussi.
+   */
+  .infobulle-icone {
+    @apply relative inline-flex;
+  }
+
+  .texte-infobulle-icone {
+    @apply absolute right-full top-1/2 z-30 mr-2 w-max max-w-64 -translate-y-1/2 rounded-lg bg-gray-900 px-3 py-1.5 text-sm font-medium text-white shadow-lg;
+    display: none;
+    opacity: 0;
+  }
+
+  .infobulle-icone:not(.ferme):hover > .texte-infobulle-icone,
+  .infobulle-icone:not(.ferme):focus-within > .texte-infobulle-icone,
+  .infobulle-icone.ouvert > .texte-infobulle-icone {
+    display: block;
+    opacity: 1;
+    animation: apparition-infobulle 150ms ease-out;
+  }
+
+  .texte-infobulle-icone::after {
+    content: "";
+    @apply absolute left-full top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-gray-900;
+  }
+
+  /*
    * Rendu des plans du suivi (Markdown assaini, HTML généré en Python).
    * Classes émises par `changelog/services.py` : `section-plan`, `tache`,
    * `tache-faite`, `tache-a-faire`, `case`, `etat-tache`. Styles propres
@@ -416,6 +477,22 @@
       border: 1px solid ButtonText;
     }
 
+    .badge-statut {
+      border: 1px solid ButtonText;
+    }
+
+    .texte-infobulle-icone {
+      background: Canvas;
+      color: CanvasText;
+      border: 1px solid ButtonText;
+    }
+
+    .texte-infobulle-icone::after {
+      background: Canvas;
+      border-right: 1px solid ButtonText;
+      border-bottom: 1px solid ButtonText;
+    }
+
     .texte-infobulle {
       background: Canvas;
       color: CanvasText;
@@ -429,5 +506,17 @@
     .contenu-markdown .tache-faite .case {
       background: Highlight;
     }
+  }
+}
+
+@keyframes apparition-infobulle {
+  from {
+    opacity: 0;
+    transform: translate(0.25rem, -50%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(0, -50%);
   }
 }
