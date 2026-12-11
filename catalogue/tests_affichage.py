@@ -161,6 +161,13 @@ class AffichageCatalogueTest(TestCase):
         reponse = self.client.get(self.url)
         self.assertNotContains(reponse, 'id="affichage-label"')
 
+    def test_zone_resultats_sans_anneau_de_focus(self):
+        contenu = self._get().content.decode()
+        self.assertRegex(
+            contenu,
+            r'<section id="resultats"[^>]*class="focus:outline-none"',
+        )
+
     def test_cartes_affichent_auteur_annee_code_et_exemplaires(self):
         self._enregistrer_mode("cartes")
         reponse = self._get()

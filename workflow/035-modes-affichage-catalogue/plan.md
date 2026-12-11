@@ -86,6 +86,14 @@ mémoire.
 - `accounts/tests.py` : valeur par défaut `tableau`.
 - Suite complète au vert, y compris le plafond de requêtes de la liste.
 
+### Correctif focus
+
+- L'ancre `#resultats` rend la section focusable (`tabindex="-1"`) pour ramener
+  le focus aux résultats après le changement de mode. Le navigateur y affichait
+  son anneau de focus bleu par défaut. La section porte désormais
+  `focus:outline-none` : le focus est conservé pour les lecteurs d'écran, sans
+  bordure visuelle sur une zone non interactive.
+
 ### Non modifié
 
 - Aucun changement de données, de modèle de notice ou d'import.
@@ -100,7 +108,7 @@ mémoire.
 - [x] `ruff check .`
 - [x] `./env/bin/python manage.py check`
 - [x] `./env/bin/python manage.py makemigrations --check --dry-run`
-- [x] `./env/bin/python manage.py test` (295 tests)
+- [x] `./env/bin/python manage.py test` (296 tests)
 - [x] `npm run build:css`
 - [x] Contrôle visuel Chrome headless : 1440 px et 390 px, modes tableau,
   cartes et compacte ; sélecteur lisible et actif, aucun débordement.
