@@ -65,31 +65,31 @@ local pour réparer les liens et les textes déjà corrompus.
 - `Collection.editeur` : FK vers `Editeur`, `related_name="collections"`, null.
 - `SousCollection.parent` reste une FK vers `Collection`.
 
-- [ ] **1.1** Écrire les tests de modèle qui échouent avec l'API cible :
+- [x] **1.1** Écrire les tests de modèle qui échouent avec l'API cible :
   `Notice(serie=serie)` et `Collection(editeur=editeur)`, avec assertions sur
   les relations inverses `serie.notices` et `editeur.collections`.
-- [ ] **1.2** Adapter le dump synthétique de `tests_import.py` pour reproduire
+- [x] **1.2** Adapter le dump synthétique de `tests_import.py` pour reproduire
   les collisions d'identifiants : série `1000` et notice `1000`, éditeur `10`
   et collection `10`. Ajouter les assertions `.serie.nom == "Ma série"` et
   `.editeur.nom == "Editeur X"`.
-- [ ] **1.3** Lancer les tests ciblés : ils doivent échouer (`serie`/`editeur`
+- [x] **1.3** Lancer les tests ciblés : ils doivent échouer (`serie`/`editeur`
   inconnus, ancienne relation utilisée).
-- [ ] **1.4** Modifier les modèles : remplacer `titre_parent` par `serie`
+- [x] **1.4** Modifier les modèles : remplacer `titre_parent` par `serie`
   (FK `Serie`) et `parent` par `editeur` (FK `Editeur`).
-- [ ] **1.5** Modifier l'import :
+- [x] **1.5** Modifier l'import :
   `_maj_auto_reference(Notice, "notices", "tparent_id", ..., "serie", Serie,
   "legacy_serie_id")` et
   `_maj_auto_reference(Collection, "collections", "collection_parent", ...,
   "editeur", Editeur, "legacy_ed_id")`.
-- [ ] **1.6** Modifier la fiche notice : `select_related("serie")`, libellé
+- [x] **1.6** Modifier la fiche notice : `select_related("serie")`, libellé
   « Série », affichage du nom sans lien vers une notice.
-- [ ] **1.7** Créer la migration `0005_relations_pmb.py` : ajout des nouveaux
+- [x] **1.7** Créer la migration `0005_relations_pmb.py` : ajout des nouveaux
   champs, suppression des anciens, puis recréation des triggers FTS SQLite
   (`catalogue_notice_fts_ai`, `_ad`, `_au`) et `rebuild` de l'index. Les
   triggers sont perdus lors de la reconstruction de la table par SQLite.
-- [ ] **1.8** Lancer `./env/bin/python manage.py test` : toute la suite doit
+- [x] **1.8** Lancer `./env/bin/python manage.py test` : toute la suite doit
   passer, y compris les tests FTS.
-- [ ] **1.9** Commit : `fix(catalogue): corriger les relations PMB notices/series et collections/editeurs`.
+- [x] **1.9** Commit : `fix(catalogue): corriger les relations PMB notices/series et collections/editeurs`.
 
 ### Tâche 2 — Durcir le parseur de dump catalogue
 
@@ -107,22 +107,22 @@ local pour réparer les liens et les textes déjà corrompus.
   terminée.
 - `INSERT_RE` accepte `INSERT [IGNORE] INTO \`table\` (\`a\`, \`b\`) VALUES`.
 
-- [ ] **2.1** Écrire `catalogue/tests_parsing.py` avec les cas suivants :
+- [x] **2.1** Écrire `catalogue/tests_parsing.py` avec les cas suivants :
   échappements MySQL, apostrophe échappée/doublée, `\%`/`\_`, chaîne non
   terminée, `instruction_complete` avec `;` dans une chaîne ou un commentaire.
-- [ ] **2.2** Ajouter les tests d'intégration `extraire` : INSERT multiligne,
+- [x] **2.2** Ajouter les tests d'intégration `extraire` : INSERT multiligne,
   colonnes explicites inversées, colonnes explicites sans CREATE, `INSERT
   IGNORE`, valeur `Ligne1\nLigne2` restituée avec un vrai saut de ligne.
-- [ ] **2.3** Lancer ces tests : ils doivent échouer sur les anomalies
+- [x] **2.3** Lancer ces tests : ils doivent échouer sur les anomalies
   reproduites.
-- [ ] **2.4** Implémenter `instruction_complete`, `colonnes_insert`, le
+- [x] **2.4** Implémenter `instruction_complete`, `colonnes_insert`, le
   décodage des échappements et la détection de chaîne non terminée.
-- [ ] **2.5** Réécrire `extraire` pour accumuler les instructions jusqu'au `;`
+- [x] **2.5** Réécrire `extraire` pour accumuler les instructions jusqu'au `;`
   réel, utiliser la liste de colonnes explicite quand elle existe, et rejeter
   proprement les instructions incomplètes en fin de fichier.
-- [ ] **2.6** Lancer `./env/bin/python manage.py test catalogue.tests_parsing
+- [x] **2.6** Lancer `./env/bin/python manage.py test catalogue.tests_parsing
   catalogue.tests_import`.
-- [ ] **2.7** Commit : `fix(catalogue): durcir le parseur des dumps SQL PMB`.
+- [x] **2.7** Commit : `fix(catalogue): durcir le parseur des dumps SQL PMB`.
 
 ### Tâche 3 — Mutualiser le parseur avec l'import des comptes
 

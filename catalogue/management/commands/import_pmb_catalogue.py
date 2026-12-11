@@ -156,49 +156,45 @@ def extraire(chemin: Path, dossier: Path, limite=None):
     fichiers = {}
     compteurs = Counter()
     rejets = []
-    dans_create = None
     tampon = []
+    instruction = None
 
     def sortie(table):
         if table not in fichiers:
             fichiers[table] = (dossier / f"{table}.jsonl").open("w", encoding="utf-8")
         return fichiers[table]
 
-    with open(chemin, "rb") as flux:
-        for brute in flux:
-            ligne = parsing.decode_robuste(brute).lstrip("\ufeff")
+    def traiter(texte):
+        nonlocal instruction
+        if instruction == "create":
+            m = parsing.CREATE_RE.match(texte)
+            if m:
+                colonnes[m.group(1)] = parsing.colonnes_create(texte)
+            else:
+                rejets.append({"table": "?", "motif": "CREATE illisible"})
+            instruction = None
+            return
 
-            if dans_create is not None:
-                tampon.append(ligne)
-                if ligne.rstrip().endswith(";"):
-                    colonnes[dans_create] = parsing.colonnes_create("".join(tampon))
-                    dans_create, tampon = None, []
-                continue
-
-            m = parsing.CREATE_RE.match(ligne)
-            if m and m.group(1) in COLONNES:
-                dans_create, tampon = m.group(1), [ligne]
-                if ligne.rstrip().endswith(";"):
-                    colonnes[dans_create] = parsing.colonnes_create("".join(tampon))
-                    dans_create, tampon = None, []
-                continue
-
-            m = parsing.INSERT_RE.match(ligne)
-            if not m or m.group(1) not in COLONNES:
-                continue
-            table = m.group(1)
-            if limite is not None and compteurs[table] >= limite:
-                continue
-            noms = colonnes.get(table)
-            if not noms:
-                rejets.append({"table": table, "motif": "CREATE TABLE absent"})
-                continue
-            position = ligne.find("VALUES")
-            if position == -1:
-                continue
-            index = {nom: i for i, nom in enumerate(noms)}
-            voulues = [colonne for colonne in COLONNES[table] if colonne in index]
-            for morceau in parsing.iter_tuples(ligne[position + len("VALUES"):]):
+        m = parsing.INSERT_RE.match(texte)
+        if not m:
+            rejets.append({"table": "?", "motif": "INSERT illisible"})
+            instruction = None
+            return
+        table = m.group(1)
+        explicites = (
+            parsing.colonnes_insert(m.group("colonnes"))
+            if m.group("colonnes")
+            else None
+        )
+        noms = explicites or colonnes.get(table)
+        if not noms:
+            rejets.append({"table": table, "motif": "CREATE TABLE absent"})
+            instruction = None
+            return
+        index = {nom: i for i, nom in enumerate(noms)}
+        voulues = [colonne for colonne in COLONNES[table] if colonne in index]
+        try:
+            for morceau in parsing.iter_tuples(texte[m.end():]):
                 if limite is not None and compteurs[table] >= limite:
                     break
                 try:
@@ -209,12 +205,60 @@ def extraire(chemin: Path, dossier: Path, limite=None):
                     continue
                 if len(valeurs) != len(noms):
                     compteurs["rejets"] += 1
-                    rejets.append({"table": table, "motif": "nombre de colonnes inattendu"})
+                    rejets.append(
+                        {"table": table, "motif": "nombre de colonnes inattendu"}
+                    )
                     continue
                 sortie(table).write(
-                    json.dumps({c: valeurs[index[c]] for c in voulues}, ensure_ascii=False) + "\n"
+                    json.dumps(
+                        {c: valeurs[index[c]] for c in voulues},
+                        ensure_ascii=False,
+                    )
+                    + "\n"
                 )
                 compteurs[table] += 1
+        except ValueError:
+            compteurs["rejets"] += 1
+            rejets.append({"table": table, "motif": "tuple mal formé"})
+        instruction = None
+
+    def demarrer(kind, ligne):
+        nonlocal tampon, instruction
+        tampon = [ligne]
+        instruction = kind
+        if parsing.instruction_complete(ligne):
+            traiter(ligne)
+            tampon = []
+
+    with open(chemin, "rb") as flux:
+        for brute in flux:
+            ligne = parsing.decode_robuste(brute).lstrip("\ufeff")
+
+            if instruction is not None:
+                tampon.append(ligne)
+                if parsing.instruction_complete("".join(tampon)):
+                    traiter("".join(tampon))
+                    tampon = []
+                continue
+
+            m = parsing.CREATE_RE.match(ligne)
+            if m and m.group(1) in COLONNES:
+                demarrer("create", ligne)
+                continue
+
+            m = parsing.INSERT_RE.match(ligne)
+            if m and m.group(1) in COLONNES:
+                demarrer("insert", ligne)
+
+    if instruction is not None:
+        texte = "".join(tampon)
+        m = parsing.CREATE_RE.match(texte) or parsing.INSERT_RE.match(texte)
+        rejets.append(
+            {
+                "table": m.group(1) if m else "?",
+                "motif": "instruction non terminée",
+            }
+        )
 
     for fichier in fichiers.values():
         fichier.close()
