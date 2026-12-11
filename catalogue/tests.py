@@ -74,6 +74,20 @@ class ExemplaireTest(TestCase):
         self.assertIsNone(exemplaire.notice)
         self.assertEqual(bulletin.exemplaires.get(), exemplaire)
 
+    def test_index_de_tri_et_filtre_crees(self):
+        attendus = {
+            "ex_cote_idx",
+            "ex_statut_cb_idx",
+            "ex_section_cb_idx",
+            "ex_site_cb_idx",
+            "ex_type_cb_idx",
+        }
+        with connection.cursor() as curseur:
+            contraintes = connection.introspection.get_constraints(
+                curseur, "catalogue_exemplaire"
+            )
+        self.assertTrue(attendus.issubset(contraintes))
+
 
 class ResponsabiliteTest(TestCase):
     def test_doublon_metier_refuse(self):
@@ -316,6 +330,7 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "Résultats pour « EX »")
         self.assertContains(reponse, "22 exemplaires")
         self.assertContains(reponse, "q=EX&amp;page=2")
+        self.assertContains(reponse, "Dernière")
 
     def test_liste_vide_affiche_un_message(self):
         Notice.objects.all().delete()
@@ -346,6 +361,7 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "Résultats pour « Misérables »")
         self.assertContains(reponse, "22 notices")
         self.assertContains(reponse, "q=Mis%C3%A9rables&amp;page=2")
+        self.assertContains(reponse, "Dernière")
 
     def test_lien_catalogue_present_header_et_footer(self):
         reponse = self.client.get("/")

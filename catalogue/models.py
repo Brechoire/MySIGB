@@ -390,6 +390,15 @@ class Exemplaire(models.Model):
         verbose_name = "exemplaire"
         verbose_name_plural = "exemplaires"
         ordering = ["legacy_expl_id"]
+        indexes = [
+            models.Index(fields=["cote", "legacy_expl_id"], name="ex_cote_idx"),
+            models.Index(fields=["statut", "code_barres"], name="ex_statut_cb_idx"),
+            models.Index(fields=["section", "code_barres"], name="ex_section_cb_idx"),
+            models.Index(fields=["site", "code_barres"], name="ex_site_cb_idx"),
+            models.Index(
+                fields=["type_document", "code_barres"], name="ex_type_cb_idx"
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.code_barres or self.cote or f"Exemplaire {self.legacy_expl_id}"

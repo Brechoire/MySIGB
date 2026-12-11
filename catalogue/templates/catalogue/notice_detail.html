@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% load catalogue_ui %}
-{% load static %}
 
 {% block title %}{{ notice.titre|default:"Notice" }} - Catalogue - {{ identite.nom }}{% endblock %}
 
@@ -101,27 +100,21 @@
             <td>{{ exemplaire.section|default:"—" }}</td>
             <td>
                 {% if exemplaire.statut %}
-                <span class="infobulle-icone" data-infobulle-icone>
-                    <button type="button" class="inline-flex size-11 cursor-help items-center justify-center rounded-lg bg-transparent p-0 transition hover:bg-gray-50" aria-expanded="false" aria-describedby="statut-{{ exemplaire.pk }}">
-                        <span class="badge-statut" data-variante="{{ exemplaire.statut.libelle|variante_statut }}">
-                            {% include "partials/icone.html" with nom=exemplaire.statut.libelle|icone_statut classe="size-4" %}
-                        </span>
-                        <span class="sr-only">Statut de l'exemplaire</span>
-                    </button>
-                    <span class="texte-infobulle-icone" role="tooltip" id="statut-{{ exemplaire.pk }}">{{ exemplaire.statut.libelle|default:"Statut inconnu" }}</span>
+                <span class="inline-flex items-center gap-2">
+                    <span class="badge-statut" data-variante="{{ exemplaire.statut.libelle|variante_statut }}" aria-hidden="true">
+                        {% include "partials/icone.html" with nom=exemplaire.statut.libelle|icone_statut classe="size-4" %}
+                    </span>
+                    <span>{{ exemplaire.statut.libelle|default:"Statut inconnu" }}</span>
                 </span>
                 {% else %}—{% endif %}
             </td>
             <td>
                 {% if exemplaire.type_document %}
-                <span class="infobulle-icone" data-infobulle-icone>
-                    <button type="button" class="inline-flex size-11 cursor-help items-center justify-center rounded-lg bg-transparent p-0 transition hover:bg-gray-50" aria-expanded="false" aria-describedby="type-doc-{{ exemplaire.pk }}">
-                        <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
-                            {% include "partials/icone.html" with nom=exemplaire.type_document.libelle|icone_type classe="size-4" %}
-                        </span>
-                        <span class="sr-only">Type de document</span>
-                    </button>
-                    <span class="texte-infobulle-icone" role="tooltip" id="type-doc-{{ exemplaire.pk }}">{{ exemplaire.type_document.libelle|default:"Type inconnu" }}</span>
+                <span class="inline-flex items-center gap-2">
+                    <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100" aria-hidden="true">
+                        {% include "partials/icone.html" with nom=exemplaire.type_document.libelle|icone_type classe="size-4" %}
+                    </span>
+                    <span>{{ exemplaire.type_document.libelle|default:"Type inconnu" }}</span>
                 </span>
                 {% else %}—{% endif %}
             </td>
@@ -155,8 +148,4 @@
 </table>
 </div>
 {% endif %}
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'js/infobulle-icone.js' %}" defer></script>
 {% endblock %}

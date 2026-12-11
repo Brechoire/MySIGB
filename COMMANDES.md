@@ -137,6 +137,28 @@ Servir `staticfiles/` via le serveur web (avec un cache long). Définir ensuite
 (hash) et éviter les caches obsolètes. En développement, laisser la variable
 désactivée : Django sert alors `static/` directement.
 
+Activer aussi la compression et le cache long côté serveur web. Sans URLs
+versionnées, ne pas utiliser `immutable` : le navigateur garderait un ancien
+CSS après un déploiement. Exemple nginx :
+
+```nginx
+gzip on;
+gzip_vary on;
+gzip_types text/css application/javascript application/json image/svg+xml;
+
+location /static/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    try_files $uri =404;
+}
+```
+
+Vérifier après déploiement que le CSS est bien compressé et versionné :
+
+```bash
+curl -H "Accept-Encoding: gzip" -I https://exemple.org/static/css/app.<hash>.css
+```
+
 ## 5. Après une modification de modèle
 
 ```bash

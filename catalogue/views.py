@@ -8,6 +8,16 @@ from .models import Exemplaire, Notice, Section, Site, StatutExemplaire, TypeDoc
 from .services import PaginatorFts, rechercher_notices
 
 NOTICES_PAR_PAGE = 20
+EXEMPLAIRES_PAR_PAGE = 20
+RELATIONS_EXEMPLAIRE = (
+    "notice",
+    "bulletin__notice",
+    "site",
+    "section",
+    "statut",
+    "type_document",
+)
+TRIS_LIBELLES = frozenset({"site", "type_doc", "statut"})
 
 
 def _identifiant_valide(valeur, identifiants):
@@ -104,9 +114,7 @@ def exemplaires(request):
     if tri not in tris:
         tri = "code"
 
-    exemplaires_qs = Exemplaire.objects.select_related(
-        "notice", "site", "section", "statut", "type_document"
-    )
+    exemplaires_qs = Exemplaire.objects.select_related(*RELATIONS_EXEMPLAIRE)
     if q:
         exemplaires_qs = exemplaires_qs.filter(
             Q(code_barres__icontains=q) | Q(cote__icontains=q)
@@ -121,7 +129,21 @@ def exemplaires(request):
         exemplaires_qs = exemplaires_qs.filter(statut_id=filtres["statut"])
 
     exemplaires_qs = exemplaires_qs.order_by(*tris[tri])
-    page = Paginator(exemplaires_qs, 20).get_page(request.GET.get("page"))
+    page = Paginator(exemplaires_qs, EXEMPLAIRES_PAR_PAGE).get_page(
+        request.GET.get("page")
+    )
+    if tri in TRIS_LIBELLES:
+        # Le tri par libellé reste coûteux sur 87 000 lignes. On ne charge
+        # d'abord que les identifiants de la page, puis les 20 lignes utiles :
+        # le tri porte ainsi sur des lignes étroites.
+        identifiants = list(page.object_list.values_list("pk", flat=True))
+        lignes = {
+            ligne.pk: ligne
+            for ligne in Exemplaire.objects.select_related(
+                *RELATIONS_EXEMPLAIRE
+            ).filter(pk__in=identifiants)
+        }
+        page.object_list = [lignes[identifiant] for identifiant in identifiants]
     nb_filtres_actifs = sum(valeur is not None for valeur in filtres.values())
 
     return render(

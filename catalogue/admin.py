@@ -32,6 +32,7 @@ class NoticeAdmin(admin.ModelAdmin):
 class ExemplaireAdmin(admin.ModelAdmin):
     list_display = ("legacy_expl_id", "code_barres", "cote", "notice", "site", "statut")
     list_filter = ("site", "section", "statut", "type_document")
+    list_select_related = ("notice", "site", "statut", "section", "type_document")
     search_fields = ("code_barres", "cote", "legacy_expl_id")
 
 

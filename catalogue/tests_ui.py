@@ -1,10 +1,13 @@
 """Tests de la bibliothèque d'icônes et des filtres d'exemplaires."""
 import re
 
+from django.db import connection
 from django.test import Client, SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 
 from accounts.models import Compte
 from catalogue.models import (
+    Bulletin,
     Exemplaire,
     Notice,
     Section,
@@ -155,6 +158,13 @@ class ExemplairesFiltresTest(TestCase):
             [self.exemplaire_2.pk, self.exemplaire_1.pk],
         )
 
+    def test_tri_par_site(self):
+        reponse = self.client.get("/catalogue/exemplaires/", {"tri": "site"})
+        self.assertEqual(
+            self._identifiants(reponse),
+            [self.exemplaire_1.pk, self.exemplaire_2.pk],
+        )
+
     def test_tri_invalide_revient_au_code_barres(self):
         reponse = self.client.get("/catalogue/exemplaires/", {"tri": "inconnu"})
         self.assertEqual(
@@ -187,20 +197,16 @@ class ExemplairesFiltresTest(TestCase):
         self.assertContains(reponse, 'data-icone="livre"')
         self.assertContains(reponse, 'data-icone="coche"')
         self.assertContains(reponse, 'data-variante="succes"')
-        self.assertContains(reponse, "Empruntable")
+        self.assertContains(reponse, "<span>Empruntable</span>", html=True)
+        self.assertContains(reponse, "<span>Livre</span>", html=True)
 
-    def test_infobulles_icones_accessibles(self):
+    def test_statuts_et_types_affiches_sans_infobulle(self):
         reponse = self.client.get("/catalogue/exemplaires/")
-        self.assertContains(reponse, "data-infobulle-icone")
-        self.assertContains(reponse, 'role="tooltip"')
-        self.assertContains(reponse, 'aria-describedby="statut-')
-        self.assertContains(reponse, 'aria-describedby="type-doc-')
-        self.assertContains(reponse, 'aria-expanded="false"')
-        self.assertContains(reponse, "Statut de l'exemplaire")
-        self.assertContains(reponse, "Type de document")
-        self.assertContains(reponse, "/static/js/infobulle-icone.js")
+        self.assertNotContains(reponse, "data-infobulle-icone")
+        self.assertNotContains(reponse, 'role="tooltip"')
+        self.assertNotContains(reponse, "/static/js/infobulle-icone.js")
 
-    def test_fiche_notice_affiche_les_infobulles(self):
+    def test_fiche_notice_affiche_statut_et_type_en_texte(self):
         Exemplaire.objects.create(
             legacy_expl_id=99,
             notice=self.notice,
@@ -209,9 +215,41 @@ class ExemplairesFiltresTest(TestCase):
             statut=self.statut_empruntable,
         )
         reponse = self.client.get("/catalogue/1/")
-        self.assertContains(reponse, 'aria-describedby="type-doc-')
-        self.assertContains(reponse, 'aria-describedby="statut-')
-        self.assertContains(reponse, 'role="tooltip"')
+        self.assertContains(reponse, "<span>Empruntable</span>", html=True)
+        self.assertContains(reponse, "<span>Livre</span>", html=True)
+        self.assertNotContains(reponse, 'role="tooltip"')
+
+    def test_exemplaire_de_periodique_lie_a_la_notice_du_bulletin(self):
+        notice_periodique = Notice.objects.create(
+            legacy_notice_id=2, titre="Revue test"
+        )
+        bulletin = Bulletin.objects.create(
+            legacy_bulletin_id=1,
+            notice=notice_periodique,
+            numero="2026-01",
+        )
+        Exemplaire.objects.create(
+            legacy_expl_id=99,
+            bulletin=bulletin,
+            code_barres="P001",
+            site=self.site_1,
+            section=self.section_1,
+            type_document=self.type_livre,
+            statut=self.statut_empruntable,
+        )
+        reponse = self.client.get("/catalogue/exemplaires/")
+        self.assertContains(reponse, "Revue test")
+        self.assertContains(reponse, 'href="/catalogue/2/"')
+
+    def test_liste_exemplaires_borne_le_nombre_de_requetes(self):
+        for tri in ("notice", "site"):
+            with self.subTest(tri=tri):
+                with CaptureQueriesContext(connection) as requetes:
+                    reponse = self.client.get(
+                        "/catalogue/exemplaires/", {"tri": tri}
+                    )
+                self.assertEqual(reponse.status_code, 200)
+                self.assertLessEqual(len(requetes), 10)
 
     def test_recherche_conserve_les_filtres(self):
         reponse = self.client.get(
