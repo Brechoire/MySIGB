@@ -1,0 +1,88 @@
+{% comment %}
+Icônes décoratives du site (Heroicons/Lucide, tracés 24×24).
+Le libellé textuel doit toujours accompagner l'icône.
+
+Usage :
+{% include "partials/icone.html" with nom="livre" classe="size-4" %}
+{% endcomment %}
+<svg class="{{ classe|default:'size-4 shrink-0' }}" data-icone="{{ nom|default:'fichier' }}" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    {% if nom == "livre" %}
+    <path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+    {% elif nom == "livre-ouvert" %}
+    <path d="M12 7v14" />
+    <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3Z" />
+    {% elif nom == "journal" %}
+    <path d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z" />
+    {% elif nom == "disque" %}
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="2.25" />
+    <path d="M17.25 7.5a7.5 7.5 0 0 0-10.5 10.5" />
+    {% elif nom == "film" %}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m10 9 5 3-5 3V9Z" />
+    {% elif nom == "casque" %}
+    <path d="M3 14h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a1 1 0 0 1-1-1v-8a9 9 0 0 1 18 0v8a1 1 0 0 1-1 1h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h2" />
+    {% elif nom == "manette" %}
+    <path d="M6 12h4" />
+    <path d="M8 10v4" />
+    <path d="M15 13h.01" />
+    <path d="M18 11h.01" />
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    {% elif nom == "etincelles" %}
+    <path d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" />
+    <path d="M18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
+    {% elif nom == "liseuse" %}
+    <rect x="5" y="2" width="14" height="20" rx="2" />
+    <path d="M12 18h.01" />
+    {% elif nom == "musique" %}
+    <path d="M9 18V5l12-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="18" cy="16" r="3" />
+    {% elif nom == "grand-caractere" %}
+    <path d="M4 19 8 5l4 14" />
+    <path d="M5.5 14h5" />
+    <path d="M15 19v-6a3 3 0 0 1 6 0v6" />
+    <path d="M15 16h6" />
+    {% elif nom == "coche" %}
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8.25 12 2.5 2.5 5-5" />
+    {% elif nom == "oeil" %}
+    <path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z" />
+    <circle cx="12" cy="12" r="3" />
+    {% elif nom == "horloge" %}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5V12l3 2.25" />
+    {% elif nom == "camion" %}
+    <path d="M3 6h11v10H3z" />
+    <path d="M14 10h4l3 3v3h-7z" />
+    <circle cx="7" cy="18" r="2" />
+    <circle cx="17" cy="18" r="2" />
+    {% elif nom == "outil" %}
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" />
+    {% elif nom == "alerte" %}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v4" />
+    <path d="M12 16h.01" />
+    {% elif nom == "archive" %}
+    <rect x="3" y="4" width="18" height="4" rx="1" />
+    <path d="M5 8v12h14V8" />
+    <path d="M10 12h4" />
+    {% elif nom == "interdit" %}
+    <circle cx="12" cy="12" r="9" />
+    <path d="m5.6 5.6 12.8 12.8" />
+    {% elif nom == "retour" %}
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    {% elif nom == "info" %}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 16v-4" />
+    <path d="M12 8h.01" />
+    {% elif nom == "import" %}
+    <path d="M12 3v12" />
+    <path d="m7 10 5 5 5-5" />
+    <path d="M5 21h14" />
+    {% else %}
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 2v6h6" />
+    {% endif %}
+</svg>

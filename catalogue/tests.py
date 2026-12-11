@@ -16,6 +16,7 @@ from catalogue.models import (
     Site,
     TypeDocument,
 )
+from catalogue.services import construire_expression_fts
 
 
 class NoticeTest(TestCase):
@@ -145,13 +146,88 @@ class CatalogueVuesTest(TestCase):
     def test_liste_affiche_les_notices_et_le_nombre_d_exemplaires(self):
         Exemplaire.objects.create(legacy_expl_id=1, notice=self.notice, code_barres="000123")
         Exemplaire.objects.create(legacy_expl_id=2, notice=self.notice, code_barres="000124")
-        reponse = self.client.get("/catalogue/")
+        reponse = self.client.get("/catalogue/", {"q": "Misérables"})
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "Les Misérables")
         self.assertContains(reponse, "1862")
         self.assertContains(reponse, 'href="/catalogue/1/"')
         self.assertContains(reponse, "<table")
-        self.assertContains(reponse, ">2</span>")
+        self.assertContains(reponse, "<td>2</td>", html=True)
+
+    def test_sans_recherche_n_affiche_pas_les_notices(self):
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = self.client.get("/catalogue/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Commencez par une recherche")
+        self.assertNotContains(reponse, "<table")
+        self.assertNotContains(reponse, "Les Misérables")
+        self.assertFalse(
+            any(
+                "catalogue_notice" in requete["sql"]
+                for requete in requetes.captured_queries
+            )
+        )
+
+    def test_liste_borne_le_nombre_de_requetes(self):
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = self.client.get("/catalogue/", {"q": "Misérables"})
+        self.assertEqual(reponse.status_code, 200)
+        self.assertLessEqual(len(requetes), 8)
+
+    def test_recherche_ignore_les_accents_et_la_casse(self):
+        for terme in ("MISÉRABLES", "miserables", "Mis"):
+            with self.subTest(terme=terme):
+                reponse = self.client.get("/catalogue/", {"q": terme})
+                self.assertContains(reponse, "Les Misérables")
+
+    def test_recherche_multi_mots(self):
+        Notice.objects.create(legacy_notice_id=2, titre="Notre-Dame de Paris")
+        reponse = self.client.get("/catalogue/", {"q": "notre dame"})
+        self.assertContains(reponse, "Notre-Dame de Paris")
+        self.assertNotContains(reponse, "Les Misérables")
+
+    def test_recherche_dans_le_complement_de_titre(self):
+        Notice.objects.create(
+            legacy_notice_id=70,
+            titre="Titre neutre",
+            titre_complement="Sous-titre improbable",
+        )
+        reponse = self.client.get("/catalogue/", {"q": "improbable"})
+        self.assertContains(reponse, "Titre neutre")
+
+    def test_recherche_caracteres_speciaux(self):
+        for terme in ('"', "*", "-", "AND", "NEAR", 'a"b'):
+            with self.subTest(terme=terme):
+                reponse = self.client.get("/catalogue/", {"q": terme})
+                self.assertEqual(reponse.status_code, 200)
+
+    def test_index_fts_suit_les_modifications(self):
+        notice = Notice.objects.create(legacy_notice_id=50, titre="Titre Alpha Unique")
+        self.assertContains(
+            self.client.get("/catalogue/", {"q": "Alpha"}), "Titre Alpha Unique"
+        )
+        notice.titre = "Titre Bêta Unique"
+        notice.save()
+        self.assertNotContains(
+            self.client.get("/catalogue/", {"q": "Alpha"}), "Titre Alpha Unique"
+        )
+        self.assertContains(
+            self.client.get("/catalogue/", {"q": "Beta"}), "Titre Bêta Unique"
+        )
+        notice.delete()
+        self.assertNotContains(
+            self.client.get("/catalogue/", {"q": "Beta"}), "Titre Bêta Unique"
+        )
+
+    def test_index_fts_suit_un_import_par_lots(self):
+        Notice.objects.bulk_create(
+            [
+                Notice(legacy_notice_id=60, titre="Lot Alpha"),
+                Notice(legacy_notice_id=61, titre="Lot Bêta"),
+            ]
+        )
+        self.assertContains(self.client.get("/catalogue/", {"q": "Lot"}), "Lot Alpha")
+        self.assertContains(self.client.get("/catalogue/", {"q": "Beta"}), "Lot Bêta")
 
     def test_recherche_par_fragment_de_titre(self):
         Notice.objects.create(legacy_notice_id=2, titre="Notre-Dame de Paris")
@@ -168,7 +244,7 @@ class CatalogueVuesTest(TestCase):
     def test_pagination_limite_a_20_par_page(self):
         for i in range(2, 23):
             Notice.objects.create(legacy_notice_id=i, titre=f"Notice {i:03d}")
-        reponse = self.client.get("/catalogue/")
+        reponse = self.client.get("/catalogue/", {"q": "Notice"})
         self.assertContains(reponse, "page=2")
 
     def test_fiche_affiche_auteurs_categories_et_exemplaires(self):
@@ -214,11 +290,62 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "000456")
         self.assertNotContains(reponse, "000123")
 
+    def test_formulaire_exemplaires_est_decrit_et_reinitialisable(self):
+        reponse = self.client.get("/catalogue/exemplaires/?q=000456")
+        self.assertContains(reponse, 'aria-describedby="recherche-aide"')
+        self.assertContains(reponse, 'id="recherche-aide"')
+        self.assertContains(reponse, "Effacer la recherche")
+
+    def test_recherche_exemplaires_affiche_le_contexte(self):
+        reponse = self.client.get("/catalogue/exemplaires/?q=000456")
+        self.assertContains(reponse, "Résultats pour « 000456 »")
+        self.assertContains(reponse, "Consulter les notices")
+
+    def test_etat_vide_exemplaires_propose_de_reinitialiser(self):
+        reponse = self.client.get("/catalogue/exemplaires/?q=introuvable")
+        self.assertContains(reponse, "Aucun exemplaire")
+        self.assertContains(reponse, "Aucun résultat pour « introuvable »")
+        self.assertContains(reponse, "Réinitialiser tous les critères")
+
+    def test_pagination_exemplaires_conserve_la_recherche(self):
+        for i in range(1, 23):
+            Exemplaire.objects.create(
+                legacy_expl_id=100 + i, notice=self.notice, code_barres=f"EX{i:04d}"
+            )
+        reponse = self.client.get("/catalogue/exemplaires/?q=EX")
+        self.assertContains(reponse, "Résultats pour « EX »")
+        self.assertContains(reponse, "22 exemplaires")
+        self.assertContains(reponse, "q=EX&amp;page=2")
+
     def test_liste_vide_affiche_un_message(self):
         Notice.objects.all().delete()
-        reponse = self.client.get("/catalogue/")
+        reponse = self.client.get("/catalogue/", {"q": "introuvable"})
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "Aucune notice")
+
+    def test_formulaire_de_recherche_est_decrit_et_reinitialisable(self):
+        reponse = self.client.get("/catalogue/?q=Victor")
+        self.assertContains(reponse, 'aria-describedby="recherche-aide"')
+        self.assertContains(reponse, 'id="recherche-aide"')
+        self.assertContains(reponse, "Effacer la recherche")
+
+    def test_recherche_affiche_le_contexte_dans_le_titre(self):
+        reponse = self.client.get("/catalogue/?q=Notre-Dame")
+        self.assertContains(reponse, "Résultats pour « Notre-Dame »")
+
+    def test_etat_vide_propose_de_reinitialiser_la_recherche(self):
+        reponse = self.client.get("/catalogue/?q=introuvable")
+        self.assertContains(reponse, "Aucune notice")
+        self.assertContains(reponse, "Aucun résultat pour « introuvable »")
+        self.assertContains(reponse, "Effacer la recherche")
+
+    def test_pagination_conserve_la_recherche(self):
+        for i in range(2, 23):
+            Notice.objects.create(legacy_notice_id=i, titre=f"Les Misérables {i:03d}")
+        reponse = self.client.get("/catalogue/?q=Misérables")
+        self.assertContains(reponse, "Résultats pour « Misérables »")
+        self.assertContains(reponse, "22 notices")
+        self.assertContains(reponse, "q=Mis%C3%A9rables&amp;page=2")
 
     def test_lien_catalogue_present_header_et_footer(self):
         reponse = self.client.get("/")
@@ -228,61 +355,19 @@ class CatalogueVuesTest(TestCase):
         self.assertGreaterEqual(contenu.count('href="/catalogue/"'), 2)
 
 
-class CatalogueDesignTest(TestCase):
-    def setUp(self):
-        self.client = _client_connecte(username="design")
+class RechercheFtsTest(TestCase):
+    def test_expression_par_mots(self):
+        self.assertEqual(
+            construire_expression_fts("Les Misérables"),
+            '"Les"* AND "Misérables"*',
+        )
 
-    def test_index_hero_recherche_et_resultats(self):
-        Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
-        reponse = self.client.get("/catalogue/")
-        self.assertEqual(reponse.status_code, 200)
-        self.assertContains(reponse, 'id="catalogue-titre"')
-        self.assertContains(reponse, 'role="search"')
-        self.assertContains(reponse, 'id="resultats-titre"')
-        self.assertContains(reponse, "Consulter les exemplaires")
-        self.assertContains(reponse, "Les Misérables")
+    def test_expression_sans_mot(self):
+        self.assertIsNone(construire_expression_fts(' " * - '))
 
-    def test_index_rappelle_la_recherche_et_propose_effacer(self):
-        Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
-        Notice.objects.create(legacy_notice_id=2, titre="Notre-Dame de Paris")
-        reponse = self.client.get("/catalogue/?q=Mis%C3%A9rables")
-        self.assertContains(reponse, "1 résultat")
-        self.assertContains(reponse, "Les Misérables")
-        self.assertContains(reponse, "Effacer")
-        self.assertContains(reponse, 'href="/catalogue/"')
-        self.assertNotContains(reponse, "Notre-Dame de Paris")
-
-    def test_index_etat_vide_avec_recherche(self):
-        Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
-        reponse = self.client.get("/catalogue/?q=Introuvable")
-        self.assertContains(reponse, "Aucun résultat")
-        self.assertContains(reponse, "Aucune notice ne correspond")
-        self.assertContains(reponse, "Effacer la recherche")
-
-    def test_index_etat_vide_sans_recherche(self):
-        Notice.objects.all().delete()
-        reponse = self.client.get("/catalogue/")
-        self.assertContains(reponse, "Catalogue vide")
-        self.assertContains(reponse, "Aucune notice")
-
-    def test_exemplaires_hero_et_etat_vide(self):
-        reponse = self.client.get("/catalogue/exemplaires/")
-        self.assertEqual(reponse.status_code, 200)
-        self.assertContains(reponse, 'id="exemplaires-titre"')
-        self.assertContains(reponse, 'role="search"')
-        self.assertContains(reponse, "Aucun exemplaire")
-        self.assertContains(reponse, "Retour au catalogue")
-
-    def test_detail_fil_ariane_et_sections(self):
-        auteur = Auteur.objects.create(legacy_author_id=1, nom="Hugo, Victor")
-        notice = Notice.objects.create(legacy_notice_id=1, titre="Les Misérables")
-        Responsabilite.objects.create(notice=notice, auteur=auteur, fonction="070", ordre=1)
-        reponse = self.client.get("/catalogue/1/")
-        self.assertEqual(reponse.status_code, 200)
-        self.assertContains(reponse, "Fil d'Ariane")
-        self.assertContains(reponse, 'id="notice-titre"')
-        self.assertContains(reponse, "Hugo, Victor")
-        for section in ("Notice", "Auteurs", "Catégories", "Exemplaires"):
-            self.assertContains(reponse, section)
-        self.assertContains(reponse, "Retour au catalogue")
+    def test_expression_neutralise_les_operateurs(self):
+        self.assertEqual(
+            construire_expression_fts('a" OR * b'),
+            '"a"* AND "OR"* AND "b"*',
+        )
 

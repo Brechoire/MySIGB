@@ -4,122 +4,125 @@
 
 {% block content %}
 <div class="space-y-8">
-    <section class="rounded-2xl border border-blue-200 bg-blue-50 px-6 py-8 sm:px-10" aria-labelledby="catalogue-titre">
+    <section class="rounded-2xl border border-blue-200 bg-blue-50 px-6 py-6 sm:px-10 sm:py-8" aria-labelledby="catalogue-titre">
         <div class="max-w-3xl">
-            <p class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center rounded-full bg-blue-700 px-3 py-1 text-base font-medium text-white">
-                    {{ page.paginator.count }} notice{{ page.paginator.count|pluralize }}
-                </span>
-                {% if q %}
-                <span class="inline-flex items-center rounded-full bg-white px-3 py-1 text-base font-medium text-blue-800 ring-1 ring-inset ring-blue-200">
-                    Recherche : « {{ q }} »
-                </span>
-                {% endif %}
+            <h1 id="catalogue-titre" class="text-3xl sm:text-4xl">Catalogue</h1>
+            <p class="mt-3 max-w-prose text-base leading-relaxed text-gray-700">
+                Recherchez une notice par titre, complément de titre ou code (ISBN/ISSN),
+                puis ouvrez sa fiche pour consulter les auteurs et les exemplaires.
             </p>
-            <h1 id="catalogue-titre" class="mt-3 text-3xl sm:text-4xl">Catalogue</h1>
-            <p class="mt-4 max-w-prose text-lg leading-relaxed text-gray-700">
-                Rechercher une notice par titre, complément ou code (ISBN/ISSN).
-            </p>
-            <form method="get" action="{% url 'catalogue:index' %}" role="search" aria-label="Recherche dans le catalogue" class="mt-6">
-                <label for="q">Rechercher par titre ou code</label>
-                <div class="mt-2 flex flex-col gap-3 sm:flex-row">
-                    <input type="search" id="q" name="q" value="{{ q }}" maxlength="200" autocomplete="off" placeholder="Titre, mot du complément, ISBN…" aria-describedby="aide-recherche" class="flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button type="submit" class="inline-flex items-center gap-2 no-underline">
-                            <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                            </svg>
-                            Rechercher
-                        </button>
-                        {% if q %}
-                        <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-blue-700 bg-white px-5 py-2.5 text-base font-semibold text-blue-800 no-underline shadow-sm transition hover:bg-blue-100">
-                            Effacer
-                        </a>
-                        {% endif %}
-                    </div>
-                </div>
-                <p id="aide-recherche" class="mt-2 text-sm text-gray-700">La recherche porte sur le titre, ses compléments et le code. Laissez vide pour tout parcourir.</p>
-            </form>
-            <div class="mt-4 flex flex-wrap items-center gap-3">
-                <a href="{% url 'catalogue:exemplaires' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-blue-700 bg-white px-5 py-2.5 text-base font-semibold text-blue-800 no-underline shadow-sm transition hover:bg-blue-100">
-                    Consulter les exemplaires
-                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                    </svg>
-                </a>
-            </div>
         </div>
+
+        <form method="get" action="{% url 'catalogue:index' %}" role="search" aria-label="Recherche dans le catalogue" class="mt-5 rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-5">
+            <label for="q">Rechercher par titre ou code</label>
+            <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div class="min-w-0 flex-1">
+                    <input type="search" id="q" name="q" value="{{ q }}" placeholder="Titre, ISBN, ISSN…" aria-describedby="recherche-aide" class="mt-0 min-h-12">
+                </div>
+                <button type="submit" class="min-h-12 w-full shrink-0 justify-center gap-2 px-5 sm:w-48">
+                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                    Rechercher
+                </button>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <p id="recherche-aide" class="text-sm text-gray-600">
+                    Exemples : « Misérables », « Notre-Dame », « 978-2-… ».
+                    La recherche ignore les accents et les majuscules.
+                </p>
+                {% if q %}
+                <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center text-base font-medium">Effacer la recherche</a>
+                {% endif %}
+            </div>
+        </form>
     </section>
 
+    {% if q %}
     <section aria-labelledby="resultats-titre">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-2xl">
-                <h2 id="resultats-titre">Résultats</h2>
-                {% if q %}
-                <p class="mt-1 text-base text-gray-700">{{ page.paginator.count }} résultat{{ page.paginator.count|pluralize }} pour « {{ q }} ».</p>
-                {% else %}
-                <p class="mt-1 text-base text-gray-700">Notices classées par titre. Affinez avec la recherche ci-dessus.</p>
-                {% endif %}
+                <h2 id="resultats-titre" class="break-words">Résultats pour « {{ q }} »</h2>
+                <p class="mt-1 text-base text-gray-700">
+                    Recherche dans les notices du catalogue.
+                </p>
             </div>
-            {% if page.paginator.count %}
-            <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-base font-medium text-blue-800 ring-1 ring-inset ring-blue-200">
-                Page {{ page.number }} / {{ page.paginator.num_pages }}
-            </span>
-            {% endif %}
+            <a href="{% url 'catalogue:exemplaires' %}" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
+                Consulter les exemplaires
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+            </a>
         </div>
 
         {% if page.object_list %}
-        <div class="mt-4 overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs" role="region" aria-label="Liste des notices" tabindex="0">
-            <table>
-                <caption>{{ page.paginator.count }} notice{{ page.paginator.count|pluralize }}{% if q %} pour « {{ q }} »{% endif %}</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Titre</th>
-                        <th scope="col">Auteur(s)</th>
-                        <th scope="col">Année</th>
-                        <th scope="col">Code</th>
-                        <th scope="col">Exemplaires</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for notice in page.object_list %}
-                    <tr>
-                        <td>
-                            <a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}">{{ notice.titre|default:"(sans titre)" }}</a>
-                            {% if notice.titre_complement %}
-                            <span class="mt-0.5 block text-sm text-gray-600">{{ notice.titre_complement }}</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% for responsabilite in notice.responsabilites.all %}
-                            {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}
-                            {% empty %}—
-                            {% endfor %}
-                        </td>
-                        <td><span class="whitespace-nowrap">{{ notice.annee|default:"—" }}</span></td>
-                        <td>{% if notice.code %}<code>{{ notice.code }}</code>{% else %}—{% endif %}</td>
-                        <td>
-                            {% if notice.nb_exemplaires %}
-                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-800 ring-1 ring-inset ring-emerald-200">{{ notice.nb_exemplaires }}</span>
-                            {% else %}
-                            <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-sm font-medium text-gray-700 ring-1 ring-inset ring-gray-200">0</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+            <div class="border-b border-gray-200 bg-gray-50 px-4 py-3 sm:px-5">
+                <p class="break-words text-sm font-medium text-gray-700">
+                    {{ page.paginator.count }} notice{{ page.paginator.count|pluralize }}
+                </p>
+            </div>
+            <p class="px-4 py-2 text-sm text-gray-600 sm:hidden">
+                Faites défiler le tableau horizontalement pour voir toutes les colonnes.
+            </p>
+            <div class="overflow-x-auto" role="region" aria-label="Liste des notices" tabindex="0">
+                <table>
+                    <caption class="sr-only">Liste des notices pour la recherche « {{ q }} »</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Titre</th>
+                            <th scope="col">Auteur(s)</th>
+                            <th scope="col">Année</th>
+                            <th scope="col">Code</th>
+                            <th scope="col">Exemplaires</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for notice in page.object_list %}
+                        <tr class="transition hover:bg-gray-50">
+                            <td><a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}" class="font-semibold">{{ notice.titre|default:"(sans titre)" }}</a></td>
+                            <td>
+                                {% for responsabilite in notice.responsabilites.all %}
+                                {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}
+                                {% empty %}—
+                                {% endfor %}
+                            </td>
+                            <td class="whitespace-nowrap">{{ notice.annee|default:"—" }}</td>
+                            <td class="whitespace-nowrap">{{ notice.code|default:"—" }}</td>
+                            <td>{{ notice.nb_exemplaires }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         {% if page.has_other_pages %}
-        <nav aria-label="Pagination du catalogue" class="mt-4">
-            <ul class="flex list-none flex-wrap items-center gap-3 space-y-0 pl-0">
+        <nav aria-label="Pagination" class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-gray-600">Page {{ page.number }} sur {{ page.paginator.num_pages }}</p>
+            <ul class="flex list-none flex-wrap items-center gap-2 space-y-0 pl-0">
                 {% if page.has_previous %}
-                <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-base font-semibold text-blue-800 no-underline shadow-sm transition hover:bg-blue-50">Page précédente</a></li>
+                <li>
+                    <a href="?q={{ q|urlencode }}&amp;page={{ page.previous_page_number }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                        </svg>
+                        Précédent
+                    </a>
+                </li>
                 {% endif %}
-                <li><span aria-current="page" class="inline-flex min-h-11 items-center text-base text-gray-700">Page {{ page.number }} / {{ page.paginator.num_pages }}</span></li>
+                <li>
+                    <span aria-current="page" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-blue-700 px-3 py-2 text-base font-semibold text-white">Page {{ page.number }}</span>
+                </li>
                 {% if page.has_next %}
-                <li><a href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-base font-semibold text-blue-800 no-underline shadow-sm transition hover:bg-blue-50">Page suivante</a></li>
+                <li>
+                    <a href="?q={{ q|urlencode }}&amp;page={{ page.next_page_number }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
+                        Suivant
+                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                        </svg>
+                    </a>
+                </li>
                 {% endif %}
             </ul>
         </nav>
@@ -131,22 +134,37 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
             </span>
-            {% if q %}
-            <h3 class="mt-4">Aucun résultat pour « {{ q }} »</h3>
-            <p class="mx-auto mt-1 max-w-prose text-base text-gray-700">Aucune notice ne correspond à la recherche. Vérifiez l'orthographe, essayez un mot plus court ou effacez la recherche pour tout parcourir.</p>
-            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">Effacer la recherche</a>
-                <a href="{% url 'catalogue:exemplaires' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-base font-semibold text-blue-800 no-underline shadow-sm transition hover:bg-blue-50">Consulter les exemplaires</a>
-            </div>
-            {% else %}
-            <h3 class="mt-4">Catalogue vide</h3>
-            <p class="mx-auto mt-1 max-w-prose text-base text-gray-700">Aucune notice enregistrée pour le moment. Les notices importées apparaîtront ici.</p>
-            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a href="{% url 'catalogue:exemplaires' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-base font-semibold text-blue-800 no-underline shadow-sm transition hover:bg-blue-50">Consulter les exemplaires</a>
-            </div>
-            {% endif %}
+            <h3 class="mt-4">Aucune notice ne correspond à la recherche</h3>
+            <p class="mx-auto mt-1 max-w-prose break-words text-base text-gray-700">
+                Aucun résultat pour « {{ q }} ». Vérifiez l'orthographe ou essayez un autre titre, un complément de titre ou un code.
+            </p>
+            <a href="{% url 'catalogue:index' %}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
+                Effacer la recherche
+            </a>
         </div>
         {% endif %}
     </section>
+    {% else %}
+    <section aria-labelledby="demarrage-titre">
+        <div class="rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
+            <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-600">
+                <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+            </span>
+            <h2 id="demarrage-titre" class="mt-4">Commencez par une recherche</h2>
+            <p class="mx-auto mt-1 max-w-prose text-base text-gray-700">
+                Saisissez un titre, un complément de titre ou un code (ISBN/ISSN)
+                pour afficher les notices du catalogue.
+            </p>
+            <p class="mx-auto mt-2 max-w-prose text-sm text-gray-600">
+                La recherche ignore les accents et les majuscules.
+            </p>
+            <a href="{% url 'catalogue:exemplaires' %}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
+                Consulter les exemplaires
+            </a>
+        </div>
+    </section>
+    {% endif %}
 </div>
 {% endblock %}

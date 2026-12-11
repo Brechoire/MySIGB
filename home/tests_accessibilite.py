@@ -95,7 +95,7 @@ class FormulaireAccessibiliteTest(TestCase):
 class TableauxAccessibiliteTest(TestCase):
     def test_tableau_catalogue_est_decrit_et_scrollable_au_clavier(self):
         Notice.objects.create(legacy_notice_id=1, titre="Une notice")
-        reponse = _client().get("/catalogue/")
+        reponse = _client().get("/catalogue/", {"q": "notice"})
         self.assertContains(reponse, "<caption")
         self.assertContains(reponse, 'scope="col"')
         self.assertContains(reponse, 'role="region"')
