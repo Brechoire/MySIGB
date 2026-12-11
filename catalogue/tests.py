@@ -7,12 +7,14 @@ from accounts.models import Compte
 from catalogue.models import (
     Auteur,
     Categorie,
+    Collection,
     Editeur,
     Exemplaire,
     Notice,
     NoticeCategorie,
     Responsabilite,
     Section,
+    Serie,
     Site,
     TypeDocument,
 )
@@ -31,15 +33,27 @@ class NoticeTest(TestCase):
             with transaction.atomic():
                 Notice.objects.create(legacy_notice_id=1, titre="Deux")
 
-    def test_titre_parent_optionnel(self):
-        mere = Notice.objects.create(legacy_notice_id=1, titre="Série")
-        fille = Notice.objects.create(legacy_notice_id=2, titre="Tome 1", titre_parent=mere)
-        self.assertEqual(fille.titre_parent, mere)
-        self.assertEqual(mere.sous_notices.get(), fille)
+    def test_serie_optionnelle(self):
+        serie = Serie.objects.create(legacy_serie_id=1, nom="Ma série")
+        notice = Notice.objects.create(
+            legacy_notice_id=1, titre="Tome 1", serie=serie
+        )
+        self.assertEqual(notice.serie, serie)
+        self.assertEqual(serie.notices.get(), notice)
 
     def test_typdoc_conserve_le_code_deux_caracteres(self):
         notice = Notice.objects.create(legacy_notice_id=3, titre="CD", typdoc="b")
         self.assertEqual(notice.typdoc, "b")
+
+
+class CollectionTest(TestCase):
+    def test_collection_rattachee_a_un_editeur(self):
+        editeur = Editeur.objects.create(legacy_ed_id=1, nom="Gallimard")
+        collection = Collection.objects.create(
+            legacy_collection_id=1, nom="Folio", editeur=editeur
+        )
+        self.assertEqual(collection.editeur, editeur)
+        self.assertEqual(editeur.collections.get(), collection)
 
 
 class ExemplaireTest(TestCase):

@@ -6,6 +6,8 @@ Mesures locales du 25/11/2026 (flux, agrégats seulement) : notices 71 313 ; exe
 
 Import catalogue exécuté le 25/11/2026 (`import_pmb_catalogue --apply`) : 0 rejet de parsing ; 13 239 références orphelines de la source laissées NULL et comptées ; 36 doublons de responsabilité écartés ; 3 liaisons notice-catégorie rejetées.
 
+Correction du 11/12/2026 : `notices.tparent_id` pointe vers `series.serie_id` et `collections.collection_parent` vers `publishers.ed_id` (preuves dans `RELATIONS_SQL.md`). Le parseur gère les instructions multilignes, les listes de colonnes explicites et les échappements MySQL. Le catalogue local a été reconstruit après correction.
+
 | source | sens et preuve | cible (hypothese) | transformation | NULL/sentinelles | ids | verification | statut |
 |---|---|---|---|---|---|---|---|
 | notices.* | notice biblio ; CREATE TABLE observe | `catalogue.Notice` (modèle créé ; exclus index_*/map_*/opac_*/thumbnail) | utf8mb3->utf8mb4, conserver code/ISBN en chaines ; typdoc brut (code lettres, espace distinct de docs_type) | '' -> NULL ; 0000-00-00 -> NULL | garder notice_id en ref source | COUNT + echantillon metier | importé (71 313) |
@@ -20,4 +22,4 @@ Import catalogue exécuté le 25/11/2026 (`import_pmb_catalogue --apply`) : 0 re
 | resa.* + resa_archive | reservations | circulation.Reservation (a decider) | file d'attente | resa_cb '' -> NULL | garder id_resa | resas sans cible | a faire |
 | comptes/transactions | finance ; 2 comptes/lecteur supposes | finance (a decider) | montants DECIMAL exacts | solde NULL -> 0.00 | garder id_compte | soldes vs mouvements | a faire |
 | docs_type / docs_statut / docs_location / docs_section / docs_codestat | referentiels + 12 sites | `catalogue.TypeDocument` / `StatutExemplaire` / `Site` / `Section` / `CodeStat` | importer avant notices et exemplaires | libelles NULL -> '' | garder ids sources | couverture 20/12/12/35/3 | importé (20/12/12/35/3) |
-| publishers / collections / sub_collections / series | autorites editeurs et collections | `catalogue.Editeur` / `Collection` / `SousCollection` / `Serie` | adresses editeurs stockees mais non affichees (RGPD) | issn '' conserve | garder ids sources | couverture 6 809 / 7 567 / 564 / 3 341 | importé (6 809 / 7 567 / 564 / 3 341) |
+| publishers / collections / sub_collections / series | autorites editeurs et collections | `catalogue.Editeur` / `Collection` (editeur) / `SousCollection` (collection parente) / `Serie` ; `notices.serie` -> `Serie` | adresses editeurs stockees mais non affichees (RGPD) ; relations confirmees le 11/12/2026 | issn '' conserve | garder ids sources | couverture 6 809 / 7 567 / 564 / 3 341 | importé (6 809 / 7 567 / 564 / 3 341) |

@@ -38,6 +38,8 @@ from catalogue.models import (
 )
 
 LOT = 1000
+TAILLE_MAX_INSTRUCTION = 16_000_000
+MAX_REJETS = 1000
 
 COLONNES = {
     "docs_location": ["idlocation", "location_libelle", "location_visible_opac"],
@@ -150,74 +152,110 @@ def _decimal(valeur):
         return Decimal("0")
 
 
-def extraire(chemin: Path, dossier: Path, limite=None):
+def extraire(
+    chemin: Path,
+    dossier: Path,
+    limite=None,
+    taille_max=TAILLE_MAX_INSTRUCTION,
+):
     """Lit le dump en flux et écrit une ligne JSON par enregistrement cible."""
     colonnes = {}
     fichiers = {}
     compteurs = Counter()
     rejets = []
-    dans_create = None
-    tampon = []
 
     def sortie(table):
         if table not in fichiers:
             fichiers[table] = (dossier / f"{table}.jsonl").open("w", encoding="utf-8")
         return fichiers[table]
 
-    with open(chemin, "rb") as flux:
-        for brute in flux:
-            ligne = parsing.decode_robuste(brute).lstrip("\ufeff")
+    def rejeter(table, motif, ligne=None):
+        compteurs["rejets"] += 1
+        if len(rejets) >= MAX_REJETS:
+            return
+        rejet = {"table": table, "motif": motif}
+        if ligne is not None:
+            rejet["ligne"] = ligne
+        rejets.append(rejet)
 
-            if dans_create is not None:
-                tampon.append(ligne)
-                if ligne.rstrip().endswith(";"):
-                    colonnes[dans_create] = parsing.colonnes_create("".join(tampon))
-                    dans_create, tampon = None, []
-                continue
+    def traiter(texte, ligne):
+        m = parsing.CREATE_RE.match(texte)
+        if m and m.group(1) in COLONNES:
+            colonnes[m.group(1)] = parsing.colonnes_create(texte)
+            return
 
-            m = parsing.CREATE_RE.match(ligne)
-            if m and m.group(1) in COLONNES:
-                dans_create, tampon = m.group(1), [ligne]
-                if ligne.rstrip().endswith(";"):
-                    colonnes[dans_create] = parsing.colonnes_create("".join(tampon))
-                    dans_create, tampon = None, []
-                continue
-
-            m = parsing.INSERT_RE.match(ligne)
-            if not m or m.group(1) not in COLONNES:
-                continue
-            table = m.group(1)
-            if limite is not None and compteurs[table] >= limite:
-                continue
-            noms = colonnes.get(table)
-            if not noms:
-                rejets.append({"table": table, "motif": "CREATE TABLE absent"})
-                continue
-            position = ligne.find("VALUES")
-            if position == -1:
-                continue
-            index = {nom: i for i, nom in enumerate(noms)}
-            voulues = [colonne for colonne in COLONNES[table] if colonne in index]
-            for morceau in parsing.iter_tuples(ligne[position + len("VALUES"):]):
+        debut = parsing.INSERT_DEBUT_RE.match(texte)
+        table = debut.group(1) if debut else "?"
+        m = parsing.INSERT_RE.match(texte)
+        if not m:
+            rejeter(table, "INSERT illisible", ligne)
+            return
+        explicites = (
+            parsing.colonnes_insert(m.group("colonnes"))
+            if m.group("colonnes")
+            else None
+        )
+        noms = explicites or colonnes.get(table)
+        if not noms:
+            rejeter(table, "CREATE TABLE absent", ligne)
+            return
+        index = {nom: i for i, nom in enumerate(noms)}
+        voulues = [colonne for colonne in COLONNES[table] if colonne in index]
+        try:
+            for morceau in parsing.iter_tuples(texte[m.end():]):
                 if limite is not None and compteurs[table] >= limite:
                     break
                 try:
                     valeurs = parsing.decouper_valeurs(morceau)
                 except ValueError:
-                    compteurs["rejets"] += 1
-                    rejets.append({"table": table, "motif": "tuple mal formé"})
+                    rejeter(table, "tuple mal formé", ligne)
                     continue
                 if len(valeurs) != len(noms):
-                    compteurs["rejets"] += 1
-                    rejets.append({"table": table, "motif": "nombre de colonnes inattendu"})
+                    rejeter(table, "nombre de colonnes inattendu", ligne)
                     continue
                 sortie(table).write(
-                    json.dumps({c: valeurs[index[c]] for c in voulues}, ensure_ascii=False) + "\n"
+                    json.dumps(
+                        {c: valeurs[index[c]] for c in voulues},
+                        ensure_ascii=False,
+                    )
+                    + "\n"
                 )
                 compteurs[table] += 1
+        except ValueError:
+            rejeter(table, "tuple mal formé", ligne)
 
-    for fichier in fichiers.values():
-        fichier.close()
+    def interesser(ligne):
+        m = parsing.CREATE_RE.match(ligne)
+        if m:
+            return m.group(1) in COLONNES
+        m = parsing.INSERT_DEBUT_RE.match(ligne)
+        return bool(m and m.group(1) in COLONNES)
+
+    try:
+        with open(chemin, "rb") as flux:
+            try:
+                for texte, complet, ligne in parsing.iter_instructions(
+                    flux, taille_max, interesser=interesser
+                ):
+                    if not complet:
+                        m = parsing.CREATE_RE.match(texte) or (
+                            parsing.INSERT_DEBUT_RE.match(texte)
+                        )
+                        if m and m.group(1) in COLONNES:
+                            rejeter(m.group(1), "instruction non terminée", ligne)
+                        continue
+                    m = parsing.CREATE_RE.match(texte)
+                    if m and m.group(1) in COLONNES:
+                        traiter(texte, ligne)
+                        continue
+                    m = parsing.INSERT_DEBUT_RE.match(texte)
+                    if m and m.group(1) in COLONNES:
+                        traiter(texte, ligne)
+            except ValueError as exc:
+                raise CommandError(f"dump SQL invalide : {exc}") from exc
+    finally:
+        for fichier in fichiers.values():
+            fichier.close()
     return compteurs, rejets
 
 
@@ -490,7 +528,7 @@ class Chargeur:
 
         self._maj_auto_reference(
             Collection, "collections", "collection_parent", "collection_id",
-            "legacy_collection_id", "parent", Collection, "legacy_collection_id",
+            "legacy_collection_id", "editeur", Editeur, "legacy_ed_id",
         )
         self._maj_auto_reference(
             SousCollection, "sub_collections", "sub_coll_parent", "sub_coll_id",
@@ -512,7 +550,7 @@ class Chargeur:
 
         self._maj_auto_reference(
             Notice, "notices", "tparent_id", "notice_id",
-            "legacy_notice_id", "titre_parent", Notice, "legacy_notice_id",
+            "legacy_notice_id", "serie", Serie, "legacy_serie_id",
         )
 
         self.maps["notice"] = dict(Notice.objects.values_list("legacy_notice_id", "pk"))

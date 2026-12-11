@@ -18,6 +18,7 @@ from catalogue.models import (
     NoticeCategorie,
     Responsabilite,
     Section,
+    Serie,
     Site,
     SousCollection,
     StatutExemplaire,
@@ -72,7 +73,7 @@ CREATE TABLE `publishers` (
   `ed_comment` text DEFAULT NULL,
   PRIMARY KEY (`ed_id`)
 ) ENGINE=MyISAM;
-INSERT INTO `publishers` VALUES (1,'Gallimard','','');
+INSERT INTO `publishers` VALUES (1,'Gallimard','',''),(10,'Editeur X','','');
 CREATE TABLE `collections` (
   `collection_id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   `collection_name` varchar(255) NOT NULL DEFAULT '',
@@ -82,7 +83,7 @@ CREATE TABLE `collections` (
   `collection_comment` text NOT NULL,
   PRIMARY KEY (`collection_id`)
 ) ENGINE=MyISAM;
-INSERT INTO `collections` VALUES (10,'Folio',0,'','',''),(11,'Série X',10,'','','');
+INSERT INTO `collections` VALUES (10,'Folio',10,'','',''),(11,'Série X',10,'','','');
 CREATE TABLE `sub_collections` (
   `sub_coll_id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   `sub_coll_name` varchar(255) NOT NULL DEFAULT '',
@@ -98,7 +99,7 @@ CREATE TABLE `series` (
   `serie_name` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`serie_id`)
 ) ENGINE=MyISAM;
-INSERT INTO `series` VALUES (30,'Ma série');
+INSERT INTO `series` VALUES (500,'Autre série'),(1000,'Ma série');
 CREATE TABLE `categories` (
   `num_thesaurus` int(3) unsigned NOT NULL DEFAULT 1,
   `num_noeud` int(9) unsigned NOT NULL DEFAULT 0,
@@ -252,8 +253,9 @@ class ImportCatalogueCommandeTest(TestCase):
         self.assertEqual(StatutExemplaire.objects.count(), 1)
         self.assertEqual(TypeDocument.objects.count(), 1)
         self.assertEqual(CodeStat.objects.count(), 1)
-        self.assertEqual(Editeur.objects.count(), 1)
+        self.assertEqual(Editeur.objects.count(), 2)
         self.assertEqual(Collection.objects.count(), 2)
+        self.assertEqual(Serie.objects.count(), 2)
         self.assertEqual(SousCollection.objects.count(), 1)
         self.assertEqual(Categorie.objects.count(), 1)
         self.assertEqual(Auteur.objects.count(), 2)
@@ -270,8 +272,12 @@ class ImportCatalogueCommandeTest(TestCase):
         self.assertEqual(notice.collection.nom, "Folio")
         self.assertEqual(notice.sous_collection.nom, "Poche")
         self.assertIsNone(notice.date_parution)
-        self.assertEqual(Notice.objects.get(legacy_notice_id=1001).titre_parent, notice)
-        self.assertEqual(Collection.objects.get(legacy_collection_id=11).parent.nom, "Folio")
+        serie = Notice.objects.get(legacy_notice_id=1001).serie
+        self.assertEqual(serie.legacy_serie_id, 1000)
+        self.assertEqual(serie.nom, "Ma série")
+        self.assertEqual(
+            Collection.objects.get(legacy_collection_id=11).editeur.nom, "Editeur X"
+        )
         self.assertEqual(SousCollection.objects.get(legacy_sub_coll_id=20).parent.nom, "Folio")
         self.assertEqual(Auteur.objects.get(legacy_author_id=2).see.nom, "Hugo, Victor")
 
@@ -310,7 +316,7 @@ class ImportCatalogueCommandeTest(TestCase):
 
     def test_sortie_ne_contient_aucune_donnee(self):
         sortie = self._commande("--apply")
-        for interdit in ("Hugo", "Misérables", "000123", "Gallimard"):
+        for interdit in ("Hugo", "Misérables", "000123", "Gallimard", "Editeur X"):
             self.assertNotIn(interdit, sortie)
 
     def test_limite_borne_les_lignes(self):
