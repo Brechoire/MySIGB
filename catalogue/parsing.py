@@ -4,6 +4,9 @@ import re
 CREATE_RE = re.compile(
     r"^CREATE TABLE (?:IF NOT EXISTS )?`([^`]+)`", re.IGNORECASE
 )
+INSERT_DEBUT_RE = re.compile(
+    r"^INSERT(?: IGNORE)? INTO `([^`]+)`", re.IGNORECASE
+)
 INSERT_RE = re.compile(
     r"^INSERT(?: IGNORE)? INTO `([^`]+)`\s*"
     r"(?:\((?P<colonnes>[^)]*)\))?\s*VALUES",
@@ -41,8 +44,8 @@ def decode_robuste(brute: bytes) -> str:
         return brute.decode("latin-1")
 
 
-def instruction_complete(texte: str) -> bool:
-    """Vrai si ``texte`` contient une instruction terminée par ``;``.
+def fin_instruction(texte: str) -> int | None:
+    """Position après le ``;`` de fin d'instruction, ou ``None``.
 
     Le point-virgule doit être hors chaîne, identifiant (backticks) et
     commentaire (``--``, ``#``, ``/* ... */``).
@@ -69,19 +72,89 @@ def instruction_complete(texte: str) -> bool:
         if c == "#" or (c == "-" and texte[i:i + 2] == "--"):
             fin = texte.find("\n", i)
             if fin == -1:
-                return False
+                return None
             i = fin + 1
             continue
         if c == "/" and texte[i:i + 2] == "/*":
             fin = texte.find("*/", i + 2)
             if fin == -1:
-                return False
+                return None
             i = fin + 2
             continue
         if c == ";":
-            return True
+            return i + 1
         i += 1
-    return False
+    return None
+
+
+def instruction_complete(texte: str) -> bool:
+    """Vrai si une instruction se termine par un ``;`` de premier niveau."""
+    return fin_instruction(texte) is not None
+
+
+def debut_utile(texte: str) -> int:
+    """Position du premier contenu hors espaces et commentaires de tête."""
+    i, n = 0, len(texte)
+    while i < n:
+        while i < n and texte[i].isspace():
+            i += 1
+        if texte.startswith("--", i) or (i < n and texte[i] == "#"):
+            fin = texte.find("\n", i)
+            if fin == -1:
+                return n
+            i = fin + 1
+            continue
+        if texte.startswith("/*", i):
+            fin = texte.find("*/", i + 2)
+            if fin == -1:
+                return n
+            i = fin + 2
+            continue
+        break
+    return i
+
+
+def iter_instructions(flux, taille_max: int, decode=None, interesser=None):
+    """Génère ``(instruction, complete, ligne_debut)`` depuis un flux binaire.
+
+    Les instructions sont découpées sur les ``;`` de premier niveau, ce qui
+    gère les instructions multilignes et plusieurs instructions par ligne.
+    Le dernier fragment sans ``;`` est yield avec ``complete=False``.
+    ``interesser`` filtre les lignes de début : les lignes ignorées ne sont
+    ni accumulées ni analysées, ce qui évite de scanner les tables inutiles.
+    Lève ``ValueError`` si un fragment incomplet dépasse ``taille_max``.
+    """
+    if decode is None:
+        decode = decode_robuste
+    tampon = ""
+    numero = 0
+    ligne_debut = 1
+    for brute in flux:
+        numero += 1
+        morceau = decode(brute).lstrip("\ufeff")
+        if not tampon.strip():
+            tampon = ""
+        if not tampon:
+            if interesser is not None and not interesser(morceau):
+                continue
+            ligne_debut = numero
+        tampon += morceau
+        while True:
+            fin = fin_instruction(tampon)
+            if fin is None:
+                break
+            texte = tampon[:fin]
+            debut = debut_utile(texte)
+            if debut < len(texte):
+                yield texte[debut:], True, ligne_debut
+            tampon = tampon[fin:]
+            ligne_debut = numero
+        if len(tampon) > taille_max:
+            raise ValueError("instruction SQL trop volumineuse")
+    if tampon.strip():
+        debut = debut_utile(tampon)
+        if debut < len(tampon):
+            yield tampon[debut:], False, ligne_debut
 
 
 def iter_tuples(corps: str):

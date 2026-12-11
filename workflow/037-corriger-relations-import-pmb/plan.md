@@ -219,10 +219,31 @@ local pour réparer les liens et les textes déjà corrompus.
 - `MAPPING_IMPORT.md` : correction et reconstruction datées.
 - `VERSION`, `package.json` et `package-lock.json` à `0.2.1`.
 
+### Correctifs de la revue finale
+
+- I1 : la migration `0005` recrée les triggers FTS aussi en marche arrière ;
+  descente `0005 → 0004 → 0005` vérifiée sur une copie, triggers présents.
+- I2 : détection des INSERT sur leur préfixe ; `VALUES` et listes de colonnes
+  peuvent être sur les lignes suivantes ; plusieurs instructions par ligne
+  sont traitées.
+- I3 : borne de 16 Mo sur les instructions incomplètes ; les lignes des tables
+  non ciblées ne sont plus analysées (extraction complète revenue à 44 s).
+- I4 : chaque rejet incrémente le compteur et porte le numéro de ligne source.
+- I5 : la fixture utilise deux séries aux pk divergents ; le test de collision
+  échoue si l'import retombe sur `Notice`.
+- Tests ajoutés : `VALUES` multiligne, colonnes explicites multilignes, deux
+  instructions par ligne, compteur de rejets, taille maximale, migration
+  inverse.
+
 ## Vérification
 
 - [x] `ruff check .`
 - [x] `./env/bin/python manage.py check`
 - [x] `./env/bin/python manage.py makemigrations --check --dry-run`
-- [x] `./env/bin/python manage.py test` : 324 tests OK
+- [x] `./env/bin/python manage.py test` : 330 tests OK
+- [x] `./env/bin/python manage.py check --deploy --fail-level WARNING`
 - [x] `npm run build:css` (les templates ont été modifiés)
+- [x] Extraction complète du dump : 0 rejet, 44 s
+- [x] `PRAGMA integrity_check` / `foreign_key_check` : ok / vide
+- [x] Migration inverse sur copie : triggers FTS présents après descente et
+  remontée

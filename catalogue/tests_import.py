@@ -99,7 +99,7 @@ CREATE TABLE `series` (
   `serie_name` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`serie_id`)
 ) ENGINE=MyISAM;
-INSERT INTO `series` VALUES (1000,'Ma série');
+INSERT INTO `series` VALUES (500,'Autre série'),(1000,'Ma série');
 CREATE TABLE `categories` (
   `num_thesaurus` int(3) unsigned NOT NULL DEFAULT 1,
   `num_noeud` int(9) unsigned NOT NULL DEFAULT 0,
@@ -255,7 +255,7 @@ class ImportCatalogueCommandeTest(TestCase):
         self.assertEqual(CodeStat.objects.count(), 1)
         self.assertEqual(Editeur.objects.count(), 2)
         self.assertEqual(Collection.objects.count(), 2)
-        self.assertEqual(Serie.objects.count(), 1)
+        self.assertEqual(Serie.objects.count(), 2)
         self.assertEqual(SousCollection.objects.count(), 1)
         self.assertEqual(Categorie.objects.count(), 1)
         self.assertEqual(Auteur.objects.count(), 2)
@@ -272,9 +272,9 @@ class ImportCatalogueCommandeTest(TestCase):
         self.assertEqual(notice.collection.nom, "Folio")
         self.assertEqual(notice.sous_collection.nom, "Poche")
         self.assertIsNone(notice.date_parution)
-        self.assertEqual(
-            Notice.objects.get(legacy_notice_id=1001).serie.nom, "Ma série"
-        )
+        serie = Notice.objects.get(legacy_notice_id=1001).serie
+        self.assertEqual(serie.legacy_serie_id, 1000)
+        self.assertEqual(serie.nom, "Ma série")
         self.assertEqual(
             Collection.objects.get(legacy_collection_id=11).editeur.nom, "Editeur X"
         )

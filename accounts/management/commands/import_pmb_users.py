@@ -111,40 +111,47 @@ class Command(BaseCommand):
             self.stdout.write(f"rejets detailles dans {options['rejets']} (local, a ne pas committer)")
 
     def _extraire_instructions(self, chemin):
-        colonnes, requetes, tampon = [], [], []
-        dans_instruction = None
+        colonnes, requetes = [], []
         recodees = 0
-        with open(chemin, "rb") as f:
-            for brute in f:
-                ligne, recodee = decode_robuste(brute)
-                recodees += 1 if recodee else 0
-                if dans_instruction is not None:
-                    tampon.append(ligne)
-                    if parsing.instruction_complete("".join(tampon)):
-                        instruction = "".join(tampon)
-                        if dans_instruction == "create":
-                            colonnes = parsing.colonnes_create(instruction)
-                        else:
-                            requetes.append(instruction)
-                        dans_instruction, tampon = None, []
-                    continue
-                m = parsing.CREATE_RE.match(ligne)
-                if m and m.group(1) == TABLE:
-                    tampon = [ligne]
-                    if parsing.instruction_complete(ligne):
-                        colonnes = parsing.colonnes_create(ligne)
-                    else:
-                        dans_instruction = "create"
-                    continue
-                m = parsing.INSERT_RE.match(ligne)
-                if m and m.group(1) == TABLE:
-                    tampon = [ligne]
-                    if parsing.instruction_complete(ligne):
-                        requetes.append(ligne)
-                    else:
-                        dans_instruction = "insert"
-        if dans_instruction is not None:
-            raise CommandError("instruction SQL non terminée dans la source")
+
+        def decode(brute):
+            nonlocal recodees
+            texte, recodee = decode_robuste(brute)
+            recodees += 1 if recodee else 0
+            return texte
+
+        def interesser(ligne):
+            m = parsing.CREATE_RE.match(ligne)
+            if m:
+                return m.group(1) == TABLE
+            m = parsing.INSERT_DEBUT_RE.match(ligne)
+            return bool(m and m.group(1) == TABLE)
+
+        try:
+            with open(chemin, "rb") as f:
+                for texte, complet, _ligne in parsing.iter_instructions(
+                    f,
+                    TAILLE_MAX_INSTRUCTION,
+                    decode=decode,
+                    interesser=interesser,
+                ):
+                    if not complet:
+                        if parsing.CREATE_RE.match(texte) or (
+                            parsing.INSERT_DEBUT_RE.match(texte)
+                        ):
+                            raise CommandError(
+                                "instruction SQL non terminée dans la source"
+                            )
+                        continue
+                    m = parsing.CREATE_RE.match(texte)
+                    if m and m.group(1) == TABLE:
+                        colonnes = parsing.colonnes_create(texte)
+                        continue
+                    m = parsing.INSERT_DEBUT_RE.match(texte)
+                    if m and m.group(1) == TABLE:
+                        requetes.append(texte)
+        except ValueError as exc:
+            raise CommandError(f"source SQL invalide : {exc}") from exc
         return {"colonnes": colonnes, "requetes": requetes, "recodees": recodees}
 
     def _importer(self, lignes, appliquer):

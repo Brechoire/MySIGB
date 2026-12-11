@@ -38,6 +38,8 @@ from catalogue.models import (
 )
 
 LOT = 1000
+TAILLE_MAX_INSTRUCTION = 16_000_000
+MAX_REJETS = 1000
 
 COLONNES = {
     "docs_location": ["idlocation", "location_libelle", "location_visible_opac"],
@@ -150,37 +152,44 @@ def _decimal(valeur):
         return Decimal("0")
 
 
-def extraire(chemin: Path, dossier: Path, limite=None):
+def extraire(
+    chemin: Path,
+    dossier: Path,
+    limite=None,
+    taille_max=TAILLE_MAX_INSTRUCTION,
+):
     """Lit le dump en flux et écrit une ligne JSON par enregistrement cible."""
     colonnes = {}
     fichiers = {}
     compteurs = Counter()
     rejets = []
-    tampon = []
-    instruction = None
 
     def sortie(table):
         if table not in fichiers:
             fichiers[table] = (dossier / f"{table}.jsonl").open("w", encoding="utf-8")
         return fichiers[table]
 
-    def traiter(texte):
-        nonlocal instruction
-        if instruction == "create":
-            m = parsing.CREATE_RE.match(texte)
-            if m:
-                colonnes[m.group(1)] = parsing.colonnes_create(texte)
-            else:
-                rejets.append({"table": "?", "motif": "CREATE illisible"})
-            instruction = None
+    def rejeter(table, motif, ligne=None):
+        compteurs["rejets"] += 1
+        if len(rejets) >= MAX_REJETS:
+            return
+        rejet = {"table": table, "motif": motif}
+        if ligne is not None:
+            rejet["ligne"] = ligne
+        rejets.append(rejet)
+
+    def traiter(texte, ligne):
+        m = parsing.CREATE_RE.match(texte)
+        if m and m.group(1) in COLONNES:
+            colonnes[m.group(1)] = parsing.colonnes_create(texte)
             return
 
+        debut = parsing.INSERT_DEBUT_RE.match(texte)
+        table = debut.group(1) if debut else "?"
         m = parsing.INSERT_RE.match(texte)
         if not m:
-            rejets.append({"table": "?", "motif": "INSERT illisible"})
-            instruction = None
+            rejeter(table, "INSERT illisible", ligne)
             return
-        table = m.group(1)
         explicites = (
             parsing.colonnes_insert(m.group("colonnes"))
             if m.group("colonnes")
@@ -188,8 +197,7 @@ def extraire(chemin: Path, dossier: Path, limite=None):
         )
         noms = explicites or colonnes.get(table)
         if not noms:
-            rejets.append({"table": table, "motif": "CREATE TABLE absent"})
-            instruction = None
+            rejeter(table, "CREATE TABLE absent", ligne)
             return
         index = {nom: i for i, nom in enumerate(noms)}
         voulues = [colonne for colonne in COLONNES[table] if colonne in index]
@@ -200,14 +208,10 @@ def extraire(chemin: Path, dossier: Path, limite=None):
                 try:
                     valeurs = parsing.decouper_valeurs(morceau)
                 except ValueError:
-                    compteurs["rejets"] += 1
-                    rejets.append({"table": table, "motif": "tuple mal formé"})
+                    rejeter(table, "tuple mal formé", ligne)
                     continue
                 if len(valeurs) != len(noms):
-                    compteurs["rejets"] += 1
-                    rejets.append(
-                        {"table": table, "motif": "nombre de colonnes inattendu"}
-                    )
+                    rejeter(table, "nombre de colonnes inattendu", ligne)
                     continue
                 sortie(table).write(
                     json.dumps(
@@ -218,50 +222,40 @@ def extraire(chemin: Path, dossier: Path, limite=None):
                 )
                 compteurs[table] += 1
         except ValueError:
-            compteurs["rejets"] += 1
-            rejets.append({"table": table, "motif": "tuple mal formé"})
-        instruction = None
+            rejeter(table, "tuple mal formé", ligne)
 
-    def demarrer(kind, ligne):
-        nonlocal tampon, instruction
-        tampon = [ligne]
-        instruction = kind
-        if parsing.instruction_complete(ligne):
-            traiter(ligne)
-            tampon = []
+    def interesser(ligne):
+        m = parsing.CREATE_RE.match(ligne)
+        if m:
+            return m.group(1) in COLONNES
+        m = parsing.INSERT_DEBUT_RE.match(ligne)
+        return bool(m and m.group(1) in COLONNES)
 
-    with open(chemin, "rb") as flux:
-        for brute in flux:
-            ligne = parsing.decode_robuste(brute).lstrip("\ufeff")
-
-            if instruction is not None:
-                tampon.append(ligne)
-                if parsing.instruction_complete("".join(tampon)):
-                    traiter("".join(tampon))
-                    tampon = []
-                continue
-
-            m = parsing.CREATE_RE.match(ligne)
-            if m and m.group(1) in COLONNES:
-                demarrer("create", ligne)
-                continue
-
-            m = parsing.INSERT_RE.match(ligne)
-            if m and m.group(1) in COLONNES:
-                demarrer("insert", ligne)
-
-    if instruction is not None:
-        texte = "".join(tampon)
-        m = parsing.CREATE_RE.match(texte) or parsing.INSERT_RE.match(texte)
-        rejets.append(
-            {
-                "table": m.group(1) if m else "?",
-                "motif": "instruction non terminée",
-            }
-        )
-
-    for fichier in fichiers.values():
-        fichier.close()
+    try:
+        with open(chemin, "rb") as flux:
+            try:
+                for texte, complet, ligne in parsing.iter_instructions(
+                    flux, taille_max, interesser=interesser
+                ):
+                    if not complet:
+                        m = parsing.CREATE_RE.match(texte) or (
+                            parsing.INSERT_DEBUT_RE.match(texte)
+                        )
+                        if m and m.group(1) in COLONNES:
+                            rejeter(m.group(1), "instruction non terminée", ligne)
+                        continue
+                    m = parsing.CREATE_RE.match(texte)
+                    if m and m.group(1) in COLONNES:
+                        traiter(texte, ligne)
+                        continue
+                    m = parsing.INSERT_DEBUT_RE.match(texte)
+                    if m and m.group(1) in COLONNES:
+                        traiter(texte, ligne)
+            except ValueError as exc:
+                raise CommandError(f"dump SQL invalide : {exc}") from exc
+    finally:
+        for fichier in fichiers.values():
+            fichier.close()
     return compteurs, rejets
 
 

@@ -3,6 +3,7 @@ import json
 import tempfile
 from pathlib import Path
 
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase
 
 from catalogue import parsing
@@ -166,12 +167,59 @@ class ExtraireTest(SimpleTestCase):
         self.assertEqual(rejets, [])
         self.assertEqual(lignes[0]["serie_name"], "a;b")
 
+    def test_values_sur_la_ligne_suivante(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES + "INSERT INTO `series`\nVALUES (1,'Une');\n"
+        )
+        self.assertEqual(compteurs["series"], 1)
+        self.assertEqual(rejets, [])
+        self.assertEqual(lignes, [{"serie_id": 1, "serie_name": "Une"}])
+
+    def test_colonnes_explicites_multilignes(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES
+            + "INSERT INTO `series` (`serie_id`,\n`serie_name`) VALUES (1,'Une');\n"
+        )
+        self.assertEqual(compteurs["series"], 1)
+        self.assertEqual(rejets, [])
+        self.assertEqual(lignes, [{"serie_id": 1, "serie_name": "Une"}])
+
+    def test_deux_instructions_sur_une_ligne(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES
+            + "INSERT INTO `series` VALUES (1,'Une');"
+            + "INSERT INTO `series` VALUES (2,'Deux');\n"
+        )
+        self.assertEqual(compteurs["series"], 2)
+        self.assertEqual(rejets, [])
+        self.assertEqual(
+            [ligne["serie_id"] for ligne in lignes], [1, 2]
+        )
+
     def test_instruction_incomplete_en_fin_de_fichier(self):
         compteurs, rejets, lignes = self._extraire(
             CREATE_SERIES + "INSERT INTO `series` VALUES (1,'Une')\n"
         )
         self.assertEqual(compteurs["series"], 0)
+        self.assertEqual(compteurs["rejets"], 1)
         self.assertEqual(lignes, [])
-        self.assertTrue(
-            any(rejet["motif"] == "instruction non terminée" for rejet in rejets)
+        self.assertEqual(rejets[0]["motif"], "instruction non terminée")
+
+    def test_commentaire_final_ignore(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES + "INSERT INTO `series` VALUES (1,'Une'); -- fin\n"
         )
+        self.assertEqual(compteurs["series"], 1)
+        self.assertEqual(rejets, [])
+        self.assertEqual(lignes, [{"serie_id": 1, "serie_name": "Une"}])
+
+    def test_instruction_trop_volumineuse(self):
+        dossier = Path(tempfile.mkdtemp())
+        source = dossier / "dump.sql"
+        source.write_text(
+            CREATE_SERIES
+            + "INSERT INTO `series` VALUES (1,'" + "a" * 300 + "')\n",
+            encoding="utf-8",
+        )
+        with self.assertRaises(CommandError):
+            extraire(source, dossier, taille_max=100)

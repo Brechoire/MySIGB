@@ -59,6 +59,10 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # En marche arrière, cette opération s'exécute en dernier : elle
+        # recrée les triggers FTS détruits par les reconstructions de table
+        # SQLite des RemoveField qui suivent.
+        migrations.RunPython(migrations.RunPython.noop, recreer_fts_sqlite),
         migrations.RemoveField(
             model_name='collection',
             name='parent',
