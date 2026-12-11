@@ -1,6 +1,7 @@
 import re
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
@@ -67,6 +68,33 @@ class ServiceDernierNomPlanTest(TestCase):
     def test_dossier_absent(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(dernier_nom_plan(base_dir=Path(tmp)))
+
+
+class ServiceDernierNomPlanCacheTest(TestCase):
+    def test_ne_relit_pas_un_dossier_inchange(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            _creer_plan(base / "workflow", "001-premier", "Premier")
+            original = Path.iterdir
+            appels = []
+
+            def iterdir_compte(dossier):
+                appels.append(dossier)
+                return original(dossier)
+
+            with patch.object(Path, "iterdir", iterdir_compte):
+                self.assertEqual(dernier_nom_plan(base_dir=base), "001-premier")
+                self.assertEqual(dernier_nom_plan(base_dir=base), "001-premier")
+
+            self.assertEqual(len(appels), 1)
+
+    def test_voit_un_nouveau_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            _creer_plan(base / "workflow", "001-premier", "Premier")
+            self.assertEqual(dernier_nom_plan(base_dir=base), "001-premier")
+            _creer_plan(base / "workflow", "002-deuxieme", "Deuxième")
+            self.assertEqual(dernier_nom_plan(base_dir=base), "002-deuxieme")
 
 
 class ServiceGetPlanTest(TestCase):

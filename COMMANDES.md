@@ -125,6 +125,18 @@ n’est pas activé ; ne l’activer qu’après vérification du domaine. La CI
 ce contrôle avec `DJANGO_SECURE_HSTS_PRELOAD=True` et une clé générée, donc
 sans avertissement attendu.
 
+### Fichiers statiques en production
+
+```bash
+npm run build:css
+./env/bin/python manage.py collectstatic --noinput
+```
+
+Servir `staticfiles/` via le serveur web (avec un cache long). Définir ensuite
+`DJANGO_MANIFEST_STATIC=True` dans `.env` pour obtenir des URLs versionnées
+(hash) et éviter les caches obsolètes. En développement, laisser la variable
+désactivée : Django sert alors `static/` directement.
+
 ## 5. Après une modification de modèle
 
 ```bash

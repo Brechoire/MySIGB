@@ -1,5 +1,9 @@
+import gzip
+
+from django.db import connection
 from django.template.loader import render_to_string
 from django.test import Client, RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 
 from accounts.models import Compte
 
@@ -86,3 +90,62 @@ class AccueilUtilisateursTest(TestCase):
             request=request,
         )
         self.assertIn("Les structures créées apparaîtront ici.", html)
+
+
+class AccueilRequetesTest(TestCase):
+    def test_stats_staff_ne_font_aucune_requete_supplementaire(self):
+        client = _client_connecte(staff=True)
+        with CaptureQueriesContext(connection) as ctx:
+            reponse = client.get("/")
+
+        self.assertEqual(reponse.status_code, 200)
+        requetes_compte = [
+            requete["sql"]
+            for requete in ctx.captured_queries
+            if 'FROM "accounts_compte"' in requete["sql"]
+        ]
+        # Authentification + annuaire, puis statistiques calculées depuis la
+        # liste déjà chargée.
+        self.assertEqual(len(requetes_compte), 2)
+        self.assertFalse(any("COUNT(" in sql for sql in requetes_compte))
+
+    def test_stats_non_staff_ne_comptent_que_le_total(self):
+        client = _client_connecte(staff=False)
+        with CaptureQueriesContext(connection) as ctx:
+            reponse = client.get("/")
+
+        self.assertEqual(reponse.status_code, 200)
+        requetes_compte = [
+            requete["sql"]
+            for requete in ctx.captured_queries
+            if 'FROM "accounts_compte"' in requete["sql"]
+        ]
+        # Authentification + un seul COUNT pour le total.
+        self.assertEqual(len(requetes_compte), 2)
+        self.assertEqual(sum("COUNT(" in sql for sql in requetes_compte), 1)
+        self.assertEqual(reponse.context["stats"], {"total": 1})
+
+    def test_annuaire_ne_charge_pas_les_colonnes_sensibles(self):
+        client = _client_connecte(staff=True)
+        with CaptureQueriesContext(connection) as ctx:
+            reponse = client.get("/")
+
+        self.assertEqual(reponse.status_code, 200)
+        requete_annuaire = next(
+            requete["sql"]
+            for requete in ctx.captured_queries
+            if 'FROM "accounts_compte"' in requete["sql"]
+            and "ORDER BY" in requete["sql"]
+        )
+        self.assertNotIn('"password"', requete_annuaire)
+
+
+class AccueilCompressionTest(TestCase):
+    def test_reponse_compressee_si_le_client_accepte_gzip(self):
+        client = _client_connecte()
+        reponse = client.get("/", HTTP_ACCEPT_ENCODING="gzip")
+
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse["Content-Encoding"], "gzip")
+        contenu = gzip.decompress(reponse.content).decode()
+        self.assertIn("<html", contenu)

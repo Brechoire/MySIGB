@@ -1,4 +1,5 @@
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import markdown as _markdown
@@ -303,23 +304,42 @@ def list_plans(base_dir=None) -> list[dict]:
     return plans
 
 
+@lru_cache(maxsize=8)
+def _dernier_nom_plan_cache(dossier: str, mtime_ns: int) -> str | None:
+    """Calcule le dernier plan pour un dossier et un ``mtime`` donnés.
+
+    Le couple (chemin, mtime) sert de clé de cache : un ajout, une suppression
+    ou un renommage de dossier dans ``workflow/`` change le mtime du parent et
+    invalide donc le résultat sans relire le dossier à chaque requête.
+    """
+    try:
+        noms = [
+            entree.name
+            for entree in Path(dossier).iterdir()
+            if entree.is_dir() and NOM_PLAN_VALIDE.match(entree.name)
+        ]
+    except OSError:
+        return None
+    return max(noms) if noms else None
+
+
 def dernier_nom_plan(base_dir=None) -> str | None:
     """Renvoie le nom du plan le plus récent, ou ``None``.
 
     Seuls les noms de dossiers sont examinés : le pied de page n'a pas besoin
-    de lire les titres des ``plan.md`` à chaque requête.
+    de lire les titres des ``plan.md`` à chaque requête. Le résultat est mis en
+    cache tant que le dossier ``workflow/`` n'a pas changé.
     """
     dossier = (
         _dossier_workflow(base_dir) if base_dir is None else _normaliser_base(base_dir)
     )
     if not dossier.is_dir():
         return None
-    noms = [
-        entree.name
-        for entree in dossier.iterdir()
-        if entree.is_dir() and NOM_PLAN_VALIDE.match(entree.name)
-    ]
-    return max(noms) if noms else None
+    try:
+        mtime_ns = dossier.stat().st_mtime_ns
+    except OSError:
+        return None
+    return _dernier_nom_plan_cache(str(dossier), mtime_ns)
 
 
 def get_plan(numero: str, base_dir=None) -> dict | None:

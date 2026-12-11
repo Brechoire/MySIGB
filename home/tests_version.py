@@ -1,6 +1,8 @@
 """Version du projet et liens affichés dans le pied de page."""
+import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from django.conf import settings
 from django.test import Client, TestCase, override_settings
@@ -46,6 +48,37 @@ class LireVersionTest(TestCase):
     def test_version_commitee_est_valide(self):
         version = lire_version(settings.VERSION_FILE)
         self.assertRegex(version, FORMAT_VERSION)
+
+
+class LireVersionCacheTest(TestCase):
+    def test_ne_relit_pas_un_fichier_inchange(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fichier = Path(tmp) / "VERSION"
+            fichier.write_text("1.2.3\n", encoding="utf-8")
+            original = Path.read_text
+            appels = []
+
+            def read_text_compte(chemin, *args, **kwargs):
+                appels.append(chemin)
+                return original(chemin, *args, **kwargs)
+
+            with patch.object(Path, "read_text", read_text_compte):
+                self.assertEqual(lire_version(fichier), "1.2.3")
+                self.assertEqual(lire_version(fichier), "1.2.3")
+
+            self.assertEqual(len(appels), 1)
+
+    def test_relit_apres_modification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fichier = Path(tmp) / "VERSION"
+            fichier.write_text("1.2.3\n", encoding="utf-8")
+            self.assertEqual(lire_version(fichier), "1.2.3")
+
+            fichier.write_text("1.2.4\n", encoding="utf-8")
+            stat = fichier.stat()
+            os.utime(fichier, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+
+            self.assertEqual(lire_version(fichier), "1.2.4")
 
 
 class UrlDepotTest(TestCase):

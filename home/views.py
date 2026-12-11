@@ -4,6 +4,19 @@ from django.shortcuts import render
 
 from accounts.models import Compte
 
+# Champs utilisés par l'annuaire de la page d'accueil. Toute nouvelle colonne
+# affichée doit être ajoutée ici pour éviter un chargement différé par ligne.
+CHAMPS_ANNUAIRE = (
+    "username",
+    "first_name",
+    "last_name",
+    "is_superuser",
+    "is_staff",
+    "is_active",
+    "force_password_change",
+    "last_login",
+)
+
 
 def index(request):
     """Page d'accueil : présentation + annuaire des structures (staff uniquement).
@@ -14,17 +27,27 @@ def index(request):
     le compteur total uniquement.
     """
     if request.user.is_staff:
-        comptes = list(Compte.objects.order_by("username"))
-    else:
-        comptes = []
-    stats = {
-        "total": Compte.objects.count(),
-        "actifs": sum(1 for compte in Compte.objects.filter(is_active=True)),
+        comptes = list(
+            Compte.objects.order_by("username").only(*CHAMPS_ANNUAIRE)
+        )
+        # L'annuaire est déjà chargé : inutile de refaire des COUNT en base.
         # Comptes des structures : le superuser (administrateur technique)
         # est exclu du décompte.
-        "staff": Compte.objects.filter(is_staff=True, is_superuser=False).count(),
-        "mot_de_passe_a_changer": Compte.objects.filter(force_password_change=True).count(),
-    }
+        stats = {
+            "total": len(comptes),
+            "actifs": sum(1 for compte in comptes if compte.is_active),
+            "staff": sum(
+                1 for compte in comptes
+                if compte.is_staff and not compte.is_superuser
+            ),
+            "mot_de_passe_a_changer": sum(
+                1 for compte in comptes if compte.force_password_change
+            ),
+        }
+    else:
+        comptes = []
+        # Seul le total est affiché aux non-staff.
+        stats = {"total": Compte.objects.count()}
     return render(request, "home/index.html", {"comptes": comptes, "stats": stats})
 
 
