@@ -1,0 +1,184 @@
+# 037 — Corriger les relations PMB et durcir le parseur SQL
+
+> **Pour l'agent :** exécuter les tâches dans l'ordre, en TDD. Chaque case
+> cochée doit être appuyée par une sortie de commande réelle. Les commits
+> précèdent la reconstruction des données (tâche 5).
+
+**Objectif :** aligner `catalogue` sur les relations réelles de PMB
+(`notices.tparent_id` → `series`, `collections.collection_parent` →
+`publishers`) et supprimer les corruptions du parseur de dump SQL.
+
+**Architecture :** modèles miroirs en lecture seule ; l'import rejoue le dump
+local. Le parseur lit le dump en flux, reconstruit les instructions SQL
+complètes (multilignes), applique la liste de colonnes explicite et décode les
+échappements MySQL. La reconstruction du catalogue est opérationnelle, pas une
+migration de données : les tables sont vidées puis réimportées.
+
+**Stack :** Django 6.1, Python 3.12, SQLite/FTS5, Ruff, tests Django.
+
+**Spec :** audit « Base de données et import PMB » du 11/12/2026, validé sur
+`sql/base_fourmies_19_03_2026.sql` et le code PMB 8.x.
+
+## Demande
+
+Corriger les deux relations bibliographiques erronées, les tests qui les
+valident, et les trois anomalies du parseur SQL. Reconstruire le catalogue
+local pour réparer les liens et les textes déjà corrompus.
+
+## Contraintes globales
+
+- Branche `037-corriger-relations-import-pmb`, créée depuis `036` : les lots
+  035 et 036 ne sont pas encore fusionnés dans `main`.
+- Ne jamais exposer de données personnelles ou bibliographiques dans la sortie
+  des commandes.
+- Import en simulation par défaut ; `--apply` pour écrire.
+- Aucune nouvelle dépendance Python.
+- UI en français ; libellé « Série » sur la fiche notice.
+- `VERSION` et `package.json` bumpés ensemble (0.2.0 → 0.2.1).
+- Le catalogue SQLite est reconstructible : aucune saisie manuelle.
+
+## Structure des fichiers
+
+- Modifier : `catalogue/models.py` (relations), `catalogue/views.py`,
+  `catalogue/templates/catalogue/notice_detail.html`,
+  `catalogue/management/commands/import_pmb_catalogue.py`,
+  `catalogue/parsing.py`, `accounts/management/commands/import_pmb_users.py`.
+- Créer : `catalogue/migrations/0005_relations_pmb.py`,
+  `catalogue/tests_parsing.py`.
+- Modifier les tests : `catalogue/tests.py`, `catalogue/tests_import.py`,
+  `accounts/tests.py`.
+- Documentation : `docs/sql/RELATIONS_SQL.md`, `docs/sql/MAPPING_IMPORT.md`,
+  `VERSION`, `package.json`, ce plan.
+
+## Tâches
+
+### Tâche 1 — Relations `Notice.serie` et `Collection.editeur`
+
+**Fichiers :** `catalogue/models.py`, `catalogue/views.py`,
+`catalogue/templates/catalogue/notice_detail.html`,
+`catalogue/management/commands/import_pmb_catalogue.py`,
+`catalogue/tests.py`, `catalogue/tests_import.py`,
+`catalogue/migrations/0005_relations_pmb.py`.
+
+**Interfaces :**
+- `Notice.serie` : FK vers `Serie`, `related_name="notices"`, null.
+- `Collection.editeur` : FK vers `Editeur`, `related_name="collections"`, null.
+- `SousCollection.parent` reste une FK vers `Collection`.
+
+- [ ] **1.1** Écrire les tests de modèle qui échouent avec l'API cible :
+  `Notice(serie=serie)` et `Collection(editeur=editeur)`, avec assertions sur
+  les relations inverses `serie.notices` et `editeur.collections`.
+- [ ] **1.2** Adapter le dump synthétique de `tests_import.py` pour reproduire
+  les collisions d'identifiants : série `1000` et notice `1000`, éditeur `10`
+  et collection `10`. Ajouter les assertions `.serie.nom == "Ma série"` et
+  `.editeur.nom == "Editeur X"`.
+- [ ] **1.3** Lancer les tests ciblés : ils doivent échouer (`serie`/`editeur`
+  inconnus, ancienne relation utilisée).
+- [ ] **1.4** Modifier les modèles : remplacer `titre_parent` par `serie`
+  (FK `Serie`) et `parent` par `editeur` (FK `Editeur`).
+- [ ] **1.5** Modifier l'import :
+  `_maj_auto_reference(Notice, "notices", "tparent_id", ..., "serie", Serie,
+  "legacy_serie_id")` et
+  `_maj_auto_reference(Collection, "collections", "collection_parent", ...,
+  "editeur", Editeur, "legacy_ed_id")`.
+- [ ] **1.6** Modifier la fiche notice : `select_related("serie")`, libellé
+  « Série », affichage du nom sans lien vers une notice.
+- [ ] **1.7** Créer la migration `0005_relations_pmb.py` : ajout des nouveaux
+  champs, suppression des anciens, puis recréation des triggers FTS SQLite
+  (`catalogue_notice_fts_ai`, `_ad`, `_au`) et `rebuild` de l'index. Les
+  triggers sont perdus lors de la reconstruction de la table par SQLite.
+- [ ] **1.8** Lancer `./env/bin/python manage.py test` : toute la suite doit
+  passer, y compris les tests FTS.
+- [ ] **1.9** Commit : `fix(catalogue): corriger les relations PMB notices/series et collections/editeurs`.
+
+### Tâche 2 — Durcir le parseur de dump catalogue
+
+**Fichiers :** `catalogue/parsing.py`,
+`catalogue/management/commands/import_pmb_catalogue.py`,
+`catalogue/tests_parsing.py`, `catalogue/tests_import.py`.
+
+**Interfaces :**
+- `parsing.instruction_complete(texte: str) -> bool` : vrai si l'instruction
+  se termine par un `;` hors chaîne, commentaire ou identifiant.
+- `parsing.colonnes_insert(texte: str) -> list[str]` : colonnes d'une liste
+  explicite `(...)`.
+- `parsing.decouper_valeurs` décode `\0`, `\b`, `\n`, `\r`, `\t`, `\Z`,
+  `\\`, `\'`, `\"`, conserve `\%`/`\_` et lève `ValueError` sur chaîne non
+  terminée.
+- `INSERT_RE` accepte `INSERT [IGNORE] INTO \`table\` (\`a\`, \`b\`) VALUES`.
+
+- [ ] **2.1** Écrire `catalogue/tests_parsing.py` avec les cas suivants :
+  échappements MySQL, apostrophe échappée/doublée, `\%`/`\_`, chaîne non
+  terminée, `instruction_complete` avec `;` dans une chaîne ou un commentaire.
+- [ ] **2.2** Ajouter les tests d'intégration `extraire` : INSERT multiligne,
+  colonnes explicites inversées, colonnes explicites sans CREATE, `INSERT
+  IGNORE`, valeur `Ligne1\nLigne2` restituée avec un vrai saut de ligne.
+- [ ] **2.3** Lancer ces tests : ils doivent échouer sur les anomalies
+  reproduites.
+- [ ] **2.4** Implémenter `instruction_complete`, `colonnes_insert`, le
+  décodage des échappements et la détection de chaîne non terminée.
+- [ ] **2.5** Réécrire `extraire` pour accumuler les instructions jusqu'au `;`
+  réel, utiliser la liste de colonnes explicite quand elle existe, et rejeter
+  proprement les instructions incomplètes en fin de fichier.
+- [ ] **2.6** Lancer `./env/bin/python manage.py test catalogue.tests_parsing
+  catalogue.tests_import`.
+- [ ] **2.7** Commit : `fix(catalogue): durcir le parseur des dumps SQL PMB`.
+
+### Tâche 3 — Mutualiser le parseur avec l'import des comptes
+
+**Fichiers :** `accounts/management/commands/import_pmb_users.py`,
+`accounts/tests.py`.
+
+- [ ] **3.1** Ajouter un test d'import d'un compte dont le prénom contient
+  `Ligne1\nLigne2`, et un test d'INSERT users multiligne.
+- [ ] **3.2** Lancer ces tests : ils doivent échouer.
+- [ ] **3.3** Remplacer le parseur local par `catalogue.parsing`
+  (`decouper_valeurs`, `iter_tuples`, `instruction_complete`, `colonnes_create`)
+  et accumuler les instructions comme dans le catalogue.
+- [ ] **3.4** Relancer `./env/bin/python manage.py test accounts`.
+- [ ] **3.5** Commit : `refactor(accounts): partager le parseur SQL du catalogue`.
+
+### Tâche 4 — Documentation et version
+
+**Fichiers :** `docs/sql/RELATIONS_SQL.md`, `docs/sql/MAPPING_IMPORT.md`,
+`VERSION`, `package.json`, ce plan.
+
+- [ ] **4.1** Remplacer l'hypothèse `notices.tparent_id` → `notices` par
+  `series.serie_id`, et ajouter `collections.collection_parent` →
+  `publishers.ed_id` avec les preuves (code PMB + statistiques du dump).
+- [ ] **4.2** Mettre à jour `MAPPING_IMPORT.md` : relations corrigées, parseur
+  durci, date de reconstruction.
+- [ ] **4.3** Bumper `VERSION` et `package.json` à `0.2.1`.
+- [ ] **4.4** Commit : `docs(catalogue): documenter les relations PMB corrigées`.
+
+### Tâche 5 — Reconstruire le catalogue local
+
+> Opération destructive mais réversible par la sauvegarde. Les commits 1 à 4
+> doivent exister avant de lancer.
+
+- [ ] **5.1** Sauvegarder `db.sqlite3` dans
+  `/tmp/opencode/db.sqlite3.avant-037.bak`.
+- [ ] **5.2** Vider les tables `catalogue_*` dans l'ordre des dépendances
+  (responsabilite, noticecategorie, exemplaire, bulletin, notice, auteur,
+  categorie, serie, souscollection, collection, editeur, codestat,
+  typedocument, statutexemplaire, section, site). Vérifier que le compte et
+  l'identité du réseau ne sont pas touchés.
+- [ ] **5.3** Appliquer les migrations.
+- [ ] **5.4** Lancer
+  `./env/bin/python manage.py import_pmb_catalogue --source=sql/base_fourmies_19_03_2026.sql --apply --rejets=/tmp/opencode/rejets-037.json`.
+- [ ] **5.5** Vérifier : notices 71 313, exemplaires 87 457, notices avec
+  série 14 482, collections avec éditeur 7 567, résumés contenant `.rn` = 0,
+  aucun rejet de parsing.
+- [ ] **5.6** Vérifier les triggers FTS et une recherche réelle.
+- [ ] **5.7** Relancer `ruff check .`, `manage.py check` et toute la suite de
+  tests.
+- [ ] **5.8** Renseigner les sections « Fait » et « Vérification » de ce plan,
+  puis commit : `chore(catalogue): reconstruire le catalogue apres correction`.
+
+## Vérification finale
+
+- [ ] `ruff check .`
+- [ ] `./env/bin/python manage.py check`
+- [ ] `./env/bin/python manage.py makemigrations --check --dry-run`
+- [ ] `./env/bin/python manage.py test`
+- [ ] `npm run build:css` (les templates ont été modifiés)
