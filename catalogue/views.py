@@ -163,7 +163,7 @@ def notice_detail(request, notice_id: int):
     """Fiche d'une notice, de ses auteurs, catégories et exemplaires."""
     notice = get_object_or_404(
         Notice.objects.select_related(
-            "editeur_1", "editeur_2", "collection", "sous_collection", "titre_parent"
+            "editeur_1", "editeur_2", "collection", "sous_collection", "serie"
         ).prefetch_related(
             "responsabilites__auteur",
             "categories",

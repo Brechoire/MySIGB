@@ -28,7 +28,7 @@
     <dt>Prix</dt><dd>{{ notice.prix|default:"—" }}</dd>
     <dt>Niveau bibliographique</dt><dd>{{ notice.niveau_biblio }}</dd>
     <dt>Niveau hiérarchique</dt><dd>{{ notice.niveau_hierar }}</dd>
-    <dt>Notice parente</dt><dd>{% if notice.titre_parent %}<a href="{% url 'catalogue:notice_detail' notice.titre_parent.legacy_notice_id %}">{{ notice.titre_parent.titre }}</a>{% else %}—{% endif %}</dd>
+    <dt>Série</dt><dd>{{ notice.serie|default:"—" }}</dd>
 </dl>
 
 {% if notice.resume %}

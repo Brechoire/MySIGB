@@ -120,9 +120,10 @@ class Collection(models.Model):
     legacy_collection_id = models.PositiveSmallIntegerField("identifiant PMB", unique=True)
     nom = models.CharField("nom", max_length=255, blank=True, default="")
     issn = models.CharField("ISSN", max_length=12, blank=True, default="")
-    parent = models.ForeignKey(
-        "self", on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="sous_collections_editoriales", verbose_name="collection parente",
+    editeur = models.ForeignKey(
+        Editeur, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="collections", verbose_name="éditeur",
+        help_text="PMB collections.collection_parent : identifiant de l'éditeur.",
     )
 
     class Meta:
@@ -241,9 +242,10 @@ class Notice(models.Model):
     titre_complement = models.TextField("complément de titre", blank=True, default="")
     titre_complement_2 = models.TextField("complément de titre 2", blank=True, default="")
     titre_complement_3 = models.TextField("complément de titre 3", blank=True, default="")
-    titre_parent = models.ForeignKey(
-        "self", on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="sous_notices", verbose_name="notice parente",
+    serie = models.ForeignKey(
+        Serie, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="notices", verbose_name="série",
+        help_text="PMB notices.tparent_id : identifiant de la série.",
     )
     numero_volume = models.CharField("numéro de volume", max_length=100, blank=True, default="")
     editeur_1 = models.ForeignKey(

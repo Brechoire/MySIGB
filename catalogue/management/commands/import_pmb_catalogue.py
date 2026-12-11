@@ -490,7 +490,7 @@ class Chargeur:
 
         self._maj_auto_reference(
             Collection, "collections", "collection_parent", "collection_id",
-            "legacy_collection_id", "parent", Collection, "legacy_collection_id",
+            "legacy_collection_id", "editeur", Editeur, "legacy_ed_id",
         )
         self._maj_auto_reference(
             SousCollection, "sub_collections", "sub_coll_parent", "sub_coll_id",
@@ -512,7 +512,7 @@ class Chargeur:
 
         self._maj_auto_reference(
             Notice, "notices", "tparent_id", "notice_id",
-            "legacy_notice_id", "titre_parent", Notice, "legacy_notice_id",
+            "legacy_notice_id", "serie", Serie, "legacy_serie_id",
         )
 
         self.maps["notice"] = dict(Notice.objects.values_list("legacy_notice_id", "pk"))
