@@ -1,7 +1,9 @@
 # RELATIONS_SQL — PMB Fourmies
 
 Aucune contrainte FOREIGN KEY declaree dans l'export (MyISAM) : statut OBSERVE.
-Tous les liens ci-dessous sont des HYPOTHESES de nommage a confirmer en local (coherence des valeurs + code PMB de la version). Cardinalites prudentes.
+Les liens ci-dessous sont des hypotheses de nommage, sauf les deux relations
+marquees CONFIRME le 11/12/2026 : le code PMB et les valeurs du dump concordent.
+Cardinalites prudentes.
 Legende Mermaid : `-.->` = lien suppose (jamais une contrainte etablie).
 
 | source | cible | sens suppose | cardinalite prudente | preuve |
@@ -17,7 +19,8 @@ Legende Mermaid : `-.->` = lien suppose (jamais une contrainte etablie).
 | `notices.ed1_id / ed2_id` | `publishers.ed_id` | editeurs | a confirmer (unicites : voir dictionnaire) | nommage |
 | `notices.coll_id` | `collections.collection_id` | collection | a confirmer (unicites : voir dictionnaire) | nommage |
 | `notices.subcoll_id` | `sub_collections.sub_coll_id` | sous-collection | a confirmer (unicites : voir dictionnaire) | nommage |
-| `notices.tparent_id` | `notices (auto-reference supposee).notice_id` | hierarchie (sens exact a confirmer) | a confirmer (unicites : voir dictionnaire) | nommage |
+| `notices.tparent_id` | `series.serie_id` | titre de serie (autorite) ; **CONFIRME** | 1 notice -> 0/1 serie | code PMB `notice::fetch_data` (`new serie($this->tparent_id)`) + 3 336/3 336 valeurs du dump presentes dans `series` |
+| `collections.collection_parent` | `publishers.ed_id` | editeur de la collection ; **CONFIRME** | 1 collection -> 0/1 editeur | code PMB `collection::getData` (`AUT_TABLE_PUBLISHERS`) + 1 989/1 989 valeurs du dump presentes dans `publishers` |
 | `pret.pret_idexpl` | `exemplaires.expl_id` | un seul pret en cours par exemplaire (PK observee) | a confirmer (unicites : voir dictionnaire) | nommage |
 | `pret.pret_idempr` | `empr.id_empr` | emprunteur du pret en cours | a confirmer (unicites : voir dictionnaire) | nommage |
 | `resa.resa_idempr` | `empr.id_empr` | demandeur | a confirmer (unicites : voir dictionnaire) | nommage |
@@ -43,6 +46,8 @@ flowchart LR
   notices[[notices]] -.-> exemplaires[[exemplaires]]
   bulletins[[bulletins]] -.-> exemplaires
   notices -.-> bulletins
+  notices -.-> series[[series]]
+  collections[[collections]] -.-> publishers[[publishers]]
   authors[[authors]] -.-> notices
   empr[[empr]] -.-> pret[[pret]]
   exemplaires -.-> pret

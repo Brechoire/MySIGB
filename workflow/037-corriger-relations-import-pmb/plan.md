@@ -143,13 +143,13 @@ local pour réparer les liens et les textes déjà corrompus.
 **Fichiers :** `docs/sql/RELATIONS_SQL.md`, `docs/sql/MAPPING_IMPORT.md`,
 `VERSION`, `package.json`, ce plan.
 
-- [ ] **4.1** Remplacer l'hypothèse `notices.tparent_id` → `notices` par
+- [x] **4.1** Remplacer l'hypothèse `notices.tparent_id` → `notices` par
   `series.serie_id`, et ajouter `collections.collection_parent` →
   `publishers.ed_id` avec les preuves (code PMB + statistiques du dump).
-- [ ] **4.2** Mettre à jour `MAPPING_IMPORT.md` : relations corrigées, parseur
+- [x] **4.2** Mettre à jour `MAPPING_IMPORT.md` : relations corrigées, parseur
   durci, date de reconstruction.
-- [ ] **4.3** Bumper `VERSION` et `package.json` à `0.2.1`.
-- [ ] **4.4** Commit : `docs(catalogue): documenter les relations PMB corrigées`.
+- [x] **4.3** Bumper `VERSION` et `package.json` à `0.2.1`.
+- [x] **4.4** Commit : `docs(catalogue): documenter les relations PMB corrigées`.
 
 ### Tâche 5 — Reconstruire le catalogue local
 
