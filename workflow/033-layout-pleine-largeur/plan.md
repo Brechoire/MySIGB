@@ -14,8 +14,11 @@ l'optimisation de la recherche catalogue. Elle est donc traitée en 033.
 
 - Branche : `033-layout-pleine-largeur`, créée depuis le commit `9f21a6c` qui contient les
   travaux 030/031/032 déjà commités.
-- `main` n'a pas encore reçu ces travaux : la PR 033 devra être ouverte après le merge de
-  031, ou cibler la branche correspondante, pour ne pas mélanger les demandes.
+- `main` ayant avancé entre-temps, la branche a été mise à jour par un merge de `main` :
+  les changements accueil (#6, #7) sont conservés et la refonte catalogue de la branche
+  remplace l'implémentation 030 mergée via #5.
+- PR : #10, empilée sur #9 (catalogue). Après merge de #9, rebaser #10 sur `main` pour ne
+  garder que les changements de layout.
 - Aucun bump de `VERSION` : changement de mise en page, pas une release.
 
 ## Objectif
@@ -78,6 +81,14 @@ glisser 22 px sous le header au défilement et masquait le haut de la carte.
 mentionne encore la classe et Tailwind scanne aussi les fichiers Markdown ; il est sans
 effet sur le rendu.
 
+### Merge de `main`
+
+- Merge de `origin/main` dans la branche 031 (PR #9) puis dans 033, sans conflit sur le
+  layout.
+- Résolution côté catalogue : la version 030/031/032 de la branche est conservée ; les
+  changements accueil #6/#7 sont pris en compte.
+- CSS reconstruit après merge. Suite complète : 276 tests OK.
+
 ### Non modifié
 
 - Largeurs de lecture internes : fiche compte (`max-w-5xl`), formulaires
@@ -89,7 +100,7 @@ effet sur le rendu.
 
 - `./env/Scripts/python.exe manage.py check` : 0 problème.
 - `./env/Scripts/python.exe manage.py makemigrations --check --dry-run` : aucune migration.
-- `./env/Scripts/python.exe manage.py test` : 268 tests OK.
+- `./env/Scripts/python.exe manage.py test` : 276 tests OK après merge de `main`.
 - `ruff check .` : « All checks passed! ».
 - `npm run build:css` : OK ; CSS versionné à jour.
 
