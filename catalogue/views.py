@@ -71,7 +71,7 @@ def notice_detail(request, notice_id: int):
 
 
 def exemplaires(request):
-    """Liste paginée des exemplaires avec recherche, filtres et tri."""
+    """Liste paginée des exemplaires, uniquement après une recherche ou un filtre."""
     q = request.GET.get("q", "").strip()
 
     sites = list(Site.objects.only("pk", "libelle"))
@@ -104,25 +104,29 @@ def exemplaires(request):
     if tri not in tris:
         tri = "code"
 
-    exemplaires_qs = Exemplaire.objects.select_related(
-        "notice", "site", "section", "statut", "type_document"
-    )
-    if q:
-        exemplaires_qs = exemplaires_qs.filter(
-            Q(code_barres__icontains=q) | Q(cote__icontains=q)
-        )
-    if filtres["site"]:
-        exemplaires_qs = exemplaires_qs.filter(site_id=filtres["site"])
-    if filtres["section"]:
-        exemplaires_qs = exemplaires_qs.filter(section_id=filtres["section"])
-    if filtres["type_doc"]:
-        exemplaires_qs = exemplaires_qs.filter(type_document_id=filtres["type_doc"])
-    if filtres["statut"]:
-        exemplaires_qs = exemplaires_qs.filter(statut_id=filtres["statut"])
-
-    exemplaires_qs = exemplaires_qs.order_by(*tris[tri])
-    page = Paginator(exemplaires_qs, 20).get_page(request.GET.get("page"))
     nb_filtres_actifs = sum(valeur is not None for valeur in filtres.values())
+    requete_lancee = bool(q) or nb_filtres_actifs > 0
+
+    page = None
+    if requete_lancee:
+        exemplaires_qs = Exemplaire.objects.select_related(
+            "notice", "site", "section", "statut", "type_document"
+        )
+        if q:
+            exemplaires_qs = exemplaires_qs.filter(
+                Q(code_barres__icontains=q) | Q(cote__icontains=q)
+            )
+        if filtres["site"]:
+            exemplaires_qs = exemplaires_qs.filter(site_id=filtres["site"])
+        if filtres["section"]:
+            exemplaires_qs = exemplaires_qs.filter(section_id=filtres["section"])
+        if filtres["type_doc"]:
+            exemplaires_qs = exemplaires_qs.filter(type_document_id=filtres["type_doc"])
+        if filtres["statut"]:
+            exemplaires_qs = exemplaires_qs.filter(statut_id=filtres["statut"])
+
+        exemplaires_qs = exemplaires_qs.order_by(*tris[tri])
+        page = Paginator(exemplaires_qs, 20).get_page(request.GET.get("page"))
 
     return render(
         request,

@@ -141,7 +141,9 @@ class ExemplairesFiltresTest(TestCase):
         self.assertEqual(self._identifiants(reponse), [self.exemplaire_2.pk])
 
     def test_filtre_invalide_ignore(self):
-        reponse = self.client.get("/catalogue/exemplaires/", {"site": "999999"})
+        reponse = self.client.get(
+            "/catalogue/exemplaires/", {"q": "00", "site": "999999"}
+        )
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(
             self._identifiants(reponse),
@@ -149,18 +151,29 @@ class ExemplairesFiltresTest(TestCase):
         )
 
     def test_tri_par_cote(self):
-        reponse = self.client.get("/catalogue/exemplaires/", {"tri": "cote"})
+        reponse = self.client.get(
+            "/catalogue/exemplaires/", {"q": "00", "tri": "cote"}
+        )
         self.assertEqual(
             self._identifiants(reponse),
             [self.exemplaire_2.pk, self.exemplaire_1.pk],
         )
 
     def test_tri_invalide_revient_au_code_barres(self):
-        reponse = self.client.get("/catalogue/exemplaires/", {"tri": "inconnu"})
+        reponse = self.client.get(
+            "/catalogue/exemplaires/", {"q": "00", "tri": "inconnu"}
+        )
         self.assertEqual(
             self._identifiants(reponse),
             [self.exemplaire_1.pk, self.exemplaire_2.pk],
         )
+
+    def test_tri_seul_n_affiche_pas_de_resultats(self):
+        reponse = self.client.get("/catalogue/exemplaires/", {"tri": "cote"})
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIsNone(reponse.context["page"])
+        self.assertContains(reponse, "Commencez par une recherche")
+        self.assertNotContains(reponse, "<table")
 
     def test_pagination_conserve_les_filtres(self):
         for index in range(10, 31):
@@ -183,14 +196,14 @@ class ExemplairesFiltresTest(TestCase):
         )
 
     def test_icones_et_badges_affiches(self):
-        reponse = self.client.get("/catalogue/exemplaires/")
+        reponse = self.client.get("/catalogue/exemplaires/", {"q": "A001"})
         self.assertContains(reponse, 'data-icone="livre"')
         self.assertContains(reponse, 'data-icone="coche"')
         self.assertContains(reponse, 'data-variante="succes"')
         self.assertContains(reponse, "Empruntable")
 
     def test_infobulles_icones_accessibles(self):
-        reponse = self.client.get("/catalogue/exemplaires/")
+        reponse = self.client.get("/catalogue/exemplaires/", {"q": "A001"})
         self.assertContains(reponse, "data-infobulle-icone")
         self.assertContains(reponse, 'role="tooltip"')
         self.assertContains(reponse, 'aria-describedby="statut-')

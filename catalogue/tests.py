@@ -282,6 +282,23 @@ class CatalogueVuesTest(TestCase):
         # exemplaires) et catégories préchargées.
         self.assertLessEqual(len(requetes), 8)
 
+    def test_sans_recherche_ni_filtre_n_affiche_pas_les_exemplaires(self):
+        Exemplaire.objects.create(
+            legacy_expl_id=1, notice=self.notice, code_barres="000123"
+        )
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = self.client.get("/catalogue/exemplaires/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Commencez par une recherche")
+        self.assertNotContains(reponse, "<table")
+        self.assertNotContains(reponse, "000123")
+        self.assertFalse(
+            any(
+                "catalogue_exemplaire" in requete["sql"]
+                for requete in requetes.captured_queries
+            )
+        )
+
     def test_liste_exemplaires_recherche_par_code_barres(self):
         Exemplaire.objects.create(legacy_expl_id=1, notice=self.notice, code_barres="000123", cote="R HUGO")
         Exemplaire.objects.create(legacy_expl_id=2, notice=self.notice, code_barres="000456", cote="R ZOLA")

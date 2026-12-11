@@ -49,10 +49,10 @@
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-2xl">
                 <h2 id="resultats-titre" class="break-words">
-                    {% if q %}Résultats pour « {{ q }} »{% else %}Tous les exemplaires{% endif %}
+                    {% if q %}Résultats pour « {{ q }} »{% elif nb_filtres_actifs %}Exemplaires filtrés{% else %}Rechercher un exemplaire{% endif %}
                 </h2>
                 <p class="mt-1 text-base text-gray-700">
-                    {% if q or nb_filtres_actifs %}Recherche dans les exemplaires du catalogue.{% else %}Parcourez les exemplaires et ouvrez la notice associée pour voir le détail.{% endif %}
+                    {% if q or nb_filtres_actifs %}Recherche dans les exemplaires du catalogue.{% else %}Saisissez un code-barres ou une cote, ou appliquez un filtre pour afficher les exemplaires.{% endif %}
                 </p>
             </div>
             <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
@@ -127,6 +127,7 @@
             </div>
         </form>
 
+        {% if page is not None %}
         {% if page.object_list %}
         <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-3 sm:px-5">
@@ -246,8 +247,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                 </svg>
             </span>
-            <h3 class="mt-4">{% if q or nb_filtres_actifs %}Aucun exemplaire ne correspond à ces critères{% else %}Aucun exemplaire dans le catalogue{% endif %}</h3>
-            {% if q or nb_filtres_actifs %}
+            <h3 class="mt-4">Aucun exemplaire ne correspond à ces critères</h3>
             <p class="mx-auto mt-1 max-w-prose break-words text-base text-gray-700">
                 {% if q %}Aucun résultat pour « {{ q }} ».{% endif %}
                 Modifiez la recherche ou les filtres pour élargir les résultats.
@@ -255,11 +255,20 @@
             <a href="{% url 'catalogue:exemplaires' %}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
                 Réinitialiser tous les critères
             </a>
-            {% else %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="mt-4 rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
+            <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-600">
+                <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+            </span>
+            <h3 class="mt-4">Commencez par une recherche</h3>
             <p class="mx-auto mt-1 max-w-prose text-base text-gray-700">
-                Les exemplaires importés apparaîtront ici.
+                Saisissez un code-barres ou une cote, ou appliquez un filtre
+                (site, section, type de document ou statut) pour afficher les exemplaires.
             </p>
-            {% endif %}
         </div>
         {% endif %}
     </section>
