@@ -17,8 +17,8 @@ l'optimisation de la recherche catalogue. Elle est donc traitée en 033.
 - `main` ayant avancé entre-temps, la branche a été mise à jour par un merge de `main` :
   les changements accueil (#6, #7) sont conservés et la refonte catalogue de la branche
   remplace l'implémentation 030 mergée via #5.
-- PR : #10, empilée sur #9 (catalogue). Après merge de #9, rebaser #10 sur `main` pour ne
-  garder que les changements de layout.
+- PR : #10, rebasée sur `main` après le merge de #9 (catalogue), pour ne garder que les
+  changements de layout.
 - Aucun bump de `VERSION` : changement de mise en page, pas une release.
 
 ## Objectif
