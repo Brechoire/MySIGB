@@ -97,36 +97,7 @@
             </div>
         </div>
 
-        {% if page.has_other_pages %}
-        <nav aria-label="Pagination" class="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-gray-600">Page {{ page.number }} sur {{ page.paginator.num_pages }}</p>
-            <ul class="flex list-none flex-wrap items-center gap-2 space-y-0 pl-0">
-                {% if page.has_previous %}
-                <li>
-                    <a href="?q={{ q|urlencode }}&amp;page={{ page.previous_page_number }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
-                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-                        </svg>
-                        Précédent
-                    </a>
-                </li>
-                {% endif %}
-                <li>
-                    <span aria-current="page" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-blue-700 px-3 py-2 text-base font-semibold text-white">Page {{ page.number }}</span>
-                </li>
-                {% if page.has_next %}
-                <li>
-                    <a href="?q={{ q|urlencode }}&amp;page={{ page.next_page_number }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
-                        Suivant
-                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                        </svg>
-                    </a>
-                </li>
-                {% endif %}
-            </ul>
-        </nav>
-        {% endif %}
+        {% include "partials/pagination.html" %}
         {% else %}
         <div class="mt-4 rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
             <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-600">

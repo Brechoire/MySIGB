@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% load catalogue_ui %}
-{% load static %}
 
 {% block title %}Exemplaires - Catalogue - {{ identite.nom }}{% endblock %}
 
@@ -172,33 +171,33 @@
                             <td>
                                 {% if exemplaire.notice %}
                                 <a href="{% url 'catalogue:notice_detail' exemplaire.notice.legacy_notice_id %}" class="font-semibold">{{ exemplaire.notice.titre|default:"(sans titre)" }}</a>
+                                {% elif exemplaire.bulletin %}
+                                    {% if exemplaire.bulletin.notice %}
+                                    <a href="{% url 'catalogue:notice_detail' exemplaire.bulletin.notice.legacy_notice_id %}" class="font-semibold">{{ exemplaire.bulletin.notice.titre|default:"(sans titre)" }}</a>
+                                    {% else %}
+                                    {{ exemplaire.bulletin.titre|default:exemplaire.bulletin.numero|default:"—" }}
+                                    {% endif %}
                                 {% else %}—{% endif %}
                             </td>
                             <td>{{ exemplaire.site|default:"—" }}</td>
                             <td>{{ exemplaire.section|default:"—" }}</td>
                             <td>
                                 {% if exemplaire.statut %}
-                                <span class="infobulle-icone" data-infobulle-icone>
-                                    <button type="button" class="inline-flex size-11 cursor-help items-center justify-center rounded-lg bg-transparent p-0 transition hover:bg-gray-50" aria-expanded="false" aria-describedby="statut-{{ exemplaire.pk }}">
-                                        <span class="badge-statut" data-variante="{{ exemplaire.statut.libelle|variante_statut }}">
-                                            {% include "partials/icone.html" with nom=exemplaire.statut.libelle|icone_statut classe="size-4" %}
-                                        </span>
-                                        <span class="sr-only">Statut de l'exemplaire</span>
-                                    </button>
-                                    <span class="texte-infobulle-icone" role="tooltip" id="statut-{{ exemplaire.pk }}">{{ exemplaire.statut.libelle|default:"Statut inconnu" }}</span>
+                                <span class="inline-flex items-center gap-2">
+                                    <span class="badge-statut" data-variante="{{ exemplaire.statut.libelle|variante_statut }}" aria-hidden="true">
+                                        {% include "partials/icone.html" with nom=exemplaire.statut.libelle|icone_statut classe="size-4" %}
+                                    </span>
+                                    <span>{{ exemplaire.statut.libelle|default:"Statut inconnu" }}</span>
                                 </span>
                                 {% else %}—{% endif %}
                             </td>
                             <td>
                                 {% if exemplaire.type_document %}
-                                <span class="infobulle-icone" data-infobulle-icone>
-                                    <button type="button" class="inline-flex size-11 cursor-help items-center justify-center rounded-lg bg-transparent p-0 transition hover:bg-gray-50" aria-expanded="false" aria-describedby="type-doc-{{ exemplaire.pk }}">
-                                        <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
-                                            {% include "partials/icone.html" with nom=exemplaire.type_document.libelle|icone_type classe="size-4" %}
-                                        </span>
-                                        <span class="sr-only">Type de document</span>
-                                    </button>
-                                    <span class="texte-infobulle-icone" role="tooltip" id="type-doc-{{ exemplaire.pk }}">{{ exemplaire.type_document.libelle|default:"Type inconnu" }}</span>
+                                <span class="inline-flex items-center gap-2">
+                                    <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100" aria-hidden="true">
+                                        {% include "partials/icone.html" with nom=exemplaire.type_document.libelle|icone_type classe="size-4" %}
+                                    </span>
+                                    <span>{{ exemplaire.type_document.libelle|default:"Type inconnu" }}</span>
                                 </span>
                                 {% else %}—{% endif %}
                             </td>
@@ -209,36 +208,7 @@
             </div>
         </div>
 
-        {% if page.has_other_pages %}
-        <nav aria-label="Pagination" class="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-gray-600">Page {{ page.number }} sur {{ page.paginator.num_pages }}</p>
-            <ul class="flex list-none flex-wrap items-center gap-2 space-y-0 pl-0">
-                {% if page.has_previous %}
-                <li>
-                    <a href="{% querystring page=page.previous_page_number %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
-                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-                        </svg>
-                        Précédent
-                    </a>
-                </li>
-                {% endif %}
-                <li>
-                    <span aria-current="page" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-blue-700 px-3 py-2 text-base font-semibold text-white">Page {{ page.number }}</span>
-                </li>
-                {% if page.has_next %}
-                <li>
-                    <a href="{% querystring page=page.next_page_number %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
-                        Suivant
-                        <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                        </svg>
-                    </a>
-                </li>
-                {% endif %}
-            </ul>
-        </nav>
-        {% endif %}
+        {% include "partials/pagination.html" %}
         {% else %}
         <div class="mt-4 rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
             <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-600">
@@ -264,8 +234,4 @@
         {% endif %}
     </section>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'js/infobulle-icone.js' %}" defer></script>
 {% endblock %}

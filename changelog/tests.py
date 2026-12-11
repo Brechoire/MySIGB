@@ -1,5 +1,7 @@
+import os
 import re
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -94,6 +96,11 @@ class ServiceDernierNomPlanCacheTest(TestCase):
             _creer_plan(base / "workflow", "001-premier", "Premier")
             self.assertEqual(dernier_nom_plan(base_dir=base), "001-premier")
             _creer_plan(base / "workflow", "002-deuxieme", "Deuxième")
+            # Certains systèmes de fichiers ont une résolution de mtime trop
+            # grossière pour deux créations successives. On force une date
+            # distincte pour tester réellement l'invalidation du cache.
+            mtime = time.time_ns() + 1_000_000_000
+            os.utime(base / "workflow", ns=(mtime, mtime))
             self.assertEqual(dernier_nom_plan(base_dir=base), "002-deuxieme")
 
 
