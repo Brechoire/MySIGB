@@ -6,7 +6,7 @@
 
 | Nº | Vérification | Écrans | État | Preuve ou motif |
 | --- | --- | --- | --- | --- |
-| 1.1 | Alternative d’une image informative | Tous | NA | L’identité est répétée en texte. Les autres icônes de l’échantillon accompagnent un texte. |
+| 1.1 | Alternative d’une image informative | Tous | NA | NA RGAA : aucune image informative autonome. L’identité est répétée en texte et les autres icônes de l’échantillon accompagnent un texte. Le décoratif est couvert par 1.2 et WCAG 1.1.1. |
 | 1.2 | Images décoratives ignorées | Tous | V | SVG masqués via `aria-hidden`. Le logo facultatif partage un lien nommé en texte et son gabarit porte `alt=""`. |
 | 1.3 | Pertinence de l’alternative d’image | Tous | NA | Aucune image autonome informative dans les états examinés. |
 | 1.4 | Identification d’un CAPTCHA ou test visuel | Tous | NA | Aucun CAPTCHA ni test d’image sur les routes auditées. |
@@ -39,7 +39,7 @@
 | 5.4 | Association titre-tableau | N, F, E | V | Les intitulés des tableaux sont des `caption`. |
 | 5.5 | Pertinence des titres de tableau | N, F, E | V | Titres spécifiques aux résultats, aux auteurs, aux exemplaires et aux bulletins. |
 | 5.6 | Déclaration des en-têtes | N, F, E | V | En-têtes de colonne en `th scope="col"` dans tous les tableaux de l’échantillon. |
-| 5.7 | Association cellules et en-têtes | N, F, E | V | Colonnes régulières et association native par `scope`. La lecture interactive sous NVDA reste à vérifier. |
+| 5.7 | Association cellules et en-têtes | N, F, E | V | Colonnes régulières et association native par `scope`, vérifiées dans le DOM et l’arbre Edge. La restitution vocale relève des limites générales de l’annexe. |
 | 5.8 | Sémantique du tableau de mise en forme | Tous | NA | Aucun tableau de mise en forme. |
 | 6.1 | Objet identifiable des liens | Tous | P | Titres et liens de pagination explicites dans leur contexte. Les cas de notices distinctes aux titres identiques demandent une vérification de leur contexte accessible. |
 | 6.2 | Présence d’un nom de lien | Tous | V | Libellés affichés et chaînes de repli pour titre absent. Contrôle du DOM et d’axe sur l’échantillon. |
@@ -49,7 +49,7 @@
 | 7.4 | Changement de contexte initié par script | Tous | NA | Recherche et changement de mode via formulaire HTML explicite. |
 | 7.5 | Restitution des messages de statut | Tous | NA | Les résultats, compteurs et messages vides arrivent dans un nouveau document complet. Aucun retour dynamique dans la page échantillonnée. |
 | 8.1 | Doctype déclaré | Tous | V | `<!DOCTYPE html>` avant `html` dans `base.html`. |
-| 8.2 | Validité de la source HTML | Tous | V | Nu Html Checker 26.12.12 a vérifié huit états HTML et n’a signalé aucune erreur. |
+| 8.2 | Validité de la source HTML | Tous | V | Nu Html Checker 26.12.12 a vérifié huit états HTML synthétiques rendus depuis les gabarits et n’a signalé aucune erreur. |
 | 8.3 | Déclaration de la langue principale | Tous | V | `html[lang=fr]` pour les trois routes. |
 | 8.4 | Pertinence de la langue principale | Tous | V | Le gabarit déclare le français et les libellés rendus sont en français. |
 | 8.5 | Titre de page présent | Tous | V | Blocs `title` renseignés pour recherche, fiche et exemplaires. |
@@ -68,7 +68,7 @@
 | 10.4 | Texte agrandi à 200 % | Tous | P | Tailles de texte doublées dans Edge. Le titre très long de la fiche déborde. Le zoom texte natif et la conservation de chaque contrôle restent à vérifier. |
 | 10.5 | Couples de couleurs fond et texte | Tous | P | Fonds et textes usuels mesurés. Vérification croisée à compléter en couleurs forcées et dans chaque état. |
 | 10.6 | Liens discernables au sein du texte | Tous | V | Liens de contenu soulignés globalement. Les liens sans soulignement sont placés en navigation, bouton apparent ou item de résultat. |
-| 10.7 | Focus visible | N | NC | Le conteneur `#resultats` reçoit le focus et masque son contour au changement de mode. Voir A3. |
+| 10.7 | Focus visible | Tous | NC | Le conteneur `#resultats` reçoit le focus et masque son contour au changement de mode ; `main#contenu`, cible du lien d’évitement, masque aussi le sien via `main:focus`. Voir A3. |
 | 10.8 | Restitution appropriée du contenu caché | Tous | P | Icônes décoratives et alternatives de navigation exclues par `aria-hidden` ou `display:none`. Le premier lien d’évitement est visuellement masqué jusqu’au focus. Vérifier la restitution des éléments par lecteur d’écran. |
 | 10.9 | Informations sans dépendance exclusive à la forme | Tous | V | Actions et types sont libellés. Aucun message ne renvoie uniquement à un emplacement ou à une forme. |
 | 10.10 | Pertinence des indications indépendantes de la forme | Tous | V | Libellés d’état et de commande adjacents aux pictogrammes. |
@@ -91,8 +91,8 @@
 | 11.13 | Identification de la finalité personnelle d’un champ | N, E | NA | Aucun champ de données personnelles dans les formulaires du catalogue. |
 | 12.1 | Deux moyens de navigation | Tous | P | Navigation partagée, navigation de module et recherche sont présentes. Le contrôle à l’échelle de l’ensemble du site reste hors échantillon. |
 | 12.2 | Position des navigations | Tous | V | Ordre partagé des menus et du pied de page à chaque largeur testée. |
-| 12.3 | Plan du site pertinent | Tous | NA | Pas de page « plan du site » dans le catalogue. |
-| 12.4 | Accès uniforme au plan du site | Tous | NA | Pas de plan du site dans le périmètre. |
+| 12.3 | Plan du site pertinent | Tous | P | Aucun plan du site dans le code ni dans l’échantillon. La conformité à l’échelle du site reste à vérifier. |
+| 12.4 | Accès uniforme au plan du site | Tous | P | Dépend de 12.3 : aucun plan du site dans l’échantillon, accès uniforme à vérifier si un plan est ajouté. |
 | 12.5 | Accès uniforme à la recherche | Tous | V | Lien « Catalogue » stable dans le menu principal. Il mène à la recherche de notices. |
 | 12.6 | Accès et évitement des zones | Tous | V | Régions natives et nommées, lien d’évitement avant l’en-tête. |
 | 12.7 | Accès rapide au contenu | Tous | V | « Aller au contenu » cible `main#contenu`. |
