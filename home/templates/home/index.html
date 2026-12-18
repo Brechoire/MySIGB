@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load acces %}
 
 {% block title %}Accueil — {{ identite.nom }}{% endblock %}
 
@@ -13,16 +14,27 @@
             </p>
             {% endif %}
             <div class="mt-6 flex flex-wrap items-center gap-3">
+                {% if user|peut_voir:"catalogue:index" %}
                 <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
                     Rechercher dans le catalogue
                     <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
                     </svg>
                 </a>
+                {% elif user|peut_voir:"catalogue:exemplaires" %}
+                <a href="{% url 'catalogue:exemplaires' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
+                    Consulter les exemplaires
+                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                    </svg>
+                </a>
+                {% endif %}
+                {% if user|peut_voir:"changelog:index" %}
                 <a href="{% url 'changelog:index' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-blue-700 bg-white px-5 py-2.5 text-base font-semibold text-blue-800 no-underline shadow-sm transition hover:bg-blue-100">
                     Consulter le suivi
                 </a>
-                {% if user.is_staff %}
+                {% endif %}
+                {% if user.is_superuser %}
                 <a href="{% url 'home:administration' %}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
                     Administration
                 </a>
@@ -34,6 +46,7 @@
     <section id="fonctionnalites" class="scroll-mt-28" aria-labelledby="acces-rapides-titre">
         <h2 id="acces-rapides-titre">Accès rapides</h2>
         <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {% if user|peut_voir:"catalogue:index" %}
             <a href="{% url 'catalogue:index' %}" class="group rounded-xl border border-gray-200 bg-white p-6 no-underline shadow-xs transition hover:border-blue-300 hover:shadow-sm">
                 <span class="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
                     <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
@@ -41,7 +54,7 @@
                     </svg>
                 </span>
                 <h3 class="mt-4 text-xl">Rechercher des livres</h3>
-                <p class="mt-2 text-base text-gray-700">Parcourir le catalogue et retrouver une notice, un auteur ou un exemplaire.</p>
+                <p class="mt-2 text-base text-gray-700">Rechercher une notice par titre, complément de titre ou code (ISBN/ISSN), puis consulter ses auteurs et exemplaires.</p>
                 <span class="mt-4 inline-flex items-center gap-1 text-base font-semibold text-blue-800">
                     Ouvrir le catalogue
                     <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
@@ -49,7 +62,25 @@
                     </svg>
                 </span>
             </a>
+            {% elif user|peut_voir:"catalogue:exemplaires" %}
+            <a href="{% url 'catalogue:exemplaires' %}" class="group rounded-xl border border-gray-200 bg-white p-6 no-underline shadow-xs transition hover:border-blue-300 hover:shadow-sm">
+                <span class="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
+                    <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                </span>
+                <h3 class="mt-4 text-xl">Consulter les exemplaires</h3>
+                <p class="mt-2 text-base text-gray-700">Rechercher un exemplaire par code-barres, cote, site ou statut.</p>
+                <span class="mt-4 inline-flex items-center gap-1 text-base font-semibold text-blue-800">
+                    Ouvrir les exemplaires
+                    <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                    </svg>
+                </span>
+            </a>
+            {% endif %}
 
+            {% if user|peut_voir:"changelog:index" %}
             <a href="{% url 'changelog:index' %}" class="group rounded-xl border border-gray-200 bg-white p-6 no-underline shadow-xs transition hover:border-blue-300 hover:shadow-sm">
                 <span class="flex size-11 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
                     <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
@@ -65,6 +96,7 @@
                     </svg>
                 </span>
             </a>
+            {% endif %}
 
             <a href="#comptes" class="group rounded-xl border border-gray-200 bg-white p-6 no-underline shadow-xs transition hover:border-blue-300 hover:shadow-sm">
                 <span class="flex size-11 items-center justify-center rounded-lg bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-100">
@@ -82,6 +114,11 @@
                 </span>
             </a>
         </div>
+        {% if not user|peut_voir:"catalogue:index" and not user|peut_voir:"catalogue:exemplaires" and not user|peut_voir:"changelog:index" %}
+        <div role="status" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-base text-amber-900">
+            Votre compte n'a pas encore accès aux pages fonctionnelles. Un superadministrateur doit vous ajouter à un groupe depuis « Groupes et permissions ».
+        </div>
+        {% endif %}
         <p class="mt-4 text-base text-gray-700">À venir : gestion des emprunts et suivi des adhérents.</p>
     </section>
 
@@ -90,7 +127,7 @@
             <div class="max-w-2xl">
                 <h2 id="comptes-titre">Structures enregistrées</h2>
                 <p class="mt-1 text-base text-gray-700">
-                    {% if user.is_staff %}Annuaire des structures et comptes techniques. Cliquez sur « Voir la fiche » pour le détail.{% else %}L'annuaire détaillé est réservé aux structures et à l'administrateur.{% endif %}
+                    {% if user.is_superuser %}Annuaire des structures et comptes techniques. Cliquez sur « Voir la fiche » pour le détail.{% else %}L'annuaire détaillé est réservé au superadministrateur.{% endif %}
                 </p>
             </div>
             <span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-base font-medium text-blue-800 ring-1 ring-inset ring-blue-200">
@@ -98,7 +135,7 @@
             </span>
         </div>
 
-        {% if user.is_staff %}
+        {% if user.is_superuser %}
         <dl class="mt-4 flex flex-wrap gap-x-6 gap-y-2 space-y-0 text-base text-gray-700">
             <div class="flex items-center gap-2">
                 <dt class="font-medium text-gray-900">Comptes</dt>
@@ -120,7 +157,7 @@
 
         {% endif %}
 
-        {% if user.is_staff %}
+        {% if user.is_superuser %}
         {% if comptes %}
         <details class="group mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
             <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-5 py-4 text-base font-semibold text-gray-900 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
@@ -140,7 +177,7 @@
                         <th scope="col">Rôle</th>
                         <th scope="col">Statut</th>
                         <th scope="col">Dernière connexion</th>
-                        {% if user.is_staff %}<th scope="col">Fiche</th>{% endif %}
+                        {% if user.is_superuser %}<th scope="col">Fiche</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -177,7 +214,7 @@
                         <td class="whitespace-nowrap text-gray-700">
                             {% if compte.last_login %}Le {{ compte.last_login|date:"d/m/Y à H:i" }}{% else %}Jamais connecté{% endif %}
                         </td>
-                        {% if user.is_staff %}
+                        {% if user.is_superuser %}
                         <td>
                             <a href="{% url 'accounts:detail' compte.username %}" class="inline-flex min-h-11 items-center gap-1.5 text-base font-medium text-blue-800 no-underline hover:underline">
                                 Voir la fiche

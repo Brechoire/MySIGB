@@ -4,6 +4,7 @@ from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte, Preferences
 from catalogue.models import (
     Auteur,
@@ -20,6 +21,7 @@ def _client_connecte(username="lecteur-affichage"):
     compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
     compte.save(update_fields=["force_password_change"])
+    donner_acces(compte, "catalogue_notices", "catalogue_exemplaires")
     client = Client()
     client.force_login(compte)
     return client, compte
@@ -104,11 +106,36 @@ class AffichageCatalogueTest(TestCase):
         reponse = self._get()
         self.assertContains(reponse, 'data-affichage="tableau"')
 
-    def test_preferences_creees_si_absentes(self):
+    def test_preferences_pas_creees_par_un_get(self):
         self.compte.preferences.delete()
         reponse = self._get()
         self.assertContains(reponse, 'data-affichage="tableau"')
-        self.assertTrue(Preferences.objects.filter(compte=self.compte).exists())
+        self.assertFalse(Preferences.objects.filter(compte=self.compte).exists())
+
+    def test_changement_de_mode_cree_les_preferences_si_absentes(self):
+        self.compte.preferences.delete()
+        self.client.post(self.url, {"affichage": "cartes", "q": self.q})
+        preferences = Preferences.objects.get(compte=self.compte)
+        self.assertEqual(preferences.affichage_catalogue, "cartes")
+
+    def test_taille_de_page_suit_la_preference_du_compte(self):
+        self.compte.preferences.nb_per_page_search = 3
+        self.compte.preferences.save(update_fields=["nb_per_page_search"])
+        for identifiant in range(2, 7):
+            Notice.objects.create(
+                legacy_notice_id=identifiant,
+                titre=f"Les Misérables {identifiant:03d}",
+            )
+        reponse = self._get()
+        self.assertEqual(len(reponse.context["page"].object_list), 3)
+
+    def test_taille_de_page_bornee_entre_1_et_100(self):
+        self.compte.preferences.nb_per_page_search = 500
+        self.compte.preferences.save(update_fields=["nb_per_page_search"])
+        self.assertEqual(self._get().context["page"].paginator.per_page, 100)
+        self.compte.preferences.nb_per_page_search = 0
+        self.compte.preferences.save(update_fields=["nb_per_page_search"])
+        self.assertEqual(self._get().context["page"].paginator.per_page, 20)
 
     def test_changement_ignore_une_page_invalide(self):
         reponse = self.client.post(
@@ -170,11 +197,17 @@ class AffichageCatalogueTest(TestCase):
         reponse = self.client.get(self.url)
         self.assertNotContains(reponse, 'id="affichage-label"')
 
-    def test_zone_resultats_sans_anneau_de_focus(self):
+    def test_zone_resultats_garde_un_focus_visible(self):
+        reponse = self._get()
+        self.assertContains(reponse, 'id="resultats"')
+        self.assertContains(reponse, 'tabindex="-1"')
+        self.assertNotContains(reponse, "focus:outline-none")
+
+    def test_zone_resultats_autorise_la_reduction_et_la_coupure(self):
         contenu = self._get().content.decode()
-        self.assertRegex(
-            contenu,
-            r'<section id="resultats"[^>]*class="focus:outline-none"',
+        self.assertIn('class="min-w-0 max-w-2xl flex-1"', contenu)
+        self.assertIn(
+            '<h2 id="resultats-titre" class="break-words">', contenu
         )
 
     def test_cartes_affichent_auteur_annee_code_et_exemplaires(self):
@@ -199,6 +232,27 @@ class AffichageCatalogueTest(TestCase):
         for libelle in ("Auteur(s)", "Année", "ISBN/ISSN"):
             with self.subTest(libelle=libelle):
                 self.assertContains(reponse, libelle)
+
+    def test_cartes_affichent_le_type_principal_par_bulletin(self):
+        from catalogue.models import Bulletin
+
+        bulletin = Bulletin.objects.create(
+            legacy_bulletin_id=8, notice=self.notice, numero="2026-08"
+        )
+        type_dvd = TypeDocument.objects.create(
+            legacy_idtyp_doc=64, libelle="DVD"
+        )
+        Exemplaire.objects.filter(legacy_expl_id=1).update(notice=None)
+        Exemplaire.objects.create(
+            legacy_expl_id=5,
+            bulletin=bulletin,
+            code_barres="B0008",
+            type_document=type_dvd,
+        )
+        self._enregistrer_mode("cartes")
+        reponse = self._get()
+        self.assertContains(reponse, "DVD")
+        self.assertContains(reponse, 'data-icone="film"')
 
     def test_cartes_affichent_le_type_principal_et_son_icone(self):
         type_dvd = TypeDocument.objects.create(
@@ -275,4 +329,5 @@ class AffichageCatalogueTest(TestCase):
         with CaptureQueriesContext(connection) as requetes:
             reponse = self._get()
         self.assertEqual(reponse.status_code, 200)
-        self.assertLessEqual(len(requetes), 8)
+        # 8 requêtes de la page + 2 requêtes fixes de permissions d'accès.
+        self.assertLessEqual(len(requetes), 10)

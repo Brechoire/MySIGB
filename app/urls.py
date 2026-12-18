@@ -28,6 +28,7 @@ urlpatterns = [
     path('suivi/', include('changelog.urls')),
     path('comptes/', include('accounts.urls')),
     path('administration/', include('identite.urls')),
+    path('administration/', include('acces.urls')),
     path('', include('home.urls')),
 ]
 

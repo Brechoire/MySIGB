@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load acces %}
 
 {% block title %}Catalogue - {{ identite.nom }}{% endblock %}
 
@@ -39,20 +40,22 @@
     </section>
 
     {% if q %}
-    <section id="resultats" aria-labelledby="resultats-titre" tabindex="-1" class="focus:outline-none">
+    <section id="resultats" aria-labelledby="resultats-titre" tabindex="-1">
         <div class="flex flex-wrap items-end justify-between gap-4">
-            <div class="max-w-2xl">
+            <div class="min-w-0 max-w-2xl flex-1">
                 <h2 id="resultats-titre" class="break-words">Résultats pour « {{ q }} »</h2>
-                <p class="mt-1 text-base text-gray-700">
+                <p class="mt-1 break-words text-base text-gray-700">
                     Recherche dans les notices du catalogue.
                 </p>
             </div>
+            {% if user|peut_voir:"catalogue:exemplaires" %}
             <a href="{% url 'catalogue:exemplaires' %}" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-500 bg-white px-4 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
                 Consulter les exemplaires
                 <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
                 </svg>
             </a>
+            {% endif %}
         </div>
 
         {% if page.object_list %}
@@ -102,9 +105,11 @@
             <p class="mx-auto mt-2 max-w-prose text-sm text-gray-600">
                 La recherche ignore les accents et les majuscules.
             </p>
+            {% if user|peut_voir:"catalogue:exemplaires" %}
             <a href="{% url 'catalogue:exemplaires' %}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
                 Consulter les exemplaires
             </a>
+            {% endif %}
         </div>
     </section>
     {% endif %}

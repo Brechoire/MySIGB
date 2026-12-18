@@ -1,7 +1,7 @@
-from django.contrib.admin.views.decorators import staff_member_required
 from django.http import HttpResponse
 from django.shortcuts import render
 
+from acces.decorateurs import superuser_requis
 from accounts.models import Compte
 
 # Champs utilisés par l'annuaire de la page d'accueil. Toute nouvelle colonne
@@ -19,14 +19,14 @@ CHAMPS_ANNUAIRE = (
 
 
 def index(request):
-    """Page d'accueil : présentation + annuaire des structures (staff uniquement).
+    """Page d'accueil : présentation + annuaire des structures (superusers).
 
     L'annuaire (usernames, noms, rôles, dernière connexion, forçage) n'est
-    visible que par le staff : il expose la structure interne et la posture
-    de sécurité des comptes. Les autres connectés voient la présentation et
-    le compteur total uniquement.
+    visible que par le superadministrateur : il expose la structure interne et
+    la posture de sécurité des comptes. Les autres connectés voient la
+    présentation et le compteur total uniquement.
     """
-    if request.user.is_staff:
+    if request.user.is_superuser:
         comptes = list(
             Compte.objects.order_by("username").only(*CHAMPS_ANNUAIRE)
         )
@@ -61,7 +61,7 @@ def robots(request):
     return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
 
 
-@staff_member_required
+@superuser_requis
 def administration(request):
-    """Tableau de bord d'administration (staff)."""
+    """Tableau de bord d'administration (superusers uniquement)."""
     return render(request, "home/administration.html")

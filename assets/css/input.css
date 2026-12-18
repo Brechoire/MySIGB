@@ -2,6 +2,7 @@
 
 /* Gabarits Django scannés par Tailwind */
 @source "../../templates";
+@source "../../acces/templates";
 @source "../../accounts/templates";
 @source "../../catalogue/templates";
 @source "../../changelog/templates";
@@ -87,8 +88,9 @@
     outline-offset: 0;
   }
 
-  main:focus {
-    outline: none;
+  :where([tabindex="-1"]):focus {
+    outline: 3px solid var(--color-blue-600);
+    outline-offset: -3px;
   }
 
   abbr[title] {
@@ -212,6 +214,10 @@
 
   button[type="submit"] {
     @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-base font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2;
+  }
+
+  button[type="submit"].bouton-danger {
+    @apply bg-red-700 hover:bg-red-800;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -348,6 +354,48 @@
 
   .infobulle--bloc .texte-infobulle {
     @apply static left-auto z-auto mt-2 max-w-88 translate-x-0;
+  }
+
+  /*
+   * Pastilles de membres de la liste des groupes : mise en avant au survol
+   * ou au focus et infobulle avec le nom complet du compte. L'infobulle est
+   * positionnée par rapport au conteneur des pastilles (bord gauche) pour
+   * rester dans la carte et ne pas être agrandie avec la pastille.
+   */
+  .pastille-membre-enveloppe {
+    @apply inline-flex;
+  }
+
+  .pastille-membre {
+    @apply relative z-10 flex size-8 shrink-0 cursor-help items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-800 ring-2 ring-white transition duration-150 ease-out;
+  }
+
+  .pastille-membre:hover,
+  .pastille-membre:focus {
+    @apply z-20 bg-blue-700 text-white shadow-md;
+    transform: translateY(-0.125rem) scale(1.14);
+  }
+
+  .infobulle-pastille {
+    @apply invisible absolute bottom-[calc(100%+0.5rem)] left-0 z-30 w-max min-w-40 max-w-64 translate-y-1 rounded-lg bg-gray-900 px-3 py-2 text-left text-sm font-normal text-white opacity-0 shadow-lg transition duration-150 ease-out;
+  }
+
+  /* Pont invisible entre l'infobulle et la pastille pour permettre de
+     déplacer le pointeur sur l'infobulle sans la faire disparaître. */
+  .infobulle-pastille::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto 0;
+    height: 0.5rem;
+  }
+
+  .pastille-membre-enveloppe:hover > .infobulle-pastille,
+  .pastille-membre-enveloppe:focus-within > .infobulle-pastille {
+    @apply visible translate-y-0 opacity-100;
+  }
+
+  .pastille-membre-enveloppe.infobulle-fermee > .infobulle-pastille {
+    @apply invisible translate-y-1 opacity-0;
   }
 
   /*
@@ -490,7 +538,8 @@
       border: 1px solid ButtonText;
     }
 
-    .texte-infobulle {
+    .texte-infobulle,
+    .infobulle-pastille {
       background: Canvas;
       color: CanvasText;
       border: 1px solid ButtonText;

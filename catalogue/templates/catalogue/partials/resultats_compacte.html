@@ -6,7 +6,7 @@ Présentation compacte : une ligne par notice, pour scanner rapidement.
     <li class="relative transition hover:bg-gray-50 focus-within:bg-gray-50 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-600">
         <div class="flex min-h-14 flex-col gap-1 px-4 py-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:gap-4 sm:px-5">
             <div class="min-w-0">
-                <a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}" class="break-words font-semibold text-gray-900 no-underline after:absolute after:inset-0 after:content-[''] hover:text-blue-800 focus-visible:outline-none">{{ notice.titre|default:"(sans titre)" }}</a>
+                <a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}?next={{ retour|urlencode }}" class="break-words font-semibold text-gray-900 no-underline after:absolute after:inset-0 after:content-[''] hover:text-blue-800 focus-visible:outline-none">{{ notice.titre|default:"(sans titre)" }}</a>
                 <p class="mt-0.5 break-words text-sm text-gray-700">
                     {% for responsabilite in notice.responsabilites.all %}
                     {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}

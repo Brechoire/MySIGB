@@ -3,6 +3,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 
+from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
 from catalogue.models import (
     Auteur,
@@ -150,6 +151,7 @@ def _client_connecte(username="lecteur"):
     compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
     compte.save()
+    donner_acces(compte, "catalogue_notices", "catalogue_exemplaires")
     client = Client()
     client.force_login(compte)
     return client
@@ -178,7 +180,7 @@ class CatalogueVuesTest(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "Les Misérables")
         self.assertContains(reponse, "1862")
-        self.assertContains(reponse, 'href="/catalogue/1/"')
+        self.assertContains(reponse, 'href="/catalogue/1/?next=')
         self.assertContains(reponse, "<table")
         self.assertContains(reponse, "<td>2</td>", html=True)
 
@@ -200,7 +202,9 @@ class CatalogueVuesTest(TestCase):
         with CaptureQueriesContext(connection) as requetes:
             reponse = self.client.get("/catalogue/", {"q": "Misérables"})
         self.assertEqual(reponse.status_code, 200)
-        self.assertLessEqual(len(requetes), 8)
+        # 8 requêtes de la page + 2 requêtes fixes de permissions (groupes et
+        # permissions du compte), mises en cache pour toute la requête.
+        self.assertLessEqual(len(requetes), 10)
 
     def test_recherche_ignore_les_accents_et_la_casse(self):
         for terme in ("MISÉRABLES", "miserables", "Mis"):
@@ -222,6 +226,46 @@ class CatalogueVuesTest(TestCase):
         )
         reponse = self.client.get("/catalogue/", {"q": "improbable"})
         self.assertContains(reponse, "Titre neutre")
+
+    def test_recherche_dans_les_complements_de_titre_2_et_3(self):
+        Notice.objects.create(
+            legacy_notice_id=71,
+            titre="Premier titre",
+            titre_complement_2="Deuxieme complement unique",
+        )
+        Notice.objects.create(
+            legacy_notice_id=72,
+            titre="Second titre",
+            titre_complement_3="Troisieme complement unique",
+        )
+        self.assertContains(
+            self.client.get("/catalogue/", {"q": "deuxieme"}), "Premier titre"
+        )
+        self.assertContains(
+            self.client.get("/catalogue/", {"q": "troisieme"}), "Second titre"
+        )
+        self.assertNotContains(
+            self.client.get("/catalogue/", {"q": "troisieme"}), "Premier titre"
+        )
+
+    def test_index_fts_suit_les_complements_de_titre(self):
+        notice = Notice.objects.create(
+            legacy_notice_id=73,
+            titre="Titre neutre",
+            titre_complement_2="Ancien complement",
+        )
+        self.assertContains(
+            self.client.get("/catalogue/", {"q": "ancien"}), "Titre neutre"
+        )
+        notice.titre_complement_2 = ""
+        notice.titre_complement_3 = "Nouveau complement"
+        notice.save(update_fields=["titre_complement_2", "titre_complement_3"])
+        self.assertNotContains(
+            self.client.get("/catalogue/", {"q": "ancien"}), "Titre neutre"
+        )
+        self.assertContains(
+            self.client.get("/catalogue/", {"q": "nouveau"}), "Titre neutre"
+        )
 
     def test_recherche_caracteres_speciaux(self):
         for terme in ('"', "*", "-", "AND", "NEAR", 'a"b'):
@@ -263,13 +307,33 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "Notre-Dame de Paris")
         self.assertNotContains(reponse, "Les Misérables")
 
+    def test_tri_des_notices_departage_les_titres_identiques(self):
+        compte = Compte.objects.get(username="lecteur")
+        compte.preferences.nb_per_page_search = 1
+        compte.preferences.save(update_fields=["nb_per_page_search"])
+        Notice.objects.create(legacy_notice_id=10, titre="Titre identique")
+        Notice.objects.create(legacy_notice_id=11, titre="Titre identique")
+        premiere = self.client.get("/catalogue/", {"q": "identique"})
+        deuxieme = self.client.get("/catalogue/", {"q": "identique", "page": 2})
+        self.assertEqual(
+            [n.legacy_notice_id for n in premiere.context["page"].object_list],
+            [10],
+        )
+        self.assertEqual(
+            [n.legacy_notice_id for n in deuxieme.context["page"].object_list],
+            [11],
+        )
+
     def test_recherche_par_code(self):
         Notice.objects.create(legacy_notice_id=3, titre="Autre", code="2-070-01234-5")
         reponse = self.client.get("/catalogue/?q=2-070-01234")
         self.assertContains(reponse, "Autre")
         self.assertNotContains(reponse, "Les Misérables")
 
-    def test_pagination_limite_a_20_par_page(self):
+    def test_pagination_suit_la_preference(self):
+        compte = Compte.objects.get(username="lecteur")
+        compte.preferences.nb_per_page_search = 20
+        compte.preferences.save(update_fields=["nb_per_page_search"])
         for i in range(2, 23):
             Notice.objects.create(legacy_notice_id=i, titre=f"Notice {i:03d}")
         reponse = self.client.get("/catalogue/", {"q": "Notice"})
@@ -295,6 +359,161 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "Médiathèque Antoon Krings")
         self.assertContains(reponse, "Fiction adulte")
 
+    def test_liste_compte_les_exemplaires_rattaches_par_bulletin(self):
+        from catalogue.models import Bulletin
+
+        bulletin = Bulletin.objects.create(
+            legacy_bulletin_id=1, notice=self.notice, numero="2026-01"
+        )
+        Exemplaire.objects.create(
+            legacy_expl_id=1, notice=self.notice, code_barres="DIRECT"
+        )
+        Exemplaire.objects.create(
+            legacy_expl_id=2, bulletin=bulletin, code_barres="BULLETIN"
+        )
+        reponse = self.client.get("/catalogue/", {"q": "Misérables"})
+        notice = reponse.context["page"].object_list[0]
+        self.assertEqual(notice.nb_exemplaires, 2)
+
+    def test_liste_ne_compte_pas_deux_fois_un_exemplaire_direct_et_bulletin(self):
+        from catalogue.models import Bulletin
+
+        bulletin = Bulletin.objects.create(
+            legacy_bulletin_id=2, notice=self.notice, numero="2026-02"
+        )
+        Exemplaire.objects.create(
+            legacy_expl_id=3,
+            notice=self.notice,
+            bulletin=bulletin,
+            code_barres="DOUBLE",
+        )
+        reponse = self.client.get("/catalogue/", {"q": "Misérables"})
+        notice = reponse.context["page"].object_list[0]
+        self.assertEqual(notice.nb_exemplaires, 1)
+
+    def test_fiche_titre_long_peut_se_couper(self):
+        reponse = self.client.get("/catalogue/1/")
+        self.assertContains(reponse, '<h1 class="break-words">', html=False)
+
+    def test_fiche_affiche_les_notes_et_la_mention_de_collection(self):
+        self.notice.mention_collection = "Collection bleue"
+        self.notice.numero_volume = "7"
+        self.notice.notes_generales = "Note générale <b>importée</b>"
+        self.notice.notes_contenu = "Note de contenu"
+        self.notice.save()
+        reponse = self.client.get("/catalogue/1/")
+        self.assertContains(reponse, "Mention de collection")
+        self.assertContains(reponse, "Collection bleue")
+        self.assertContains(reponse, "Numéro de volume")
+        self.assertContains(reponse, "Note générale &lt;b&gt;importée&lt;/b&gt;", html=False)
+        self.assertContains(reponse, "Note de contenu")
+
+    def test_fiche_affiche_un_lien_http_sur_et_échappe_les_autres(self):
+        self.notice.lien = "https://exemple.org/notice/1"
+        self.notice.save()
+        reponse = self.client.get("/catalogue/1/")
+        self.assertContains(
+            reponse,
+            'href="https://exemple.org/notice/1" target="_blank" rel="noopener noreferrer"',
+        )
+        self.assertContains(reponse, "(nouvel onglet)")
+        self.notice.lien = "javascript:alert('x')"
+        self.notice.save()
+        reponse = self.client.get("/catalogue/1/")
+        self.assertNotContains(reponse, 'href="javascript:')
+        self.assertContains(reponse, "javascript:alert(&#x27;x&#x27;)")
+
+    def test_fiche_ne_divulgue_pas_les_traces_d_emprunteur_ni_les_commentaires(self):
+        self.notice.commentaire_gestion = "COMMENTAIRE-INTERNE"
+        self.notice.save()
+        Exemplaire.objects.create(
+            legacy_expl_id=1,
+            notice=self.notice,
+            code_barres="000123",
+            last_empr_legacy=987654,
+            commentaire="COMMENTAIRE-EXEMPLAIRE",
+        )
+        for url in ("/catalogue/1/", "/catalogue/?q=Misérables", "/catalogue/exemplaires/"):
+            with self.subTest(url=url):
+                reponse = self.client.get(url)
+                self.assertNotContains(reponse, "987654")
+                self.assertNotContains(reponse, "COMMENTAIRE-INTERNE")
+                self.assertNotContains(reponse, "COMMENTAIRE-EXEMPLAIRE")
+
+    def test_fiche_affiche_les_exemplaires_rattaches_par_bulletin(self):
+        from catalogue.models import Bulletin
+
+        bulletin = Bulletin.objects.create(
+            legacy_bulletin_id=3, notice=self.notice, numero="2026-03"
+        )
+        Exemplaire.objects.create(
+            legacy_expl_id=4, bulletin=bulletin, code_barres="B0003"
+        )
+        reponse = self.client.get("/catalogue/1/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "B0003")
+        self.assertContains(reponse, "2026-03")
+        self.assertNotContains(reponse, "Aucun exemplaire rattaché")
+
+    def test_retour_depuis_une_notice_conserve_la_recherche(self):
+        reponse = self.client.get(
+            "/catalogue/1/", {"next": "/catalogue/?q=Misérables&page=2"}
+        )
+        self.assertContains(
+            reponse,
+            'href="/catalogue/?q=Misérables&amp;page=2"',
+        )
+        self.assertContains(reponse, "Retour au catalogue")
+
+    def test_retour_vers_exemplaires_a_un_libelle_adapte(self):
+        reponse = self.client.get(
+            "/catalogue/1/", {"next": "/catalogue/exemplaires/?q=000123"}
+        )
+        self.assertContains(
+            reponse,
+            'href="/catalogue/exemplaires/?q=000123"',
+        )
+        self.assertContains(reponse, "Retour aux exemplaires")
+
+    def test_retour_depuis_une_notice_refuse_une_url_externe(self):
+        reponse = self.client.get("/catalogue/1/", {"next": "https://exemple.org/"})
+        self.assertContains(reponse, 'href="/catalogue/"')
+        self.assertNotContains(reponse, "exemple.org")
+
+    def test_retour_refuse_une_url_protocole_relatif(self):
+        reponse = self.client.get("/catalogue/1/", {"next": "//exemple.org/catalogue/"})
+        self.assertContains(reponse, 'href="/catalogue/"')
+        self.assertNotContains(reponse, "exemple.org")
+
+    def test_lien_vers_notice_depuis_resultats_conserve_la_recherche(self):
+        reponse = self.client.get("/catalogue/", {"q": "Misérables"})
+        self.assertContains(
+            reponse,
+            'href="/catalogue/1/?next=/catalogue/%3Fq%3DMis%25C3%25A9rables"',
+        )
+
+    def test_lien_vers_notice_depuis_exemplaires_conserve_le_contexte(self):
+        Exemplaire.objects.create(
+            legacy_expl_id=1, notice=self.notice, code_barres="000123"
+        )
+        reponse = self.client.get(
+            "/catalogue/exemplaires/", {"q": "000123", "tri": "cote"}
+        )
+        self.assertContains(
+            reponse,
+            '?next=/catalogue/exemplaires/%3Fq%3D000123%26tri%3Dcote',
+        )
+
+    def test_lien_vers_notice_en_cartes_conserve_la_recherche(self):
+        self.client.post(
+            "/catalogue/", {"affichage": "cartes", "q": "Misérables"}
+        )
+        reponse = self.client.get("/catalogue/", {"q": "Misérables"})
+        self.assertContains(
+            reponse,
+            'href="/catalogue/1/?next=/catalogue/%3Fq%3DMis%25C3%25A9rables"',
+        )
+
     def test_fiche_inexistante_repond_404(self):
         reponse = self.client.get("/catalogue/999/")
         self.assertEqual(reponse.status_code, 404)
@@ -305,10 +524,11 @@ class CatalogueVuesTest(TestCase):
             NoticeCategorie.objects.create(notice=self.notice, categorie=categorie, num_vedette=1)
         with CaptureQueriesContext(connection) as requetes:
             self.client.get("/catalogue/1/")
-        # 8 requêtes attendues : session, utilisateur, identité du réseau,
-        # notice, 3 préchargements vides (responsabilités, bulletins,
-        # exemplaires) et catégories préchargées.
-        self.assertLessEqual(len(requetes), 8)
+        # 10 requêtes attendues : session, utilisateur, permissions d'accès
+        # (groupes et permissions), identité du réseau, notice, 3 préchargements
+        # vides (responsabilités, bulletins, exemplaires) et catégories
+        # préchargées.
+        self.assertLessEqual(len(requetes), 10)
 
     def test_liste_exemplaires_recherche_par_code_barres(self):
         Exemplaire.objects.create(legacy_expl_id=1, notice=self.notice, code_barres="000123", cote="R HUGO")

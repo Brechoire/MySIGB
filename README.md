@@ -51,10 +51,45 @@ Après une modification de template, relancer `npm run build:css` (ou
 
 ## Navigation
 
-Le header expose des onglets de modules (Accueil, Catalogue, Suivi,
-Administration pour le staff). La sidebar est contextuelle : elle change
-selon l'onglet actif et ses groupes sont repliables sans JavaScript. Le
-registre des modules et des liens se trouve dans `app/navigation.py`.
+Le header expose les modules accessibles au compte (Accueil, Catalogue, Suivi,
+et Administration pour le superadministrateur uniquement). La sidebar est
+contextuelle : elle change selon l'onglet actif et ses groupes sont repliables
+sans JavaScript. Un module ou un lien n'apparaît que si le compte a accès à au
+moins une de ses pages ; l'onglet mène directement à la première page
+autorisée. Le registre des modules et des liens se trouve dans
+`app/navigation.py`.
+
+## Groupes et accès
+
+Les accès aux pages fonctionnelles se gèrent dans
+`/administration/groupes/`, réservé aux superusers :
+
+1. créer un groupe (par exemple « Médiathèque », « Communication »,
+   « Notices ») ;
+2. cocher les pages que le groupe autorise ;
+3. cocher les comptes membres du groupe.
+
+Le compte superadministrateur a toujours tous les droits et n'a pas besoin de
+groupe. Un compte sans groupe accède uniquement à l'accueil et aux pages
+publiques. Un compte « Structure » (`is_staff`) n'a aucun droit
+d'administration : la zone `/administration/`, l'annuaire des comptes, les
+fiches comptes et l'admin Django (`/admin/`) sont réservés au
+superadministrateur. Un compte peut appartenir à plusieurs groupes : ses accès
+sont leur union. Aucun groupe n'est créé par défaut.
+
+La zone Administration, la personnalisation et la gestion des comptes ne
+figurent pas dans les pages accordables : elles ne peuvent jamais être
+déléguées par un groupe.
+
+Les pages protégées sont déclarées dans les modules optionnels
+`<app>/acces_pages.py` (`PAGES`, `VUES_EXCLUES`). Toute vue nommée non déclarée
+et non exclue est détectée automatiquement comme une page accordable (une page
+par vue, rattachée à son app) : ajouter une app ou une route nommée suffit à la
+faire apparaître dans la gestion des groupes après migration ou ouverture de la
+page. Les vues sans nom ne sont pas accordables. La synchronisation crée aussi
+les permissions Django `acces.page_<clé>`, utilisées par le middleware
+`AccesPageMiddleware` ; l'admin Django n'est plus le parcours de gestion des
+groupes.
 
 ## Version et dépôt
 
@@ -97,6 +132,7 @@ réglages GitHub.
 - `COMMANDES.md` : référence des commandes (installation, dev, imports, dépannage)
 - `VERSION` : version du projet affichée dans le pied de page
 - `app/` : configuration Django (settings, urls, navigation)
+- `acces/` : groupes, permissions de pages et page superuser `/administration/groupes/`
 - `home/` : page d'accueil (`/`) et accueil administration (`/administration/`)
 - `accounts/` : connexion et comptes agents
 - `catalogue/` : consultation du catalogue

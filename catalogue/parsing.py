@@ -114,15 +114,38 @@ def debut_utile(texte: str) -> int:
     return i
 
 
+def _preparer_ligne(morceau: str, interesser) -> tuple[bool, bool]:
+    """Analyse une ligne hors accumulation.
+
+    Retourne ``(contient_interet, reste_non_vide)``. Une ligne peut
+    contenir plusieurs instructions : ignorer son préfixe ne doit jamais
+    faire perdre une instruction ciblée placée après un ``;``.
+    """
+    reste = morceau
+    while True:
+        if ";" not in reste:
+            break
+        fin = fin_instruction(reste)
+        if fin is None:
+            break
+        texte = reste[:fin]
+        debut = debut_utile(texte)
+        if debut < len(texte) and interesser(texte[debut:]):
+            return True, True
+        reste = reste[fin:]
+    return False, debut_utile(reste) < len(reste)
+
+
 def iter_instructions(flux, taille_max: int, decode=None, interesser=None):
     """Génère ``(instruction, complete, ligne_debut)`` depuis un flux binaire.
 
     Les instructions sont découpées sur les ``;`` de premier niveau, ce qui
     gère les instructions multilignes et plusieurs instructions par ligne.
     Le dernier fragment sans ``;`` est yield avec ``complete=False``.
-    ``interesser`` filtre les lignes de début : les lignes ignorées ne sont
-    ni accumulées ni analysées, ce qui évite de scanner les tables inutiles.
-    Lève ``ValueError`` si un fragment incomplet dépasse ``taille_max``.
+    ``interesser`` filtre les lignes : une ligne n'est ignorée que si toutes
+    ses instructions complètes sont hors intérêt et qu'aucun début
+    d'instruction ne reste en suspens. Lève ``ValueError`` si un fragment
+    incomplet dépasse ``taille_max``.
     """
     if decode is None:
         decode = decode_robuste
@@ -135,8 +158,12 @@ def iter_instructions(flux, taille_max: int, decode=None, interesser=None):
         if not tampon.strip():
             tampon = ""
         if not tampon:
-            if interesser is not None and not interesser(morceau):
-                continue
+            if interesser is not None:
+                contient_interet, reste_non_vide = _preparer_ligne(
+                    morceau, interesser
+                )
+                if not contient_interet and not reste_non_vide:
+                    continue
             ligne_debut = numero
         tampon += morceau
         while True:

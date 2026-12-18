@@ -1,19 +1,15 @@
 """Vues de personnalisation de l'identité du réseau."""
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 
+from acces.decorateurs import superuser_requis
 from identite.forms import IdentiteReseauForm
 from identite.models import IdentiteReseau
 
 
-@login_required
+@superuser_requis
 def personnalisation(request):
     """Édition de l'identité du réseau, réservée aux superusers."""
-    if not request.user.is_superuser:
-        raise PermissionDenied
-
     identite = IdentiteReseau.charger()
     form = IdentiteReseauForm(
         request.POST or None,

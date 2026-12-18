@@ -8,15 +8,26 @@ vérifiés manuellement.
 from django.template.loader import render_to_string
 from django.test import Client, TestCase, override_settings
 
+from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
 from catalogue.models import Notice
 
 
-def _client(staff=False, username="lecteur"):
-    compte = Compte.objects.create_user(username=username)
+def _client(staff=False, username="lecteur", superuser=False):
+    if superuser:
+        compte = Compte.objects.create_superuser(
+            username=username, password="Secret123!"
+        )
+    else:
+        compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
     compte.is_staff = staff
+    compte.is_superuser = superuser
     compte.save()
+    if not superuser:
+        donner_acces(
+            compte, "catalogue_notices", "catalogue_exemplaires", "suivi_travaux"
+        )
     client = Client()
     client.force_login(compte)
     return client
@@ -60,16 +71,18 @@ class AccueilAccessibiliteTest(TestCase):
 
     def test_accueil_liste_les_comptes_dans_un_tableau(self):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
-        reponse = _client(staff=True).get("/")
+        reponse = _client(superuser=True, username="root").get("/")
         self.assertContains(reponse, "<table")
         self.assertContains(reponse, "Liste des structures enregistrées")
         self.assertContains(reponse, 'scope="col"')
 
-    def test_accueil_masque_le_tableau_des_comptes_aux_non_staff(self):
+    def test_accueil_masque_le_tableau_des_comptes_aux_non_superusers(self):
         Compte.objects.create_user(username="jdupont", first_name="Jeanne", last_name="Dupont")
-        reponse = _client(staff=False).get("/")
-        self.assertNotContains(reponse, "<table")
-        self.assertNotContains(reponse, "jdupont")
+        for staff in (False, True):
+            with self.subTest(staff=staff):
+                reponse = _client(staff=staff, username=f"lecteur-{staff}").get("/")
+                self.assertNotContains(reponse, "<table")
+                self.assertNotContains(reponse, "jdupont")
 
 
 class FormulaireAccessibiliteTest(TestCase):

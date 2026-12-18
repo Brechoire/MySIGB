@@ -1,3 +1,4 @@
+{% load acces %}
 <footer class="border-t border-gray-200 bg-white">
     <div class="flex flex-col gap-4 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <div>
@@ -9,8 +10,11 @@
         <nav aria-label="Navigation de pied de page">
             <ul class="flex list-none flex-wrap items-center gap-x-4 gap-y-1 space-y-0 pl-0 text-base">
                 <li><a href="{% url 'home:index' %}" class="inline-flex min-h-11 items-center text-gray-700 underline hover:text-gray-900">Accueil</a></li>
-                <li><a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center text-gray-700 underline hover:text-gray-900">Catalogue</a></li>
-                <li><a href="{% url 'changelog:index' %}" class="inline-flex min-h-11 items-center text-gray-700 underline hover:text-gray-900">Suivi</a></li>
+                {% for module in navigation.modules %}
+                {% if module.id == "catalogue" or module.id == "suivi" %}
+                <li><a href="{{ module.url }}" class="inline-flex min-h-11 items-center text-gray-700 underline hover:text-gray-900">{{ module.label }}</a></li>
+                {% endif %}
+                {% endfor %}
                 <li><a href="{% url 'home:accessibilite' %}" class="inline-flex min-h-11 items-center text-gray-700 underline hover:text-gray-900">Accessibilité</a></li>
             </ul>
         </nav>
@@ -26,7 +30,7 @@
                     <span class="inline-flex items-center">Version non renseignée</span>
                     {% endif %}
                 </li>
-                {% if dernier_plan_suivi %}
+                {% if dernier_plan_suivi and user|peut_voir:"changelog:detail" %}
                 <li>
                     <a href="{% url 'changelog:detail' numero=dernier_plan_suivi.nom %}" class="inline-flex min-h-11 items-center text-gray-700 underline hover:text-gray-900">Dernier plan {{ dernier_plan_suivi.numero }}</a>
                 </li>

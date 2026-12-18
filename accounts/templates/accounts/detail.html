@@ -165,9 +165,38 @@
         </dl>
     </section>
 
+    <section aria-labelledby="groupes-titre" class="rounded-xl border border-gray-200 bg-white p-6 shadow-xs sm:p-8">
+        <h2 id="groupes-titre">Groupes et accès</h2>
+        {% if compte.is_superuser %}
+        <p class="mt-2 max-w-prose text-base text-gray-700">
+            Ce compte est superadministrateur : il a toujours accès à toutes les pages et gère les groupes et permissions.
+        </p>
+        {% elif groupes_compte %}
+        <p class="mt-1 max-w-prose text-base text-gray-700">
+            Ce compte reçoit les pages autorisées par ses groupes. Un compte peut appartenir à plusieurs groupes : ses accès sont leur réunion.
+        </p>
+        <ul class="mt-4 flex list-none flex-wrap gap-2 space-y-0 pl-0">
+            {% for nom_groupe in groupes_compte %}
+            <li>
+                <span class="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-medium text-violet-800 ring-1 ring-inset ring-violet-200">{{ nom_groupe }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="mt-2 max-w-prose text-base text-gray-700">
+            Ce compte n'appartient à aucun groupe : il accède uniquement à l'accueil et aux pages publiques.
+        </p>
+        {% endif %}
+        {% if user.is_superuser %}
+        <p class="mt-4">
+            <a href="{% url 'acces:groupes' %}" class="inline-flex min-h-11 items-center">Gérer les groupes et permissions</a>
+        </p>
+        {% endif %}
+    </section>
+
     <section aria-labelledby="prefs-titre" class="space-y-4">
         <h2 id="prefs-titre">Préférences de travail</h2>
-        <p class="max-w-prose text-base text-gray-700">Valeurs reprises de <abbr title="PhpMyBibli">PMB</abbr> et appliquées par défaut à la création des notices et des exemplaires. Ouvrez une rubrique pour voir le détail ; survolez ou activez « ? » pour comprendre un réglage.</p>
+        <p class="max-w-prose text-base text-gray-700">Valeurs reprises de <abbr title="PhpMyBibli">PMB</abbr>. La pagination de la recherche s'applique aux listes du catalogue ; les autres réglages seront repris par les écrans de gestion à venir. Ouvrez une rubrique pour voir le détail ; survolez ou activez « ? » pour comprendre un réglage.</p>
         {% for section in sections %}
         <details class="group overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs" {% if forloop.first %}open{% endif %}>
             <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">

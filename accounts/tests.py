@@ -235,6 +235,26 @@ class ImportPmbUsersTest(TestCase):
         self.assertEqual(compte.first_name, "Jeanne")
         self.assertEqual(compte.legacy_userid, 1)
 
+    def test_instruction_ignoree_puis_insert_sur_la_meme_ligne(self):
+        tmp = Path(tempfile.mkdtemp())
+        chemin = tmp / "users_meme_ligne.sql"
+        chemin.write_text(
+            "CREATE TABLE `users` (\n"
+            "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+            "  `username` varchar(100) NOT NULL DEFAULT '',\n"
+            "  PRIMARY KEY (`userid`)\n"
+            ") ENGINE=MyISAM;\n"
+            "SET NAMES utf8mb4; INSERT INTO `users` VALUES (1,'jdupont');\n",
+            encoding="utf-8",
+        )
+        sortie = io.StringIO()
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply", stdout=sortie
+        )
+        from accounts.models import Compte
+        self.assertTrue(Compte.objects.filter(username="jdupont").exists())
+        self.assertIn("lus=1", sortie.getvalue())
+
     def test_ligne_binaire_autre_table_ignoree_proprement(self):
         tmp = Path(tempfile.mkdtemp())
         chemin = tmp / "users_binaire.sql"
@@ -269,6 +289,16 @@ class ConnexionVuesTest(TestCase):
         client.force_login(compte)
         reponse = client.get("/")
         self.assertRedirects(reponse, "/comptes/mot-de-passe/")
+
+    def test_header_connecte_propose_le_changement_de_mot_de_passe(self):
+        from accounts.models import Compte
+        compte = Compte.objects.create_user(username="jdupont", password="Secret123!")
+        compte.force_password_change = False
+        compte.save()
+        client = Client()
+        client.force_login(compte)
+        reponse = client.get("/")
+        self.assertContains(reponse, 'href="/comptes/mot-de-passe/"')
 
     def test_changement_mot_de_passe_leve_le_forcage(self):
         from accounts.models import Compte
