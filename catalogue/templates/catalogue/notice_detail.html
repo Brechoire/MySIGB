@@ -4,12 +4,12 @@
 {% block title %}{{ notice.titre|default:"Notice" }} - Catalogue - {{ identite.nom }}{% endblock %}
 
 {% block content %}
-<p><a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center">Retour au catalogue</a></p>
+<p><a href="{{ retour_url }}" class="inline-flex min-h-11 items-center">{{ retour_libelle }}</a></p>
 
-<h1>{{ notice.titre|default:"(sans titre)" }}</h1>
-{% if notice.titre_complement %}<p>{{ notice.titre_complement }}</p>{% endif %}
-{% if notice.titre_complement_2 %}<p>{{ notice.titre_complement_2 }}</p>{% endif %}
-{% if notice.titre_complement_3 %}<p>{{ notice.titre_complement_3 }}</p>{% endif %}
+<h1 class="break-words">{{ notice.titre|default:"(sans titre)" }}</h1>
+{% if notice.titre_complement %}<p class="break-words">{{ notice.titre_complement }}</p>{% endif %}
+{% if notice.titre_complement_2 %}<p class="break-words">{{ notice.titre_complement_2 }}</p>{% endif %}
+{% if notice.titre_complement_3 %}<p class="break-words">{{ notice.titre_complement_3 }}</p>{% endif %}
 
 <h2>Notice</h2>
 <dl>
@@ -19,6 +19,8 @@
     <dt>Code (<abbr title="International Standard Book Number">ISBN</abbr>/<abbr title="International Standard Serial Number">ISSN</abbr>)</dt><dd>{{ notice.code|default:"—" }}</dd>
     <dt>Éditeur</dt><dd>{{ notice.editeur_1|default:"—" }}{% if notice.editeur_2 %} ; {{ notice.editeur_2 }}{% endif %}</dd>
     <dt>Collection</dt><dd>{{ notice.collection|default:"—" }}{% if notice.sous_collection %} ; {{ notice.sous_collection }}{% endif %}</dd>
+    {% if notice.mention_collection %}<dt>Mention de collection</dt><dd>{{ notice.mention_collection }}</dd>{% endif %}
+    {% if notice.numero_volume %}<dt>Numéro de volume</dt><dd>{{ notice.numero_volume }}</dd>{% endif %}
     <dt>Mention d'édition</dt><dd>{{ notice.mention_edition|default:"—" }}</dd>
     <dt>Date de parution</dt><dd>{{ notice.date_parution|default:"—" }}</dd>
     <dt>Nombre de pages</dt><dd>{{ notice.nb_pages|default:"—" }}</dd>
@@ -33,7 +35,26 @@
 
 {% if notice.resume %}
 <h2>Résumé</h2>
-<p>{{ notice.resume }}</p>
+<p class="break-words">{{ notice.resume }}</p>
+{% endif %}
+
+{% if notice.notes_generales %}
+<h2>Notes générales</h2>
+<p class="whitespace-pre-line break-words">{{ notice.notes_generales }}</p>
+{% endif %}
+
+{% if notice.notes_contenu %}
+<h2>Notes de contenu</h2>
+<p class="whitespace-pre-line break-words">{{ notice.notes_contenu }}</p>
+{% endif %}
+
+{% if notice.lien %}
+<h2>Lien</h2>
+{% if notice.lien|est_lien_externe %}
+<p><a href="{{ notice.lien }}" target="_blank" rel="noopener noreferrer" class="break-all">{{ notice.lien }}<span class="sr-only"> (nouvel onglet)</span></a></p>
+{% else %}
+<p class="break-words">{{ notice.lien }}</p>
+{% endif %}
 {% endif %}
 
 <h2>Auteurs</h2>
@@ -71,7 +92,7 @@
 {% endif %}
 
 <h2>Exemplaires</h2>
-{% if notice.exemplaires.all %}
+{% if exemplaires %}
 <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs" role="region" aria-label="Exemplaires de la notice" tabindex="0">
 <table>
     <caption>Exemplaires de la notice</caption>
@@ -83,10 +104,11 @@
             <th scope="col">Section</th>
             <th scope="col">Statut</th>
             <th scope="col">Type</th>
+            <th scope="col">Bulletin</th>
         </tr>
     </thead>
     <tbody>
-        {% for exemplaire in notice.exemplaires.all %}
+        {% for exemplaire in exemplaires %}
         <tr>
             <td>
                 {% if exemplaire.code_barres %}
@@ -116,6 +138,11 @@
                     </span>
                     <span>{{ exemplaire.type_document.libelle|default:"Type inconnu" }}</span>
                 </span>
+                {% else %}—{% endif %}
+            </td>
+            <td>
+                {% if exemplaire.bulletin %}
+                {{ exemplaire.bulletin.numero|default:exemplaire.bulletin.titre|default:"—" }}
                 {% else %}—{% endif %}
             </td>
         </tr>

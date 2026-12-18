@@ -20,7 +20,7 @@ Présentation tableau : comparaison des métadonnées, colonnes complètes.
             <tbody>
                 {% for notice in page.object_list %}
                 <tr class="transition hover:bg-gray-50">
-                    <td><a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}" class="font-semibold">{{ notice.titre|default:"(sans titre)" }}</a></td>
+                    <td><a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}?next={{ retour|urlencode }}" class="inline-flex min-h-6 items-center font-semibold">{{ notice.titre|default:"(sans titre)" }}</a></td>
                     <td>
                         {% for responsabilite in notice.responsabilites.all %}
                         {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}

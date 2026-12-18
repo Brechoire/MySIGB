@@ -1,10 +1,10 @@
 """Vues de connexion (habillage FR des vues d'authentification Django)."""
-from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.views import PasswordChangeView
 from django.shortcuts import get_object_or_404, render
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 
+from acces.decorateurs import superuser_requis
 from accounts.forms import MotDePasseChangeForm
 from accounts.models import Compte, Preferences
 
@@ -14,8 +14,8 @@ from accounts.models import Compte, Preferences
 AIDES_COMPTE = {
     "langue": "Langue d'interface de l'agent, reprise de PMB (par exemple « fr_FR » devient « fr »).",
     "est_actif": "Un compte inactif ne peut plus se connecter, mais reste conservé pour l'historique.",
-    "est_staff": "Compte d'une structure (médiathèque, portage à domicile, …) : permet de gérer le catalogue et d'accéder aux fiches des comptes.",
-    "est_superuser": "Administrateur technique : tous les droits, y compris la personnalisation du réseau.",
+    "est_staff": "Compte d'une structure (médiathèque, portage à domicile, …) : signale l'appartenance à une structure. N'accorde aucun droit d'administration ; les pages accessibles dépendent des groupes.",
+    "est_superuser": "Administrateur principal : tous les droits, y compris la zone Administration, la gestion des comptes et des groupes, et la personnalisation du réseau.",
     "force_password_change": "« Oui » après un import ou une réinitialisation : l'agent devra choisir un nouveau mot de passe à sa prochaine connexion.",
     "legacy_userid": "Identifiant d'origine dans PMB (colonne userid). Conservé pour la traçabilité, jamais réutilisé comme clé.",
     "legacy_rights": "Nombre conservé pour l'audit de la reprise PMB. Il n'a aucun effet : seuls les groupes et permissions Django comptent.",
@@ -88,11 +88,12 @@ class MotDePasseChangeView(PasswordChangeView):
         return reponse
 
 
-@staff_member_required
+@superuser_requis
 def detail(request, username):
-    """Fiche d'un compte (staff uniquement). N'affiche aucun secret."""
+    """Fiche d'un compte (superusers uniquement). N'affiche aucun secret."""
     compte = get_object_or_404(Compte, username=username)
     prefs, _ = Preferences.objects.get_or_create(compte=compte)
+    groupes_compte = list(compte.groups.order_by("name").values_list("name", flat=True))
     groupes = {
         "Pagination": ("nb_per_page_search", "nb_per_page_select", "nb_per_page_gestion"),
         "Affichage": (
@@ -141,5 +142,6 @@ def detail(request, username):
             "nom_affiche": nom_affiche,
             "role": role,
             "aides_compte": AIDES_COMPTE,
+            "groupes_compte": groupes_compte,
         },
     )

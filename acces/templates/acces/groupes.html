@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Groupes et permissions — {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-6xl space-y-8">
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <h1>Groupes et permissions</h1>
+            <p class="mt-1 max-w-prose text-base text-gray-700">
+                Choisissez les pages accessibles à chaque groupe, puis les comptes qui en bénéficient.
+            </p>
+        </div>
+        <a href="{% url 'acces:groupe_creer' %}" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-700">
+            <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Créer un groupe
+        </a>
+    </header>
+
+    <section aria-labelledby="regles-titre" class="rounded-xl border border-blue-200 bg-blue-50 p-5 sm:p-6">
+        <h2 id="regles-titre" class="text-lg">Comment fonctionnent les accès ?</h2>
+        <ul class="mt-3 grid list-disc gap-x-6 gap-y-2 space-y-0 pl-5 text-base text-gray-700 sm:grid-cols-2">
+            <li>Le compte superadministrateur a toujours accès à toutes les pages ; il n'a pas besoin d'être membre d'un groupe.</li>
+            <li>Un compte sans groupe accède uniquement à l'accueil et aux pages publiques.</li>
+            <li>Un compte peut appartenir à plusieurs groupes : il accède à toutes les pages autorisées par l'un ou l'autre.</li>
+            <li>Une page retirée d'un groupe devient immédiatement inaccessible à ses membres.</li>
+        </ul>
+        <p class="mt-3 text-base text-gray-700">
+            La zone Administration (tableau de bord, comptes, groupes, personnalisation) est réservée au compte superadministrateur : elle ne figure pas dans les pages accordables.
+        </p>
+        <p class="mt-2 text-sm text-gray-700">
+            {{ nb_pages_detectees }} page{{ nb_pages_detectees|pluralize }} protégée{{ nb_pages_detectees|pluralize }} détectée{{ nb_pages_detectees|pluralize }} dans l'application.
+        </p>
+    </section>
+
+    {% if lignes %}
+    <section aria-labelledby="groupes-titre" class="space-y-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="groupes-titre" class="text-xl">Groupes</h2>
+            <p class="text-sm text-gray-600">
+                {{ lignes|length }} groupe{{ lignes|length|pluralize }}
+            </p>
+        </div>
+        <ul class="grid list-none gap-4 space-y-0 pl-0 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            {% for ligne in lignes %}
+            <li class="flex">
+                <article class="group relative isolate flex h-full w-full flex-col rounded-xl border border-gray-200 bg-white p-5 shadow-xs transition hover:z-10 hover:border-blue-300 hover:shadow-sm focus-within:z-20 focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-100" aria-hidden="true">
+                            <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                            </svg>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-lg font-semibold leading-snug text-gray-900">
+                                <a href="{% url 'acces:groupe_detail' ligne.groupe.pk %}" class="text-gray-900 no-underline after:absolute after:inset-0 after:z-0 after:rounded-xl after:content-[''] group-hover:text-blue-800 focus-visible:outline-none">{{ ligne.groupe.name }}</a>
+                            </h3>
+                            <p class="mt-1 text-sm text-gray-600">
+                                {{ ligne.nb_pages }} page{{ ligne.nb_pages|pluralize }} autorisée{{ ligne.nb_pages|pluralize }} · {{ ligne.nb_membres }} membre{{ ligne.nb_membres|pluralize }}
+                            </p>
+                        </div>
+                        <svg class="mt-1 size-5 shrink-0 text-gray-500 transition group-hover:translate-x-0.5 group-hover:text-blue-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                        </svg>
+                    </div>
+
+                    <div class="mt-4 flex-1 space-y-4 border-t border-gray-100 pt-4">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-700">Pages autorisées</p>
+                            {% if ligne.pages %}
+                            <ul class="mt-2 flex list-none flex-wrap gap-1.5 space-y-0 pl-0">
+                                {% for page in ligne.pages %}
+                                <li>
+                                    <span class="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-medium text-violet-800 ring-1 ring-inset ring-violet-200">
+                                        {{ page.libelle }}<span class="sr-only"> ({{ page.groupe }})</span>
+                                    </span>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <p class="mt-1.5 text-sm text-gray-600">Aucune page autorisée</p>
+                            {% endif %}
+                        </div>
+
+                        <div>
+                            <p class="text-sm font-semibold text-gray-700">Membres</p>
+                            {% if ligne.membres_apercu %}
+                            <div class="mt-2 flex items-center gap-2.5">
+                                <div class="relative z-10 flex shrink-0 -space-x-2">
+                                    {% for compte in ligne.membres_apercu %}
+                                    <span class="pastille-membre-enveloppe">
+                                        <span class="pastille-membre" role="img" tabindex="0" aria-label="{{ compte.get_full_name|default:compte.username }} (@{{ compte.username }}){% if not compte.is_active %}, inactif{% endif %}">
+                                            <span aria-hidden="true">{{ compte.initiales }}</span>
+                                        </span>
+                                        <span class="infobulle-pastille" aria-hidden="true">
+                                            <span class="block font-semibold">{{ compte.get_full_name|default:compte.username }}</span>
+                                            <span class="mt-0.5 block text-sm font-normal text-gray-200">@{{ compte.username }}{% if not compte.is_active %} · Inactif{% endif %}</span>
+                                        </span>
+                                    </span>
+                                    {% endfor %}
+                                </div>
+                                <p class="min-w-0 break-words text-sm text-gray-700">
+                                    {% for compte in ligne.membres_apercu %}{{ compte.get_full_name|default:compte.username }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if ligne.autres_membres %} <span class="whitespace-nowrap text-gray-600">+ {{ ligne.autres_membres }} autre{{ ligne.autres_membres|pluralize }}</span>{% endif %}
+                                </p>
+                            </div>
+                            {% else %}
+                            <p class="mt-1.5 text-sm text-gray-600">Aucun membre</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-100 pt-3">
+                        <a href="{% url 'acces:groupe_detail' ligne.groupe.pk %}" class="relative z-10 inline-flex min-h-11 items-center gap-1.5 text-base font-medium no-underline hover:underline">
+                            Ouvrir la fiche<span class="sr-only"> du groupe {{ ligne.groupe.name }}</span>
+                            <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                            </svg>
+                        </a>
+                        <div class="flex flex-wrap items-center gap-x-4">
+                            <a href="{% url 'acces:groupe_modifier' ligne.groupe.pk %}" class="relative z-10 inline-flex min-h-11 items-center text-base font-medium no-underline hover:underline">
+                                Modifier<span class="sr-only"> le groupe {{ ligne.groupe.name }}</span>
+                            </a>
+                            <a href="{% url 'acces:groupe_supprimer' ligne.groupe.pk %}" class="relative z-10 inline-flex min-h-11 items-center text-base font-medium text-red-800 no-underline hover:text-red-900 hover:underline">
+                                Supprimer<span class="sr-only"> le groupe {{ ligne.groupe.name }}</span>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% else %}
+    <section class="rounded-xl border border-dashed border-gray-400 bg-white p-8 text-center sm:p-10" aria-labelledby="aucun-groupe-titre">
+        <h2 id="aucun-groupe-titre">Aucun groupe pour le moment</h2>
+        <p class="mx-auto mt-2 max-w-prose text-base text-gray-700">
+            Créez un groupe comme « Médiathèque », « Communication » ou « Notices », cochez les pages auxquelles il donne accès, puis ajoutez les comptes concernés.
+        </p>
+        <a href="{% url 'acces:groupe_creer' %}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-700">
+            Créer le premier groupe
+        </a>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/pastilles-membres.js' %}" defer></script>
+{% endblock %}

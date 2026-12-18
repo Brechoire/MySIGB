@@ -1,9 +1,9 @@
 """Recherche des notices : index plein texte SQLite (FTS5).
 
-L'index ``catalogue_notice_fts`` est maintenu par des triggers (migration
-``0003_index_fts_notices``). La recherche porte sur le début des mots du
-titre, du complément de titre et du code, sans tenir compte des accents ni
-des majuscules.
+L'index ``catalogue_notice_fts`` est maintenu par des triggers (migrations
+``0003`` et ``0006``). La recherche porte sur le début des mots du titre, des
+trois compléments de titre et du code, sans tenir compte des accents ni des
+majuscules.
 """
 from __future__ import annotations
 

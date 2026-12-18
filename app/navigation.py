@@ -1,10 +1,14 @@
 """Navigation par modules : onglets du header et sidebar contextuelle.
 
 Chaque module décrit ses onglets et les groupes de sa sidebar. Le context
-processor ``navigation`` résout les URLs, filtre les entrées réservées au
-staff et expose le tout aux gabarits.
+processor ``navigation`` résout les URLs, applique les règles d'accès aux
+pages (``acces.regles``) et expose le tout aux gabarits. Un module n'est
+visible que s'il contient au moins une page autorisée ; son onglet mène à la
+première page autorisée du module.
 """
 from django.urls import NoReverseMatch, reverse
+
+from acces.regles import utilisateur_peut_voir_vues
 
 # Pages d'authentification : pas d'onglets ni de sidebar.
 AUTH_VIEW_NAMES = frozenset(
@@ -54,7 +58,7 @@ MODULES = (
                     {
                         "label": "Administration",
                         "url_name": "home:administration",
-                        "staff_only": True,
+                        "superuser_only": True,
                     },
                 ),
             },
@@ -164,8 +168,8 @@ MODULES = (
         "label": "Administration",
         "url_name": "home:administration",
         "views": ("home:administration", "identite:personnalisation"),
-        "apps": ("admin", "identite"),
-        "staff_only": True,
+        "apps": ("admin", "identite", "acces"),
+        "superuser_only": True,
         "groupes": (
             {
                 "titre": "Gestion",
@@ -176,20 +180,28 @@ MODULES = (
                         "views": ("home:administration",),
                     },
                     {
+                        "label": "Comptes structures",
+                        "url_name": "admin:accounts_compte_changelist",
+                        "externe": True,
+                        "superuser_only": True,
+                    },
+                    {
+                        "label": "Groupes et permissions",
+                        "url_name": "acces:groupes",
+                        "views": (
+                            "acces:groupes",
+                            "acces:groupe_detail",
+                            "acces:groupe_creer",
+                            "acces:groupe_modifier",
+                            "acces:groupe_supprimer",
+                        ),
+                        "superuser_only": True,
+                    },
+                    {
                         "label": "Personnalisation",
                         "url_name": "identite:personnalisation",
                         "views": ("identite:personnalisation",),
                         "superuser_only": True,
-                    },
-                    {
-                        "label": "Comptes structures",
-                        "url_name": "admin:accounts_compte_changelist",
-                        "externe": True,
-                    },
-                    {
-                        "label": "Groupes et permissions",
-                        "url_name": "admin:auth_group_changelist",
-                        "externe": True,
                     },
                 ),
             },
@@ -200,6 +212,7 @@ MODULES = (
                         "label": "Admin Django",
                         "url_name": "admin:index",
                         "externe": True,
+                        "superuser_only": True,
                     },
                     {"label": "Import PMB", "a_venir": True},
                 ),
@@ -234,29 +247,25 @@ def _module_actif_id(request) -> str | None:
     return None
 
 
-def _resoudre_module(module: dict, request, module_actif_id: str | None) -> dict | None:
-    if module.get("staff_only") and not request.user.is_staff:
-        return None
+def _module_autorise(module: dict, request) -> bool:
     if module.get("superuser_only") and not request.user.is_superuser:
-        return None
-    try:
-        url = reverse(module["url_name"])
-    except NoReverseMatch:
-        return None
-    return {
-        "id": module["id"],
-        "label": module["label"],
-        "url": url,
-        "actif": module["id"] == module_actif_id,
-        "externe": module.get("externe", False),
-    }
+        return False
+    return True
+
+
+def _lien_autorise(lien: dict, request) -> bool:
+    if lien.get("superuser_only") and not request.user.is_superuser:
+        return False
+    if lien.get("a_venir"):
+        return True
+    if lien.get("externe"):
+        # Les liens externes mènent à l'admin Django, réservé aux superusers.
+        return request.user.is_superuser
+    vues = lien.get("views") or (lien["url_name"],)
+    return utilisateur_peut_voir_vues(request.user, vues)
 
 
 def _resoudre_lien(lien: dict, request) -> dict | None:
-    if lien.get("staff_only") and not request.user.is_staff:
-        return None
-    if lien.get("superuser_only") and not request.user.is_superuser:
-        return None
     if lien.get("a_venir"):
         return {
             "label": lien["label"],
@@ -281,10 +290,40 @@ def _resoudre_lien(lien: dict, request) -> dict | None:
     }
 
 
+def _resoudre_groupes(module: dict, request) -> list[dict]:
+    groupes = []
+    for groupe in module["groupes"]:
+        liens = []
+        for lien in groupe["liens"]:
+            if not _lien_autorise(lien, request):
+                continue
+            lien_resolu = _resoudre_lien(lien, request)
+            if lien_resolu is not None:
+                liens.append(lien_resolu)
+        if not liens:
+            continue
+        liens_disponibles = [lien for lien in liens if not lien["a_venir"]]
+        liens_a_venir = [lien for lien in liens if lien["a_venir"]]
+        groupes.append(
+            {
+                "titre": groupe["titre"],
+                "liens": liens,
+                "liens_disponibles": liens_disponibles,
+                "liens_a_venir": liens_a_venir,
+                "ouvert": any(lien["actif"] for lien in liens_disponibles),
+            }
+        )
+    return groupes
+
+
 def navigation(request) -> dict:
     """Context processor : modules du header + sidebar du module actif."""
     utilisateur = getattr(request, "user", None)
-    if utilisateur is None or not utilisateur.is_authenticated:
+    if (
+        utilisateur is None
+        or not utilisateur.is_authenticated
+        or not utilisateur.is_active
+    ):
         return {"navigation": _navigation_vide()}
 
     view_name = request.resolver_match.view_name if request.resolver_match else ""
@@ -292,41 +331,37 @@ def navigation(request) -> dict:
         return {"navigation": _navigation_vide()}
 
     module_actif_id = _module_actif_id(request)
-    modules = [
-        module_resolu
-        for module in MODULES
-        if (module_resolu := _resoudre_module(module, request, module_actif_id))
-    ]
-    module_actif = next(
-        (module for module in modules if module["actif"]),
-        None,
-    )
-
-    sidebar_groupes = []
-    if module_actif is not None:
-        source = next(
-            module for module in MODULES if module["id"] == module_actif["id"]
+    modules = []
+    groupes_par_module = {}
+    for module in MODULES:
+        if not _module_autorise(module, request):
+            continue
+        groupes = _resoudre_groupes(module, request)
+        liens_disponibles = [
+            lien
+            for groupe in groupes
+            for lien in groupe["liens_disponibles"]
+        ]
+        if not liens_disponibles:
+            continue
+        # L'onglet mène à la première page réellement autorisée du module
+        # (ex. Exemplaires seul -> /catalogue/exemplaires/).
+        url_module = liens_disponibles[0]["url"]
+        modules.append(
+            {
+                "id": module["id"],
+                "label": module["label"],
+                "url": url_module,
+                "actif": module["id"] == module_actif_id,
+                "externe": module.get("externe", False),
+            }
         )
-        for groupe in source["groupes"]:
-            liens = [
-                lien_resolu
-                for lien in groupe["liens"]
-                if (lien_resolu := _resoudre_lien(lien, request))
-            ]
-            if not liens:
-                continue
-            liens_disponibles = [lien for lien in liens if not lien["a_venir"]]
-            liens_a_venir = [lien for lien in liens if lien["a_venir"]]
-            sidebar_groupes.append(
-                {
-                    "titre": groupe["titre"],
-                    "liens": liens,
-                    "liens_disponibles": liens_disponibles,
-                    "liens_a_venir": liens_a_venir,
-                    "ouvert": any(lien["actif"] for lien in liens_disponibles),
-                }
-            )
+        groupes_par_module[module["id"]] = groupes
 
+    module_actif = next((module for module in modules if module["actif"]), None)
+    sidebar_groupes = (
+        groupes_par_module.get(module_actif["id"], []) if module_actif else []
+    )
     sidebar_groupes_disponibles = [
         groupe for groupe in sidebar_groupes if groupe["liens_disponibles"]
     ]

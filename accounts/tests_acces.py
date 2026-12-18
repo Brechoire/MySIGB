@@ -10,10 +10,16 @@ from accounts.middleware import (
 from accounts.models import Compte
 
 
-def _connecte(username="lecteur", staff=False):
-    compte = Compte.objects.create_user(username=username)
+def _connecte(username="lecteur", staff=False, superuser=False):
+    if superuser:
+        compte = Compte.objects.create_superuser(
+            username=username, password="Secret123!"
+        )
+    else:
+        compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
     compte.is_staff = staff
+    compte.is_superuser = superuser
     compte.save()
     client = Client()
     client.force_login(compte)
@@ -72,6 +78,71 @@ class AccesRestreintTest(TestCase):
         reponse = client.get("/admin/")
         self.assertEqual(reponse.status_code, 302)
         self.assertEqual(reponse["X-Robots-Tag"], "noindex, nofollow")
+
+
+class AdminDjangoReserveSuperuserTest(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def _staff(self):
+        compte = Compte.objects.create_user(
+            username="chef-admin", password="Secret123!"
+        )
+        compte.force_password_change = False
+        compte.is_staff = True
+        compte.save()
+        return compte
+
+    def _root(self, staff=False):
+        compte = Compte.objects.create_superuser(
+            username="root-admin", password="Secret123!"
+        )
+        compte.force_password_change = False
+        compte.is_staff = staff
+        compte.save()
+        return compte
+
+    def test_staff_non_superuser_ne_peut_pas_ouvrir_admin(self):
+        staff = self._staff()
+        client = Client()
+        client.force_login(staff)
+        reponse = client.get("/admin/")
+        self.assertEqual(reponse.status_code, 302)
+        self.assertIn("/admin/login/", reponse["Location"])
+        self.assertEqual(client.get("/admin/accounts/compte/").status_code, 302)
+
+    def test_connexion_admin_refusee_pour_staff_non_superuser(self):
+        self._staff()
+        client = Client()
+        reponse = client.post(
+            "/admin/login/",
+            {
+                "username": "chef-admin",
+                "password": "Secret123!",
+                "next": "/admin/",
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "superadministrateur")
+        self.assertEqual(client.get("/admin/").status_code, 302)
+
+    def test_superuser_non_staff_accede_a_ladmin(self):
+        self._root(staff=False)
+        client = Client()
+        reponse = client.post(
+            "/admin/login/",
+            {
+                "username": "root-admin",
+                "password": "Secret123!",
+                "next": "/admin/",
+            },
+        )
+        self.assertEqual(reponse.status_code, 302)
+        self.assertEqual(reponse["Location"], "/admin/")
+        self.assertEqual(client.get("/admin/").status_code, 200)
 
 
 class LimitationTentativesTest(TestCase):
@@ -145,17 +216,19 @@ class CompteDetailTest(TestCase):
         reponse = Client().get("/comptes/jdupont/")
         self.assertRedirects(reponse, "/comptes/connexion/?next=/comptes/jdupont/")
 
-    def test_non_staff_redirige(self):
-        client = _connecte(username="lecteur")
-        reponse = client.get("/comptes/jdupont/")
-        self.assertEqual(reponse.status_code, 302)
+    def test_non_superuser_refuse(self):
+        for staff in (False, True):
+            with self.subTest(staff=staff):
+                client = _connecte(username=f"lecteur-{staff}", staff=staff)
+                reponse = client.get("/comptes/jdupont/")
+                self.assertEqual(reponse.status_code, 403)
 
     def test_staff_voit_toutes_les_informations(self):
         Compte.objects.create_user(
             username="jdupont", first_name="Jeanne", last_name="Dupont",
             langue="fr", legacy_userid=7, legacy_rights=16,
         )
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/jdupont/")
         self.assertEqual(reponse.status_code, 200)
         contenu = reponse.content.decode()
@@ -166,12 +239,12 @@ class CompteDetailTest(TestCase):
 
     def test_detail_ne_montre_jamais_le_mot_de_passe(self):
         cible = Compte.objects.create_user(username="jdupont", password="Secret123!")
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/jdupont/")
         self.assertNotContains(reponse, cible.password)
 
     def test_detail_inexistant_repond_404(self):
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/inconnu/")
         self.assertEqual(reponse.status_code, 404)
 
@@ -179,7 +252,7 @@ class CompteDetailTest(TestCase):
         Compte.objects.create_user(
             username="jdupont", first_name="Jeanne", last_name="Dupont",
         )
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/jdupont/")
         self.assertContains(reponse, 'aria-label="Fil d\'Ariane"')
         self.assertContains(reponse, 'aria-current="page"')
@@ -189,7 +262,7 @@ class CompteDetailTest(TestCase):
 
     def test_fiche_affiche_les_badges_et_resumes_lisibles(self):
         Compte.objects.create_user(username="jdupont")
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/jdupont/")
         self.assertContains(reponse, "Agent")
         self.assertContains(reponse, "Actif")
@@ -206,7 +279,7 @@ class CompteDetailTest(TestCase):
         cible = Compte.objects.get(username="biblio")
         cible.is_staff = True
         cible.save()
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/biblio/")
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "Structure")
@@ -214,7 +287,7 @@ class CompteDetailTest(TestCase):
 
     def test_fiche_affiche_le_badge_administrateur_pour_un_superuser(self):
         Compte.objects.create_superuser(username="root", password="Secret123!")
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/root/")
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "Administrateur")
@@ -225,7 +298,7 @@ class CompteDetailTest(TestCase):
         cible.is_staff = True
         cible.save()
         Compte.objects.create_superuser(username="root", password="Secret123!")
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/")
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "Structures enregistrées")
@@ -235,7 +308,7 @@ class CompteDetailTest(TestCase):
 
     def test_fiche_propose_le_retour_annuaire_et_ladmin(self):
         cible = Compte.objects.create_user(username="jdupont")
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/jdupont/")
         self.assertContains(reponse, 'href="/#comptes"')
         self.assertContains(reponse, "Retour à l'annuaire")
@@ -245,7 +318,7 @@ class CompteDetailTest(TestCase):
 
     def test_fiche_replie_les_preferences_en_trois_details(self):
         Compte.objects.create_user(username="jdupont")
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/jdupont/")
         # La page compte aussi les <details> de la sidebar mobile/desktop :
         # on vérifie les trois rubriques via leurs tableaux détaillés.
@@ -259,7 +332,7 @@ class CompteDetailTest(TestCase):
 
     def test_fiche_expose_des_infobulles_accessibles_et_le_script(self):
         Compte.objects.create_user(username="jdupont", legacy_rights=16)
-        client = _connecte(username="chef", staff=True)
+        client = _connecte(username="chef", staff=True, superuser=True)
         reponse = client.get("/comptes/jdupont/")
         self.assertContains(reponse, "data-infobulle")
         self.assertContains(reponse, 'role="tooltip"')

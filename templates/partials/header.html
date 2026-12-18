@@ -1,4 +1,4 @@
-<header class="sticky top-0 z-40 border-b border-gray-200 bg-white">
+<header class="border-b border-gray-200 bg-white md:sticky md:top-0 md:z-40">
     <div class="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <a href="{% url 'home:index' %}" class="flex min-w-0 items-center gap-3 no-underline">
             {% if identite.logo %}
@@ -25,6 +25,7 @@
                 <span class="sr-only lg:hidden">Connecté en tant que {{ user.get_full_name|default:user.username }}</span>
                 <span class="hidden max-w-40 break-words text-sm font-medium text-gray-700 lg:inline">{{ user.get_full_name|default:user.username }}</span>
             </div>
+            <a href="{% url 'accounts:password_change' %}" class="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-base font-medium text-gray-700 no-underline hover:bg-gray-100 hover:text-gray-900">Mot de passe</a>
             <form method="post" action="{% url 'accounts:logout' %}" class="shrink-0">
                 {% csrf_token %}
                 <button type="submit" class="min-h-11 rounded-lg bg-transparent px-3 py-2 text-base font-medium text-gray-700 shadow-none hover:bg-gray-100 hover:text-gray-900">Déconnexion</button>

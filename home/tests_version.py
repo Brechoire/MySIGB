@@ -7,6 +7,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.test import Client, TestCase, override_settings
 
+from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
 from app.version import FORMAT_VERSION, lire_version, url_depot
 
@@ -15,6 +16,9 @@ def _client_connecte():
     compte = Compte.objects.create_user(username="lecteur")
     compte.force_password_change = False
     compte.save()
+    donner_acces(
+        compte, "catalogue_notices", "catalogue_exemplaires", "suivi_travaux"
+    )
     client = Client()
     client.force_login(compte)
     return client

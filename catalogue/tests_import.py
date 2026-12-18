@@ -6,6 +6,7 @@ from pathlib import Path
 from django.core.management import call_command
 from django.test import TestCase
 
+from catalogue.management.commands.import_pmb_catalogue import Chargeur
 from catalogue.models import (
     Auteur,
     Bulletin,
@@ -309,6 +310,92 @@ class ImportCatalogueCommandeTest(TestCase):
 
     def test_apply_est_idempotent(self):
         self._commande("--apply")
+        self._commande("--apply")
+        self.assertEqual(Notice.objects.count(), 2)
+        self.assertEqual(Exemplaire.objects.count(), 2)
+        self.assertEqual(Responsabilite.objects.count(), 1)
+
+    def test_reexecution_actualise_les_notices_existantes(self):
+        self._commande("--apply")
+        chemin = Path(tempfile.mkdtemp()) / "catalogue_modifie.sql"
+        chemin.write_text(
+            DUMP.replace("'Les Misérables'", "'Les Misérables actualisés'"),
+            encoding="utf-8",
+        )
+        sortie = io.StringIO()
+        call_command("import_pmb_catalogue", f"--source={chemin}", "--apply", stdout=sortie)
+        self.assertEqual(Notice.objects.count(), 2)
+        self.assertEqual(
+            Notice.objects.get(legacy_notice_id=1000).titre,
+            "Les Misérables actualisés",
+        )
+        self.assertIn("mis_a_jour=", sortie.getvalue())
+
+    def test_reexecution_reetablit_les_relations_serie_editeur(self):
+        self._commande("--apply")
+        self.assertIsNone(
+            Notice.objects.get(legacy_notice_id=1000).serie
+        )
+        chemin = Path(tempfile.mkdtemp()) / "catalogue_relations.sql"
+        chemin.write_text(
+            DUMP.replace("(10,'Folio',10,", "(10,'Folio',1,").replace(
+                "(1000,'a','Les Misérables','roman','','',0,'',",
+                "(1000,'a','Les Misérables','roman','','',1000,'',",
+            ),
+            encoding="utf-8",
+        )
+        call_command(
+            "import_pmb_catalogue", f"--source={chemin}", "--apply", stdout=io.StringIO()
+        )
+        notice = Notice.objects.get(legacy_notice_id=1000)
+        self.assertEqual(notice.serie.legacy_serie_id, 1000)
+        self.assertEqual(
+            Collection.objects.get(legacy_collection_id=10).editeur.nom,
+            "Gallimard",
+        )
+
+    def test_mise_a_jour_de_nombreuses_notices_respecte_les_variables_sql(self):
+        tuples = ",".join(
+            f"({identifiant},'Titre {identifiant}')"
+            for identifiant in range(1, 501)
+        )
+        dump = (
+            "CREATE TABLE `notices` (\n"
+            "  `notice_id` int(10) NOT NULL,\n"
+            "  `tit1` text DEFAULT NULL\n"
+            ") ENGINE=MyISAM;\n"
+            f"INSERT INTO `notices` VALUES {tuples};\n"
+        )
+        chemin = Path(tempfile.mkdtemp()) / "notices_nombreuses.sql"
+        chemin.write_text(dump, encoding="utf-8")
+        call_command(
+            "import_pmb_catalogue", f"--source={chemin}", "--apply",
+            stdout=io.StringIO(),
+        )
+        call_command(
+            "import_pmb_catalogue", f"--source={chemin}", "--apply",
+            stdout=io.StringIO(),
+        )
+        self.assertEqual(Notice.objects.count(), 500)
+        self.assertEqual(
+            Notice.objects.get(legacy_notice_id=500).titre, "Titre 500"
+        )
+
+    def test_echec_entre_deux_lots_permet_la_reprise(self):
+        from unittest.mock import patch
+
+        origine = Chargeur._inserer
+
+        def interrompre(modele, lot):
+            if modele is Exemplaire:
+                raise RuntimeError("coupure simulée")
+            return origine(modele, lot)
+
+        with patch.object(Chargeur, "_inserer", side_effect=interrompre):
+            with self.assertRaises(RuntimeError):
+                self._commande("--apply")
+        self.assertGreater(Notice.objects.count(), 0)
+        self.assertEqual(Exemplaire.objects.count(), 0)
         self._commande("--apply")
         self.assertEqual(Notice.objects.count(), 2)
         self.assertEqual(Exemplaire.objects.count(), 2)

@@ -14,7 +14,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from catalogue import parsing
@@ -273,16 +273,34 @@ class Chargeur:
 
     def __init__(self, dossier: Path):
         self.dossier = dossier
-        self.compteurs = {table: Counter(lus=0, crees=0, existants=0, rejets=0) for table in ORDRE}
+        self.compteurs = {
+            table: Counter(lus=0, crees=0, existants=0, mis_a_jour=0, rejets=0)
+            for table in ORDRE
+        }
         self.references_manquantes = 0
         self.references_par_table = Counter()
         self.motifs = []
         self.maps = {}
 
+    def _mettre_a_jour(self, modele, lot, champs):
+        if not lot:
+            return
+        noms = [modele._meta.get_field(nom).name for nom in champs]
+        # Chaque ligne du CASE SQLite consomme deux paramètres (clé + valeur)
+        # par champ, plus la clé du WHERE. On borne le lot pour rester sous
+        # la limite de variables SQL de SQLite.
+        max_variables = connection.features.max_query_params or 999
+        par_objet = max(1, 2 * len(noms) + 1)
+        taille_lot = max(1, min(LOT, max_variables // par_objet))
+        with transaction.atomic():
+            modele.objects.bulk_update(lot, noms, batch_size=taille_lot)
+
     def _charger(self, modele, table, cle_modele, cle_source, construire):
         compteur = self.compteurs[table]
-        existants = set(modele.objects.values_list(cle_modele, flat=True))
+        existants = dict(modele.objects.values_list(cle_modele, "pk"))
         lot = []
+        lot_maj = []
+        champs_maj = None
         for ligne in _lignes(self.dossier, table):
             compteur["lus"] += 1
             legacy = _int(ligne.get(cle_source), None)
@@ -290,11 +308,23 @@ class Chargeur:
                 compteur["rejets"] += 1
                 self.motifs.append({"table": table, "motif": "identifiant invalide"})
                 continue
+            donnees = construire(ligne)
             if legacy in existants:
                 compteur["existants"] += 1
+                if existants[legacy] is None:
+                    continue
+                if champs_maj is None:
+                    champs_maj = list(donnees)
+                lot_maj.append(
+                    modele(pk=existants[legacy], **donnees)
+                )
+                if len(lot_maj) >= LOT:
+                    self._mettre_a_jour(modele, lot_maj, champs_maj)
+                    compteur["mis_a_jour"] += len(lot_maj)
+                    lot_maj.clear()
                 continue
-            lot.append(modele(**{cle_modele: legacy}, **construire(ligne)))
-            existants.add(legacy)
+            lot.append(modele(**{cle_modele: legacy}, **donnees))
+            existants[legacy] = None
             if len(lot) >= LOT:
                 self._inserer(modele, lot)
                 compteur["crees"] += len(lot)
@@ -302,6 +332,9 @@ class Chargeur:
         if lot:
             self._inserer(modele, lot)
             compteur["crees"] += len(lot)
+        if lot_maj:
+            self._mettre_a_jour(modele, lot_maj, champs_maj)
+            compteur["mis_a_jour"] += len(lot_maj)
 
     @staticmethod
     def _inserer(modele, lot):
@@ -310,8 +343,14 @@ class Chargeur:
 
     def _charger_categories(self):
         compteur = self.compteurs["categories"]
-        existants = set(Categorie.objects.values_list("legacy_num_noeud", "langue"))
+        existants = {
+            (noeud, langue): pk
+            for noeud, langue, pk in Categorie.objects.values_list(
+                "legacy_num_noeud", "langue", "pk"
+            )
+        }
         lot = []
+        lot_maj = []
         for ligne in _lignes(self.dossier, "categories"):
             compteur["lus"] += 1
             noeud = _int(ligne.get("num_noeud"), None)
@@ -319,18 +358,33 @@ class Chargeur:
             if noeud is None:
                 compteur["rejets"] += 1
                 continue
-            if (noeud, langue) in existants:
+            cle = (noeud, langue)
+            donnees = {
+                "legacy_num_thesaurus": _int(ligne.get("num_thesaurus"), 1),
+                "libelle": _texte(ligne.get("libelle_categorie")),
+            }
+            if cle in existants:
                 compteur["existants"] += 1
+                if existants[cle] is None:
+                    continue
+                lot_maj.append(Categorie(pk=existants[cle], **donnees))
+                if len(lot_maj) >= LOT:
+                    self._mettre_a_jour(
+                        Categorie,
+                        lot_maj,
+                        ["legacy_num_thesaurus", "libelle"],
+                    )
+                    compteur["mis_a_jour"] += len(lot_maj)
+                    lot_maj.clear()
                 continue
             lot.append(
                 Categorie(
                     legacy_num_noeud=noeud,
-                    legacy_num_thesaurus=_int(ligne.get("num_thesaurus"), 1),
                     langue=langue,
-                    libelle=_texte(ligne.get("libelle_categorie")),
+                    **donnees,
                 )
             )
-            existants.add((noeud, langue))
+            existants[cle] = None
             if len(lot) >= LOT:
                 self._inserer(Categorie, lot)
                 compteur["crees"] += len(lot)
@@ -338,6 +392,13 @@ class Chargeur:
         if lot:
             self._inserer(Categorie, lot)
             compteur["crees"] += len(lot)
+        if lot_maj:
+            self._mettre_a_jour(
+                Categorie,
+                lot_maj,
+                ["legacy_num_thesaurus", "libelle"],
+            )
+            compteur["mis_a_jour"] += len(lot_maj)
 
     def _maj_auto_reference(
         self, modele, table, cle_source, cle_propre, cle_modele, champ, cible, cle_cible
@@ -686,7 +747,8 @@ class Chargeur:
             c = self.compteurs[table]
             lignes.append(
                 f"{table}: lus={c['lus']} crees={c['crees']} "
-                f"existants={c['existants']} rejets={c['rejets']}"
+                f"existants={c['existants']} mis_a_jour={c['mis_a_jour']} "
+                f"rejets={c['rejets']}"
             )
         return "\n".join(lignes)
 

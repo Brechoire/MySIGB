@@ -39,6 +39,18 @@ Notes :
 - `env/` existe déjà dans ce dépôt : sauter l’étape 1.1.
 - `createsuperuser` crée un compte avec `force_password_change=True` : un
   changement de mot de passe sera demandé à la première connexion.
+- Aucun groupe n'est préchargé. Après la première connexion du superuser,
+  créer les groupes et y placer les comptes depuis `/administration/groupes/`
+  (pages autorisées + membres). Sans groupe, un compte n'accède qu'à
+  l'accueil et aux pages publiques. Les pages d'une nouvelle app/route nommée
+  apparaissent automatiquement après `migrate` ou à l'ouverture de la page
+  groupes ; un fichier optionnel `<app>/acces_pages.py` permet de regrouper
+  plusieurs vues sous un même droit et de nommer les pages.
+- Seul le compte superuser (`is_superuser`) voit et gère `/administration/`,
+  l'annuaire et les fiches comptes, et `/admin/`. Le drapeau `is_staff`
+  (« Structure ») est un simple attribut de profil : il ne donne aucun accès à
+  l'administration, et la zone Administration n'est pas une page accordable
+  par groupe.
 - `npm ci` peut remplacer `npm install` pour une installation reproductible
   à partir de `package-lock.json`.
 - Sans `.env`, les valeurs de développement par défaut s’appliquent. Le
@@ -242,6 +254,9 @@ Remarques :
   nouveau changement à la connexion suivante.
 - La sortie ne contient que des compteurs agrégés, jamais de données
   personnelles.
+- Relancer `import_pmb_catalogue --apply` sur le même dump est idempotent et
+  met à jour les enregistrements existants (compteur `mis_a_jour`) ainsi que
+  les relations séries/collections ; sauvegarder `db.sqlite3` au préalable.
 - L’import catalogue complet lit un dump volumineux (plusieurs minutes).
 
 ## 7. Réinitialiser la base locale (destructif)
@@ -269,6 +284,8 @@ rm db.sqlite3
 | Changement de mot de passe imposé | Normal si `force_password_change=True` : suivre le formulaire. |
 | `sql/<dump>.sql` introuvable | Le chemin `--source` est relatif à la racine du dépôt ; vérifier `sql/`. |
 | Aucun compte sur l’accueil | Créer un superuser ou lancer `import_pmb_users`. |
+| Page en 403 « Accès refusé » | Le compte n'a pas la page dans ses groupes : ouvrir `/administration/groupes/` avec le superuser et cocher la page pour l'un de ses groupes. Un compte sans groupe n'a que l'accueil. La zone `/administration/`, les fiches comptes et `/admin/` restent réservées au superuser, même pour un compte `is_staff`. |
+| Nouvelle app absente de la gestion des groupes | Vérifier que ses vues sont nommées et ses URLs incluses, lancer `migrate` ou rouvrir `/administration/groupes/` (synchronisation automatique) ; ajouter `<app>/acces_pages.py` si un libellé ou un regroupement est souhaité. |
 | Logo du réseau absent | Vérifier `media/identite/`, les droits sur `MEDIA_ROOT` et l’exemption de `/media/identite/` ; redémarrer `runserver` après une modification de settings. |
 | Logo refusé à l’upload | Formats PNG/JPEG/WebP uniquement, 2 Mo maximum ; SVG, GIF et BMP sont refusés. |
 | Page « Trop de tentatives » (429) | Protection anti-brute-force (connexion, mot de passe, `/admin/login/`, clé = IP). Patienter (header `Retry-After`), puis réessayer. Seuils via `DJANGO_RATELIMIT_CONNEXION`, `DJANGO_RATELIMIT_MOT_DE_PASSE`, `DJANGO_RATELIMIT_ADMIN` (ex. `5/5m`). En production multi-workers, prévoir un cache partagé (Redis/Memcached) au lieu du cache local par processus. |
@@ -278,6 +295,7 @@ rm db.sqlite3
 
 - `README.md` : présentation et installation rapide.
 - `AGENTS.md` : conventions et commandes agent.
+- `acces/` : groupes, permissions de pages et page superuser `/administration/groupes/`.
 - `identite/` : identité du réseau et page de personnalisation superuser.
 - `scripts/README.md` : conventions des scripts d’import autonomes.
 - `workflow/` : plans et changelog (affiché dans `/suivi/`).

@@ -5,6 +5,7 @@ règles sont ordonnées du plus spécifique au plus général : « Livre audio �
 être reconnu avant « Livre ».
 """
 import unicodedata
+from urllib.parse import urlsplit
 
 from django import template
 
@@ -60,6 +61,16 @@ def _statut(libelle) -> tuple[str, str]:
         if motif in texte:
             return variante, icone
     return "neutre", "info"
+
+
+@register.filter
+def est_lien_externe(valeur) -> bool:
+    """Vrai uniquement pour une URL http(s) absolue avec un hôte."""
+    try:
+        url = urlsplit(str(valeur or "").strip())
+    except ValueError:
+        return False
+    return url.scheme in ("http", "https") and bool(url.netloc)
 
 
 @register.filter

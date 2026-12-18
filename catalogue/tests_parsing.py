@@ -205,6 +205,44 @@ class ExtraireTest(SimpleTestCase):
         self.assertEqual(lignes, [])
         self.assertEqual(rejets[0]["motif"], "instruction non terminée")
 
+    def test_instruction_ciblee_apres_instruction_ignoree_sur_la_meme_ligne(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES
+            + "SET NAMES utf8mb4; INSERT INTO `series` VALUES (1,'Une');\n"
+        )
+        self.assertEqual(compteurs["series"], 1)
+        self.assertEqual(rejets, [])
+        self.assertEqual(lignes, [{"serie_id": 1, "serie_name": "Une"}])
+
+    def test_instruction_ciblee_apres_plusieurs_instructions_ignorees(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES
+            + "LOCK TABLES `series` WRITE; SET NAMES utf8mb4;"
+            + "INSERT INTO `series` VALUES (2,'Deux');\n"
+        )
+        self.assertEqual(compteurs["series"], 1)
+        self.assertEqual(rejets, [])
+        self.assertEqual(lignes, [{"serie_id": 2, "serie_name": "Deux"}])
+
+    def test_ligne_ignoree_multiligne_suivie_d_une_instruction_ciblee(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES
+            + "INSERT INTO `autre` VALUES (1,'x'),\n(2,'y');"
+            + "INSERT INTO `series` VALUES (3,'Trois');\n"
+        )
+        self.assertEqual(compteurs["series"], 1)
+        self.assertEqual(rejets, [])
+        self.assertEqual(lignes, [{"serie_id": 3, "serie_name": "Trois"}])
+
+    def test_instruction_ciblee_apres_commentaire_sur_la_meme_ligne(self):
+        compteurs, rejets, lignes = self._extraire(
+            CREATE_SERIES
+            + "/* commentaire */ INSERT INTO `series` VALUES (4,'Quatre');\n"
+        )
+        self.assertEqual(compteurs["series"], 1)
+        self.assertEqual(rejets, [])
+        self.assertEqual(lignes, [{"serie_id": 4, "serie_name": "Quatre"}])
+
     def test_commentaire_final_ignore(self):
         compteurs, rejets, lignes = self._extraire(
             CREATE_SERIES + "INSERT INTO `series` VALUES (1,'Une'); -- fin\n"

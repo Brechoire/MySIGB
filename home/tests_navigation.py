@@ -1,62 +1,92 @@
-"""Navigation par modules : onglets du header et sidebar contextuelle."""
+"""Navigation par modules : onglets du header, sidebar et droits d'accès."""
 from django.test import Client, TestCase
 
+from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
 
+TOUTES_LES_PAGES = ("catalogue_notices", "catalogue_exemplaires", "suivi_travaux")
 
-def _client(staff=False, username="lecteur", superuser=False):
+
+def _client(
+    staff=False,
+    username="lecteur",
+    superuser=False,
+    acces=(),
+):
     compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
-    compte.is_staff = staff or superuser
+    compte.is_staff = staff
     compte.is_superuser = superuser
     compte.save()
+    if acces and not superuser:
+        donner_acces(compte, *acces)
     client = Client()
     client.force_login(compte)
     return client
 
 
+def _labels_liens(navigation):
+    return [
+        lien["label"]
+        for groupe in navigation["sidebar_groupes"]
+        for lien in groupe["liens"]
+    ]
+
+
 class NavigationModulesTest(TestCase):
-    def test_accueil_sidebar_accueil(self):
+    def test_accueil_sans_groupe_sidebar_accueil(self):
         reponse = _client().get("/")
         self.assertEqual(reponse.status_code, 200)
         navigation = reponse.context["navigation"]
         self.assertEqual(navigation["module_actif"], "accueil")
         self.assertEqual(
             [module["label"] for module in navigation["modules"]],
-            ["Accueil", "Catalogue", "Suivi"],
+            ["Accueil"],
         )
         self.assertEqual(
             [groupe["titre"] for groupe in navigation["sidebar_groupes"]],
-            ["Tableau de bord", "Accès rapides"],
+            ["Tableau de bord"],
         )
-        labels = [
-            lien["label"]
-            for groupe in navigation["sidebar_groupes"]
-            for lien in groupe["liens"]
-        ]
+        labels = _labels_liens(navigation)
         for attendu in (
             "Vue d'ensemble",
             "Structures enregistrées",
             "Fonctionnalités",
-            "Suivi des travaux",
         ):
             self.assertIn(attendu, labels)
+        self.assertNotIn("Suivi des travaux", labels)
         self.assertNotIn("Administration", labels)
         self.assertContains(reponse, "<aside")
 
-    def test_accueil_staff_voit_le_module_administration(self):
+    def test_accueil_avec_toutes_les_pages(self):
+        reponse = _client(acces=TOUTES_LES_PAGES).get("/")
+        navigation = reponse.context["navigation"]
+        self.assertEqual(
+            [module["label"] for module in navigation["modules"]],
+            ["Accueil", "Catalogue", "Suivi"],
+        )
+        self.assertIn("Suivi des travaux", _labels_liens(navigation))
+        self.assertNotIn("Administration", _labels_liens(navigation))
+
+    def test_accueil_staff_ne_voit_pas_le_module_administration(self):
         reponse = _client(staff=True).get("/")
         navigation = reponse.context["navigation"]
-        self.assertIn(
-            "Administration",
+        self.assertEqual(
             [module["label"] for module in navigation["modules"]],
+            ["Accueil"],
         )
-        labels = [
-            lien["label"]
-            for groupe in navigation["sidebar_groupes"]
-            for lien in groupe["liens"]
-        ]
-        self.assertIn("Administration", labels)
+        labels = _labels_liens(navigation)
+        self.assertNotIn("Administration", labels)
+        self.assertNotContains(reponse, 'href="/administration/"')
+
+    def test_accueil_superuser_voit_le_module_administration(self):
+        reponse = _client(staff=True, username="root", superuser=True).get("/")
+        navigation = reponse.context["navigation"]
+        self.assertEqual(
+            [module["label"] for module in navigation["modules"]],
+            ["Accueil", "Catalogue", "Suivi", "Administration"],
+        )
+        self.assertIn("Administration", _labels_liens(navigation))
 
     def test_connexion_sans_navigation(self):
         reponse = Client().get("/comptes/connexion/")
@@ -72,7 +102,7 @@ class NavigationModulesTest(TestCase):
         self.assertNotContains(reponse, "<aside")
 
     def test_catalogue_module_actif_et_sidebar(self):
-        reponse = _client().get("/catalogue/")
+        reponse = _client(acces=TOUTES_LES_PAGES).get("/catalogue/")
         navigation = reponse.context["navigation"]
         self.assertEqual(navigation["module_actif"], "catalogue")
         recherche = navigation["sidebar_groupes"][0]
@@ -96,10 +126,49 @@ class NavigationModulesTest(TestCase):
         self.assertContains(reponse, "Menu Catalogue")
 
     def test_catalogue_exemplaires_active_le_bon_lien(self):
-        reponse = _client().get("/catalogue/exemplaires/")
+        reponse = _client(acces=TOUTES_LES_PAGES).get("/catalogue/exemplaires/")
         recherche = reponse.context["navigation"]["sidebar_groupes"][0]
         self.assertFalse(recherche["liens"][0]["actif"])
         self.assertTrue(recherche["liens"][1]["actif"])
+
+    def test_catalogue_notices_seul_masque_exemplaires(self):
+        client = _client(acces=("catalogue_notices",))
+        accueil = client.get("/")
+        modules = {module["id"]: module for module in accueil.context["navigation"]["modules"]}
+        self.assertEqual(modules["catalogue"]["url"], "/catalogue/")
+        reponse = client.get("/catalogue/")
+        self.assertEqual(reponse.status_code, 200)
+        recherche = reponse.context["navigation"]["sidebar_groupes"][0]
+        self.assertEqual(
+            [lien["label"] for lien in recherche["liens"]],
+            ["Notices"],
+        )
+        self.assertNotContains(reponse, 'href="/catalogue/exemplaires/"')
+
+    def test_exemplaires_seul_dirige_vers_exemplaires(self):
+        client = _client(acces=("catalogue_exemplaires",))
+        accueil = client.get("/")
+        modules = {module["id"]: module for module in accueil.context["navigation"]["modules"]}
+        self.assertEqual(modules["catalogue"]["url"], "/catalogue/exemplaires/")
+        self.assertContains(accueil, 'href="/catalogue/exemplaires/"')
+        self.assertNotContains(accueil, 'href="/catalogue/"')
+        reponse = client.get("/catalogue/exemplaires/")
+        self.assertEqual(reponse.status_code, 200)
+        navigation = reponse.context["navigation"]
+        self.assertEqual(navigation["module_actif"], "catalogue")
+        recherche = navigation["sidebar_groupes"][0]
+        self.assertEqual(
+            [lien["label"] for lien in recherche["liens"]],
+            ["Exemplaires"],
+        )
+        self.assertNotContains(reponse, 'href="/catalogue/"')
+
+    def test_sans_droit_aucun_lien_fonctionnel_dans_pied_de_page(self):
+        reponse = _client().get("/")
+        contenu = reponse.content.decode()
+        self.assertNotContains(reponse, 'href="/catalogue/"')
+        self.assertNotContains(reponse, 'href="/suivi/"')
+        self.assertIn("pas encore accès aux pages fonctionnelles", contenu)
 
     def test_fiche_compte_reste_dans_le_module_accueil(self):
         Compte.objects.create_user(username="jdupont")
@@ -107,7 +176,7 @@ class NavigationModulesTest(TestCase):
         self.assertEqual(reponse.context["navigation"]["module_actif"], "accueil")
 
     def test_suivi_module_actif_et_sidebar(self):
-        reponse = _client().get("/suivi/")
+        reponse = _client(acces=("suivi_travaux",)).get("/suivi/")
         navigation = reponse.context["navigation"]
         self.assertEqual(navigation["module_actif"], "suivi")
         travaux = navigation["sidebar_groupes"][0]
@@ -121,40 +190,68 @@ class NavigationModulesTest(TestCase):
 
 
 class AdministrationNavigationTest(TestCase):
-    def test_page_administration_staff(self):
-        reponse = _client(staff=True, username="chef").get("/administration/")
+    def test_staff_non_superuser_recoit_403_sur_administration(self):
+        client = _client(staff=True, username="chef")
+        reponse = client.get("/administration/")
+        self.assertEqual(reponse.status_code, 403)
+        self.assertContains(reponse, "Accès refusé", status_code=403)
+
+    def test_anonyme_redirige_vers_la_connexion(self):
+        reponse = Client().get("/administration/")
+        self.assertRedirects(
+            reponse,
+            "/comptes/connexion/?next=/administration/",
+            fetch_redirect_response=False,
+        )
+
+    def test_superuser_voit_les_liens_superuser(self):
+        reponse = _client(
+            staff=True, username="root", superuser=True
+        ).get("/administration/")
         self.assertEqual(reponse.status_code, 200)
         navigation = reponse.context["navigation"]
-        self.assertEqual(navigation["module_actif"], "administration")
+        labels = _labels_liens(navigation)
         gestion = navigation["sidebar_groupes"][0]
         self.assertEqual(gestion["titre"], "Gestion")
         self.assertEqual(
             [lien["label"] for lien in gestion["liens"]],
-            ["Vue d'ensemble", "Comptes structures", "Groupes et permissions"],
+            [
+                "Vue d'ensemble",
+                "Comptes structures",
+                "Groupes et permissions",
+                "Personnalisation",
+            ],
         )
         self.assertTrue(gestion["liens"][0]["actif"])
-        self.assertContains(reponse, "Administration")
-
-    def test_page_administration_non_staff_redirige(self):
-        reponse = _client().get("/administration/")
-        self.assertEqual(reponse.status_code, 302)
-
-    def test_superuser_voit_le_lien_personnalisation(self):
-        reponse = _client(
-            staff=True, username="root", superuser=True
-        ).get("/administration/")
-        navigation = reponse.context["navigation"]
-        labels = [
-            lien["label"]
-            for groupe in navigation["sidebar_groupes"]
-            for lien in groupe["liens"]
-        ]
+        self.assertIn("Comptes structures", labels)
+        self.assertIn("Groupes et permissions", labels)
         self.assertIn("Personnalisation", labels)
         self.assertEqual(navigation["module_actif"], "administration")
+        self.assertContains(reponse, 'href="/administration/groupes/"')
+        self.assertContains(reponse, 'href="/administration/personnalisation/"')
+        self.assertContains(reponse, 'href="/admin/accounts/compte/"')
+        self.assertNotContains(reponse, "/admin/auth/group/")
 
-    def test_staff_non_superuser_ne_voit_pas_personnalisation(self):
-        reponse = _client(staff=True).get("/administration/")
-        self.assertNotContains(reponse, "Personnalisation")
+    def test_staff_ne_voit_aucun_lien_administration(self):
+        reponse = _client(staff=True).get("/")
+        contenu = reponse.content.decode()
+        for interdit in (
+            "/administration/",
+            "/administration/groupes/",
+            "/administration/personnalisation/",
+            "/admin/",
+        ):
+            with self.subTest(interdit=interdit):
+                self.assertNotIn(f'href="{interdit}', contenu)
+
+    def test_superuser_non_staff_voit_la_zone_administration(self):
+        reponse = _client(username="root2", superuser=True).get("/administration/")
+        self.assertEqual(reponse.status_code, 200)
+        labels = _labels_liens(reponse.context["navigation"])
+        self.assertIn("Comptes structures", labels)
+        self.assertIn("Groupes et permissions", labels)
+        self.assertIn("Personnalisation", labels)
+        self.assertIn("Admin Django", labels)
 
     def test_carte_personnalisation_visible_superuser(self):
         reponse = _client(
@@ -162,8 +259,10 @@ class AdministrationNavigationTest(TestCase):
         ).get("/administration/")
         self.assertContains(reponse, 'href="/administration/personnalisation/"')
 
-    def test_carte_personnalisation_masquee_staff(self):
-        reponse = _client(staff=True).get("/administration/")
+    def test_personnalisation_inaccessible_au_staff(self):
+        client = _client(staff=True, username="chef")
+        reponse = client.get("/administration/personnalisation/")
+        self.assertEqual(reponse.status_code, 403)
         self.assertNotContains(
-            reponse, 'href="/administration/personnalisation/"'
+            client.get("/"), 'href="/administration/personnalisation/"'
         )

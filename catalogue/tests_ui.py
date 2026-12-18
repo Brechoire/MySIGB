@@ -5,6 +5,7 @@ from django.db import connection
 from django.test import Client, SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 
+from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
 from catalogue.models import (
     Bulletin,
@@ -86,6 +87,7 @@ def _client_connecte(username="lecteur-exemplaires"):
     compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
     compte.save()
+    donner_acces(compte, "catalogue_notices", "catalogue_exemplaires")
     client = Client()
     client.force_login(compte)
     return client
@@ -192,6 +194,13 @@ class ExemplairesFiltresTest(TestCase):
             "le lien de pagination doit conserver le filtre site",
         )
 
+    def test_taille_de_page_exemplaires_suit_la_preference(self):
+        compte = Compte.objects.get(username="lecteur-exemplaires")
+        compte.preferences.nb_per_page_search = 1
+        compte.preferences.save(update_fields=["nb_per_page_search"])
+        reponse = self.client.get("/catalogue/exemplaires/")
+        self.assertEqual(len(reponse.context["page"].object_list), 1)
+
     def test_icones_et_badges_affiches(self):
         reponse = self.client.get("/catalogue/exemplaires/")
         self.assertContains(reponse, 'data-icone="livre"')
@@ -239,7 +248,7 @@ class ExemplairesFiltresTest(TestCase):
         )
         reponse = self.client.get("/catalogue/exemplaires/")
         self.assertContains(reponse, "Revue test")
-        self.assertContains(reponse, 'href="/catalogue/2/"')
+        self.assertContains(reponse, 'href="/catalogue/2/?next=')
 
     def test_liste_exemplaires_borne_le_nombre_de_requetes(self):
         for tri in ("notice", "site"):
@@ -249,7 +258,9 @@ class ExemplairesFiltresTest(TestCase):
                         "/catalogue/exemplaires/", {"tri": tri}
                     )
                 self.assertEqual(reponse.status_code, 200)
-                self.assertLessEqual(len(requetes), 10)
+                # Plafond de la page (dont la sélection légère des identifiants
+                # avant chargement des relations) + 2 requêtes fixes d'accès.
+                self.assertLessEqual(len(requetes), 13)
 
     def test_recherche_conserve_les_filtres(self):
         reponse = self.client.get(

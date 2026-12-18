@@ -9,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from PIL import Image
 
+from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
 from catalogue.models import Notice
 from identite.models import IdentiteReseau
@@ -59,6 +60,9 @@ def _client(username="lecteur"):
     compte = Compte.objects.create_user(username=username)
     compte.force_password_change = False
     compte.save()
+    donner_acces(
+        compte, "catalogue_notices", "catalogue_exemplaires", "suivi_travaux"
+    )
     client = Client()
     client.force_login(compte)
     return client
