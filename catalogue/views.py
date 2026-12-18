@@ -12,14 +12,24 @@ from django.db.models import (
     Subquery,
 )
 from django.db.models.functions import Coalesce
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.functional import cached_property
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 
 from accounts.models import AffichageCatalogue, Preferences
 
+from .forms import RechercheAvanceeForm
 from .models import Exemplaire, Notice, Section, Site, StatutExemplaire, TypeDocument
-from .services import PaginatorFts, rechercher_notices
+from .recherche_avancee import (
+    construire_queryset_recherche,
+    facettes_notices,
+    options_exemplaires,
+)
+from .services import suggerer_recherche, suggerer_termes
 
 NOTICES_PAR_PAGE = 20
 EXEMPLAIRES_PAR_PAGE = 20
@@ -33,6 +43,18 @@ RELATIONS_EXEMPLAIRE = (
     "type_document",
 )
 MODES_AFFICHAGE = frozenset(choix.value for choix in AffichageCatalogue)
+
+
+class _PaginatorTotal(Paginator):
+    """Paginator dont le total a déjà été compté par la recherche."""
+
+    def __init__(self, object_list, per_page: int, total: int, **kwargs):
+        self._total = total
+        super().__init__(object_list, per_page, **kwargs)
+
+    @cached_property
+    def count(self) -> int:
+        return self._total
 
 
 def _preferences_compte(request, creer=False):
@@ -68,13 +90,16 @@ def _affichage_catalogue(request) -> str:
 
 def _redirection_resultats(request):
     """Retourne aux résultats après un changement de mode d'affichage."""
-    parametres = {}
-    q = (request.POST.get("q") or "").strip()
-    if q:
-        parametres["q"] = q
+    parametres = []
+    for nom in request.POST:
+        if nom in ("csrfmiddlewaretoken", "affichage", "page"):
+            continue
+        for valeur in request.POST.getlist(nom):
+            if valeur != "":
+                parametres.append((nom, valeur))
     page = (request.POST.get("page") or "").strip()
     if page.isascii() and page.isdigit() and int(page) > 1:
-        parametres["page"] = page
+        parametres.append(("page", page))
     url = reverse("catalogue:index")
     if parametres:
         url = f"{url}?{urlencode(parametres)}"
@@ -107,8 +132,100 @@ def _identifiant_valide(valeur, identifiants):
     return identifiant if identifiant in identifiants else None
 
 
+def _parametres_barre(request):
+    """Paramètres à conserver dans les champs cachés du changement d'affichage."""
+    return [
+        (nom, valeur)
+        for nom, valeurs in request.GET.lists()
+        if nom not in ("page", "affichage", "csrfmiddlewaretoken")
+        for valeur in valeurs
+        if valeur != ""
+    ]
+
+
+def _url_sans_criteres(request, parametres):
+    copie = request.GET.copy()
+    for nom in parametres:
+        copie.pop(nom, None)
+    copie.pop("page", None)
+    query = copie.urlencode()
+    url = reverse("catalogue:index")
+    return f"{url}?{query}" if query else url
+
+
+def _annoter_page_notices(page, affichage):
+    """Ajoute les compteurs d'exemplaires et le type principal de la page."""
+    nb_directs = (
+        Exemplaire.objects.filter(notice_id=OuterRef("pk"))
+        .order_by()
+        .values("notice_id")
+        .annotate(n=Count("*"))
+        .values("n")
+    )
+    nb_via_bulletin = (
+        Exemplaire.objects.filter(
+            bulletin__notice_id=OuterRef("pk"),
+            bulletin__isnull=False,
+        )
+        .filter(Q(notice_id__isnull=True) | ~Q(notice_id=OuterRef("pk")))
+        .order_by()
+        .values("bulletin__notice_id")
+        .annotate(n=Count("*"))
+        .values("n")
+    )
+    page.object_list = page.object_list.annotate(
+        nb_exemplaires=Coalesce(
+            Subquery(nb_directs, output_field=IntegerField()), 0
+        )
+        + Coalesce(
+            Subquery(nb_via_bulletin, output_field=IntegerField()), 0
+        )
+    ).prefetch_related("responsabilites__auteur")
+    if affichage == AffichageCatalogue.CARTES:
+        type_principal = (
+            Exemplaire.objects.filter(
+                Q(notice_id=OuterRef("pk"))
+                | Q(bulletin__notice_id=OuterRef("pk")),
+                type_document__isnull=False,
+            )
+            .values("type_document__libelle")
+            .annotate(n=Count("*"))
+            .order_by("-n", "type_document__libelle")
+            .values("type_document__libelle")[:1]
+        )
+        page.object_list = (
+            page.object_list.annotate(
+                type_principal=Subquery(type_principal, output_field=CharField())
+            )
+            .select_related(
+                "editeur_1", "editeur_2", "collection", "sous_collection"
+            )
+            .only(
+                "id",
+                "legacy_notice_id",
+                "titre",
+                "annee",
+                "code",
+                "resume",
+                "numero_volume",
+                "editeur_1",
+                "editeur_1__nom",
+                "editeur_2",
+                "editeur_2__nom",
+                "collection",
+                "collection__nom",
+                "sous_collection",
+                "sous_collection__nom",
+            )
+        )
+    else:
+        page.object_list = page.object_list.only(
+            "id", "legacy_notice_id", "titre", "annee", "code"
+        )
+
+
 def index(request):
-    """Recherche des notices ; aucune liste tant qu'aucun terme n'est saisi."""
+    """Recherche simple et avancée des notices du catalogue."""
     if request.method == "POST":
         affichage = request.POST.get("affichage")
         if request.user.is_authenticated and affichage in MODES_AFFICHAGE:
@@ -118,97 +235,111 @@ def index(request):
                 preferences.save(update_fields=["affichage_catalogue"])
         return _redirection_resultats(request)
 
-    q = request.GET.get("q", "").strip()
+    facettes = facettes_notices()
+    options = options_exemplaires()
+    form = RechercheAvanceeForm(
+        request.GET if request.GET else None,
+        facettes=facettes,
+        options=options,
+    )
     affichage = _affichage_catalogue(request)
     page = None
-    if q:
-        notices, expression = rechercher_notices(q)
-        notices = notices.order_by("titre", "legacy_notice_id")
+    correction = None
+    suggestions_recherche = []
+    criteres_actifs = []
+    terme_affiche = ""
+    recherche_effectuee = False
+    recherche_simple = False
+    onglet_actif = form.onglet_actif()
+
+    if request.GET and form.is_valid() and form.a_des_criteres():
+        recherche_effectuee = True
         par_page = _nb_par_page(request, NOTICES_PAR_PAGE)
-        if expression:
-            paginator = PaginatorFts(notices, par_page, expression)
-        else:
-            paginator = Paginator(notices, par_page)
-        page = paginator.get_page(request.GET.get("page"))
-        nb_directs = (
-            Exemplaire.objects.filter(notice_id=OuterRef("pk"))
-            .order_by()
-            .values("notice_id")
-            .annotate(n=Count("*"))
-            .values("n")
+        recherche_simple = form.est_recherche_simple()
+        if recherche_simple:
+            rechercher = form.cleaned_data.get("q") or ""
+            terme_affiche = rechercher.strip()
+        qs = construire_queryset_recherche(
+            form.cleaned_data, form.date_min, form.date_max
         )
-        nb_via_bulletin = (
-            Exemplaire.objects.filter(
-                bulletin__notice_id=OuterRef("pk"),
-                bulletin__isnull=False,
-            )
-            .filter(Q(notice_id__isnull=True) | ~Q(notice_id=OuterRef("pk")))
-            .order_by()
-            .values("bulletin__notice_id")
-            .annotate(n=Count("*"))
-            .values("n")
+        qs = qs.order_by("titre", "legacy_notice_id")
+        total = qs.count()
+        if recherche_simple and total == 0:
+            q = terme_affiche
+            recherche_exacte = request.GET.get("exact") == "1"
+            suggestions_recherche = suggerer_recherche(q)
+            if suggestions_recherche and not recherche_exacte:
+                suggestion = suggestions_recherche[0]
+                qs_corrige = construire_queryset_recherche(
+                    {"q": suggestion.requete}
+                ).order_by("titre", "legacy_notice_id")
+                total_corrige = qs_corrige.count()
+                if total_corrige > 0:
+                    qs = qs_corrige
+                    total = total_corrige
+                    terme_affiche = suggestion.requete
+                    correction = {
+                        "terme_origine": q,
+                        "terme_corrige": suggestion.requete,
+                        "autres": suggestions_recherche[1:],
+                        "url_recherche_exacte": (
+                            f"{reverse('catalogue:index')}?"
+                            f"{urlencode({'q': q, 'exact': '1'})}"
+                        ),
+                    }
+                    suggestions_recherche = []
+        page = _PaginatorTotal(qs, par_page, total).get_page(
+            request.GET.get("page")
         )
-        page.object_list = page.object_list.annotate(
-            nb_exemplaires=Coalesce(
-                Subquery(nb_directs, output_field=IntegerField()), 0
-            )
-            + Coalesce(
-                Subquery(nb_via_bulletin, output_field=IntegerField()), 0
-            )
-        ).prefetch_related("responsabilites__auteur")
-        if affichage == AffichageCatalogue.CARTES:
-            type_principal = (
-                Exemplaire.objects.filter(
-                    Q(notice_id=OuterRef("pk"))
-                    | Q(bulletin__notice_id=OuterRef("pk")),
-                    type_document__isnull=False,
+        _annoter_page_notices(page, affichage)
+        if not recherche_simple:
+            criteres_actifs = form.criteres_actifs()
+            for critere in criteres_actifs:
+                critere["url_suppression"] = _url_sans_criteres(
+                    request, critere["parametres"]
                 )
-                .values("type_document__libelle")
-                .annotate(n=Count("*"))
-                .order_by("-n", "type_document__libelle")
-                .values("type_document__libelle")[:1]
-            )
-            page.object_list = (
-                page.object_list.annotate(
-                    type_principal=Subquery(
-                        type_principal, output_field=CharField()
-                    )
-                )
-                .select_related(
-                    "editeur_1", "editeur_2", "collection", "sous_collection"
-                )
-                .only(
-                    "id",
-                    "legacy_notice_id",
-                    "titre",
-                    "annee",
-                    "code",
-                    "resume",
-                    "numero_volume",
-                    "editeur_1",
-                    "editeur_1__nom",
-                    "editeur_2",
-                    "editeur_2__nom",
-                    "collection",
-                    "collection__nom",
-                    "sous_collection",
-                    "sous_collection__nom",
-                )
-            )
-        else:
-            page.object_list = page.object_list.only(
-                "id", "legacy_notice_id", "titre", "annee", "code"
-            )
+
+    q_saisi = request.GET.get("q", "").strip() if request.GET else ""
     return render(
         request,
         "catalogue/index.html",
         {
+            "form": form,
             "page": page,
-            "q": q,
+            "q": q_saisi,
             "affichage": affichage,
             "retour": request.get_full_path(),
+            "terme_affiche": terme_affiche,
+            "correction": correction,
+            "suggestions_recherche": suggestions_recherche,
+            "recherche_effectuee": recherche_effectuee,
+            "recherche_simple": recherche_simple,
+            "criteres_actifs": criteres_actifs,
+            "onglet_actif": onglet_actif,
+            "date_mode_actif": (
+                request.GET.get("date_mode") or "exacte"
+            )
+            if request.GET
+            else "exacte",
+            "parametres_recherche": _parametres_barre(request),
+            "facettes_types": facettes["types"],
+            "facettes_statuts": facettes["statuts"],
+            "types_coches": set(request.GET.getlist("type_notice"))
+            if request.GET
+            else set(),
+            "statuts_coches": set(request.GET.getlist("statut_notice"))
+            if request.GET
+            else set(),
         },
     )
+
+
+@require_GET
+@never_cache
+def suggestions(request):
+    """Retourne jusqu'à huit suggestions pour le dernier mot saisi."""
+    q = request.GET.get("q", "").strip()[:100]
+    return JsonResponse({"suggestions": suggerer_termes(q)})
 
 
 def notice_detail(request, notice_id: int):

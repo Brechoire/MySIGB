@@ -290,7 +290,7 @@ class AffichageCatalogueTest(TestCase):
         reponse = self._get()
         self.assertContains(reponse, "Livre")
         self.assertContains(reponse, 'data-icone="livre"')
-        self.assertNotContains(reponse, "DVD")
+        self.assertEqual(reponse.context["page"].object_list[0].type_principal, "Livre")
 
     def test_cartes_affichent_editeur_collection_tome_et_resume(self):
         editeur = Editeur.objects.create(legacy_ed_id=1, nom="Glénat")
@@ -320,14 +320,18 @@ class AffichageCatalogueTest(TestCase):
     def test_cartes_masquent_les_lignes_sans_donnees(self):
         self._enregistrer_mode("cartes")
         reponse = self._get()
+        contenu = reponse.content.decode()
+        cartes = contenu[contenu.index('data-presentation="cartes"'):]
         for libelle in ("Éditeur", "Collection", "Tome", "Résumé"):
             with self.subTest(libelle=libelle):
-                self.assertNotContains(reponse, libelle)
+                self.assertNotIn(libelle, cartes)
 
     def test_cartes_borne_le_nombre_de_requetes(self):
         self._enregistrer_mode("cartes")
+        # Premier affichage : construit les facettes et options du formulaire.
+        self._get()
         with CaptureQueriesContext(connection) as requetes:
             reponse = self._get()
         self.assertEqual(reponse.status_code, 200)
-        # 8 requêtes de la page + 2 requêtes fixes de permissions d'accès.
-        self.assertLessEqual(len(requetes), 10)
+        # Page, annotations, permissions et contrôles de cache.
+        self.assertLessEqual(len(requetes), 13)

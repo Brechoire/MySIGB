@@ -88,7 +88,7 @@
     outline-offset: 0;
   }
 
-  :where([tabindex="-1"]):focus {
+  :where([tabindex="-1"]):focus-visible {
     outline: 3px solid var(--color-blue-600);
     outline-offset: -3px;
   }
@@ -416,6 +416,43 @@
   }
 
   /*
+   * Onglets de la recherche avancée (progressive enhancement).
+   */
+  .recherche-onglets {
+    @apply flex flex-wrap gap-1 border-b border-gray-200 pb-2;
+  }
+
+  .recherche-onglets[hidden],
+  [data-panneau][hidden] {
+    display: none;
+  }
+
+  .recherche-onglet {
+    @apply inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-base font-semibold text-gray-700 no-underline transition hover:bg-blue-50 hover:text-blue-800;
+  }
+
+  .recherche-onglet[aria-selected="true"] {
+    @apply bg-blue-700 text-white hover:bg-blue-700 hover:text-white;
+  }
+
+  /*
+   * Liste de suggestions de recherche (combobox progressive).
+   * Sans JavaScript, la liste reste absente du DOM.
+   */
+  .suggestions-catalogue {
+    @apply absolute left-0 right-0 top-[calc(100%+0.25rem)] z-50 m-0 max-h-72 list-none overflow-y-auto rounded-xl border border-gray-300 bg-white p-1 shadow-lg;
+  }
+
+  .suggestions-catalogue li {
+    @apply min-h-11 cursor-pointer list-none break-words rounded-lg px-3 py-2 text-base text-gray-900;
+  }
+
+  .suggestions-catalogue li[aria-selected="true"],
+  .suggestions-catalogue li:hover {
+    @apply bg-blue-50 text-blue-900;
+  }
+
+  /*
    * Métadonnées explicites des cartes du catalogue : libellé discret,
    * valeur lisible, alignement en deux colonnes.
    */
@@ -536,6 +573,20 @@
 
     .badge-statut {
       border: 1px solid ButtonText;
+    }
+
+    .suggestions-catalogue {
+      border: 1px solid ButtonText;
+    }
+
+    .recherche-onglet[aria-selected="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .suggestions-catalogue li[aria-selected="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
     }
 
     .texte-infobulle,

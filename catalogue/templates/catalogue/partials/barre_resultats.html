@@ -10,7 +10,9 @@ revient sur les mêmes résultats (recherche et page conservées).
 
     <form method="post" action="{% url 'catalogue:index' %}" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
         {% csrf_token %}
-        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% for nom, valeur in parametres_recherche %}
+        <input type="hidden" name="{{ nom }}" value="{{ valeur }}">
+        {% endfor %}
         {% if page.number > 1 %}<input type="hidden" name="page" value="{{ page.number }}">{% endif %}
 
         <span id="affichage-label" class="text-sm font-medium text-gray-700">Affichage</span>

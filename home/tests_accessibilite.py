@@ -5,8 +5,11 @@ garantir : langue, lien d'évitement, repères, navigation, tableaux et
 formulaires. Les contrastes, le zoom et les lecteurs d'écran restent
 vérifiés manuellement.
 """
+from pathlib import Path
+
+from django.conf import settings
 from django.template.loader import render_to_string
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
@@ -103,6 +106,15 @@ class FormulaireAccessibiliteTest(TestCase):
         )
         self.assertContains(reponse, 'role="alert"')
         self.assertContains(reponse, 'id="id_username"')
+
+
+class FocusSectionsTest(SimpleTestCase):
+    def test_focus_des_elements_tabindex_negatif_reserve_au_clavier(self):
+        css = (Path(settings.BASE_DIR) / "assets/css/input.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(':where([tabindex="-1"]):focus-visible', css)
+        self.assertNotIn(':where([tabindex="-1"]):focus {', css)
 
 
 class TableauxAccessibiliteTest(TestCase):

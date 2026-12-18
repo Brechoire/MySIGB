@@ -298,6 +298,14 @@ class Notice(models.Model):
         verbose_name = "notice"
         verbose_name_plural = "notices"
         ordering = ["titre"]
+        indexes = [
+            models.Index(fields=["typdoc"], name="notice_typdoc_idx"),
+            models.Index(fields=["statut"], name="notice_statut_idx"),
+            models.Index(fields=["date_parution"], name="notice_date_par_idx"),
+            models.Index(
+                fields=["titre", "legacy_notice_id"], name="notice_titre_id_idx"
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.titre or f"Notice {self.legacy_notice_id}"
