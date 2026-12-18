@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load acces %}
 
 {% block title %}Catalogue - {{ identite.nom }}{% endblock %}
@@ -9,43 +10,204 @@
         <div class="max-w-3xl">
             <h1 id="catalogue-titre" class="text-3xl sm:text-4xl">Catalogue</h1>
             <p class="mt-3 max-w-prose text-base leading-relaxed text-gray-700">
-                Recherchez une notice par titre, complément de titre ou code (ISBN/ISSN),
-                puis ouvrez sa fiche pour consulter les auteurs et les exemplaires.
+                Recherchez une notice par titre, auteur, catégorie, éditeur ou code,
+                ou affinez avec les critères avancés.
             </p>
         </div>
 
-        <form method="get" action="{% url 'catalogue:index' %}" role="search" aria-label="Recherche dans le catalogue" class="mt-5 rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-5">
-            <label for="q">Rechercher par titre ou code</label>
-            <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div class="min-w-0 flex-1">
-                    <input type="search" id="q" name="q" value="{{ q }}" placeholder="Titre, ISBN, ISSN…" aria-describedby="recherche-aide" class="mt-0 min-h-12">
+        <form method="get" action="{% url 'catalogue:index' %}#resultats-cible" role="search" aria-label="Recherche dans le catalogue" data-recherche-catalogue data-suggestions-url="{% url 'catalogue:suggestions' %}" class="mt-5 rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-5" novalidate>
+            {% if form.errors %}
+            <div role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-base text-red-900">
+                <p class="font-semibold">Certains critères sont invalides.</p>
+                <ul class="mt-1 pl-5">
+                    {% for champ in form %}
+                        {% if champ.errors %}
+                        <li><a href="#{{ champ.id_for_label }}">{{ champ.label }}</a> : {{ champ.errors|join:" " }}</li>
+                        {% endif %}
+                    {% endfor %}
+                    {% for erreur in form.non_field_errors %}
+                    <li>{{ erreur }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <div data-recherche-avancee data-onglet-actif="{{ onglet_actif }}">
+                <div role="tablist" aria-label="Critères de recherche avancée" class="recherche-onglets" data-onglets-recherche hidden>
+                    <button type="button" role="tab" id="onglet-notice" aria-controls="panneau-notice" aria-selected="true" tabindex="0" data-onglet-cible="notice" class="recherche-onglet">Auteur / titre</button>
+                    <button type="button" role="tab" id="onglet-editeur" aria-controls="panneau-editeur" aria-selected="false" tabindex="-1" data-onglet-cible="editeur" class="recherche-onglet">Éditeur / collection</button>
+                    <button type="button" role="tab" id="onglet-exemplaire" aria-controls="panneau-exemplaire" aria-selected="false" tabindex="-1" data-onglet-cible="exemplaire" class="recherche-onglet">Exemplaire</button>
                 </div>
+
+                <section id="panneau-notice" data-panneau="notice" aria-labelledby="titre-panneau-notice" class="mt-4 first:mt-0">
+                    <h2 id="titre-panneau-notice" class="text-xl">Auteur / titre</h2>
+                    <div class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div class="sm:col-span-2 lg:col-span-3">
+                            <label for="{{ form.q.id_for_label }}">{{ form.q.label }}</label>
+                            <div class="relative mt-1" data-suggestions-conteneur>
+                                {{ form.q }}
+                            </div>
+                            <p id="recherche-aide" class="helptext mt-1">
+                                Exemples : « Misérables », « Hugo », « 978-2-… ».
+                                La recherche par titre et par code ignore les accents et les majuscules ; des suggestions sont proposées pendant la saisie.
+                            </p>
+                            {% if form.q.errors %}
+                            <div role="alert" class="errorlist">{{ form.q.errors }}</div>
+                            {% endif %}
+                        </div>
+
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.titre %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.auteur %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.categorie %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.code %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.identifiant %}
+
+                        <fieldset class="sm:col-span-2 lg:col-span-3">
+                            <legend class="text-base font-semibold text-gray-900">{{ form.type_notice.label }}</legend>
+                            <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                {% for facette in facettes_types %}
+                                <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-800 transition hover:bg-blue-50">
+                                    <input type="checkbox" name="type_notice" value="{{ facette.valeur }}" class="size-5 shrink-0 rounded border-gray-500 text-blue-600 focus:ring-blue-600"{% if facette.valeur in types_coches %} checked{% endif %}>
+                                    <span class="min-w-0 flex-1">{{ facette.libelle }}</span>
+                                    <span class="shrink-0 text-xs text-gray-600">{{ facette.nombre }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            {% if form.type_notice.errors %}
+                            <div role="alert" class="errorlist">{{ form.type_notice.errors }}</div>
+                            {% endif %}
+                        </fieldset>
+
+                        <fieldset class="sm:col-span-2 lg:col-span-3">
+                            <legend class="text-base font-semibold text-gray-900">{{ form.statut_notice.label }}</legend>
+                            <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                {% for facette in facettes_statuts %}
+                                <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-800 transition hover:bg-blue-50">
+                                    <input type="checkbox" name="statut_notice" value="{{ facette.valeur }}" class="size-5 shrink-0 rounded border-gray-500 text-blue-600 focus:ring-blue-600"{% if facette.valeur in statuts_coches %} checked{% endif %}>
+                                    <span class="min-w-0 flex-1">{{ facette.libelle }}</span>
+                                    <span class="shrink-0 text-xs text-gray-600">{{ facette.nombre }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            {% if form.statut_notice.errors %}
+                            <div role="alert" class="errorlist">{{ form.statut_notice.errors }}</div>
+                            {% endif %}
+                        </fieldset>
+
+                        <fieldset class="sm:col-span-2 lg:col-span-3">
+                            <legend class="text-base font-semibold text-gray-900">Date de publication ou d’édition</legend>
+                            <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                                <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 font-normal text-gray-800">
+                                    <input type="radio" name="date_mode" value="exacte" class="size-5 border-gray-500 text-blue-600 focus:ring-blue-600"{% if date_mode_actif != "periode" %} checked{% endif %}>
+                                    Date exacte
+                                </label>
+                                <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 font-normal text-gray-800">
+                                    <input type="radio" name="date_mode" value="periode" class="size-5 border-gray-500 text-blue-600 focus:ring-blue-600"{% if date_mode_actif == "periode" %} checked{% endif %}>
+                                    Période
+                                </label>
+                            </div>
+                            <div class="mt-2 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                                <div>
+                                    <label for="{{ form.date_debut.id_for_label }}">{{ form.date_debut.label }}</label>
+                                    {{ form.date_debut }}
+                                    <p class="helptext mt-1">AAAA, MM/AAAA ou JJ/MM/AAAA.</p>
+                                    {% if form.date_debut.errors %}
+                                    <div role="alert" class="errorlist">{{ form.date_debut.errors }}</div>
+                                    {% endif %}
+                                </div>
+                                <div data-date-fin>
+                                    <label for="{{ form.date_fin.id_for_label }}">{{ form.date_fin.label }}</label>
+                                    {{ form.date_fin }}
+                                    <p class="helptext mt-1">AAAA, MM/AAAA ou JJ/MM/AAAA.</p>
+                                    {% if form.date_fin.errors %}
+                                    <div role="alert" class="errorlist">{{ form.date_fin.errors }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% if form.date_mode.errors %}
+                            <div role="alert" class="errorlist">{{ form.date_mode.errors }}</div>
+                            {% endif %}
+                        </fieldset>
+                    </div>
+                </section>
+
+                <section id="panneau-editeur" data-panneau="editeur" aria-labelledby="titre-panneau-editeur" class="mt-4 first:mt-0">
+                    <h2 id="titre-panneau-editeur" class="text-xl">Éditeur / collection</h2>
+                    <div class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.editeur %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.collection %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.sous_collection %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.serie %}
+                    </div>
+                </section>
+
+                <section id="panneau-exemplaire" data-panneau="exemplaire" aria-labelledby="titre-panneau-exemplaire" class="mt-4 first:mt-0">
+                    <h2 id="titre-panneau-exemplaire" class="text-xl">Exemplaire</h2>
+                    <p class="mt-1 max-w-prose text-base text-gray-700">
+                        Filtre les notices ayant au moins un exemplaire correspondant aux critères.
+                    </p>
+                    <div class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.code_barres %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.cote %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.site %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.section %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.statut_exemplaire %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.type_exemplaire %}
+                    </div>
+                </section>
+            </div>
+
+            <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4">
                 <button type="submit" class="min-h-12 w-full shrink-0 justify-center gap-2 px-5 sm:w-48">
                     <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                     </svg>
                     Rechercher
                 </button>
-            </div>
-            <div class="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <p id="recherche-aide" class="text-sm text-gray-600">
-                    Exemples : « Misérables », « Notre-Dame », « 978-2-… ».
-                    La recherche ignore les accents et les majuscules.
-                </p>
-                {% if q %}
                 <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center text-base font-medium">Effacer la recherche</a>
-                {% endif %}
             </div>
         </form>
     </section>
 
-    {% if q %}
-    <section id="resultats" aria-labelledby="resultats-titre" tabindex="-1">
+    {% if recherche_effectuee %}
+    <div id="resultats-cible" aria-hidden="true" class="scroll-mt-32"></div>
+    <section id="resultats" aria-labelledby="resultats-titre" tabindex="-1" class="scroll-mt-32">
+        {% if criteres_actifs %}
+        <div class="mb-4 flex flex-wrap items-center gap-2" aria-label="Critères actifs">
+            <span class="text-sm font-medium text-gray-700">Critères actifs :</span>
+            {% for critere in criteres_actifs %}
+            <span class="inline-flex max-w-full items-center gap-1 rounded-full border border-blue-200 bg-blue-50 py-1 pl-3 pr-1 text-sm text-blue-900">
+                <span class="min-w-0 break-words">{{ critere.libelle }} : {{ critere.valeur }}</span>
+                <a href="{{ critere.url_suppression }}" class="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-blue-900 no-underline hover:bg-blue-200" aria-label="Retirer le critère {{ critere.libelle }} : {{ critere.valeur }}">×</a>
+            </span>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if correction %}
+        <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-base text-amber-950">
+            <p class="break-words">
+                Aucun résultat pour « {{ correction.terme_origine }} ».
+                Vouliez-vous dire
+                <a href="{% url 'catalogue:index' %}?q={{ correction.terme_corrige|urlencode }}" class="font-semibold">« {{ correction.terme_corrige }} »</a> ?
+            </p>
+            {% if correction.autres %}
+            <p class="mt-1 break-words text-sm text-amber-900">
+                Autres suggestions :
+                {% for suggestion in correction.autres %}<a href="{% url 'catalogue:index' %}?q={{ suggestion.requete|urlencode }}">« {{ suggestion.requete }} »</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+            </p>
+            {% endif %}
+            <p class="mt-1">
+                <a href="{{ correction.url_recherche_exacte }}" class="inline-flex min-h-11 items-center">Rechercher exactement « {{ correction.terme_origine }} »</a>
+            </p>
+        </div>
+        {% endif %}
+
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="min-w-0 max-w-2xl flex-1">
-                <h2 id="resultats-titre" class="break-words">Résultats pour « {{ q }} »</h2>
+                <h2 id="resultats-titre" class="break-words">{% if recherche_simple %}Résultats pour « {{ terme_affiche }} »{% else %}Résultats de la recherche{% endif %}</h2>
                 <p class="mt-1 break-words text-base text-gray-700">
-                    Recherche dans les notices du catalogue.
+                    {% if recherche_simple %}Recherche dans les notices du catalogue.{% else %}Notices correspondant à tous les critères actifs.{% endif %}
                 </p>
             </div>
             {% if user|peut_voir:"catalogue:exemplaires" %}
@@ -80,18 +242,30 @@
                 </svg>
             </span>
             <h3 class="mt-4">Aucune notice ne correspond à la recherche</h3>
+            {% if recherche_simple %}
             <p class="mx-auto mt-1 max-w-prose break-words text-base text-gray-700">
                 Aucun résultat pour « {{ q }} ». Vérifiez l'orthographe ou essayez un autre titre, un complément de titre ou un code.
             </p>
+            {% else %}
+            <p class="mx-auto mt-1 max-w-prose break-words text-base text-gray-700">
+                Aucune notice ne correspond à ces critères. Retirez un filtre ou élargissez la recherche.
+            </p>
+            {% endif %}
+            {% if suggestions_recherche %}
+            <p class="mx-auto mt-2 max-w-prose break-words text-base text-gray-700">
+                Vouliez-vous dire :
+                {% for suggestion in suggestions_recherche %}<a href="{% url 'catalogue:index' %}?q={{ suggestion.requete|urlencode }}" class="font-semibold">« {{ suggestion.requete }} »</a>{% if not forloop.last %}, {% endif %}{% endfor %} ?
+            </p>
+            {% endif %}
             <a href="{% url 'catalogue:index' %}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
                 Effacer la recherche
             </a>
         </div>
         {% endif %}
     </section>
-    {% else %}
+    {% elif not form.errors %}
     <section aria-labelledby="demarrage-titre">
-        <div class="rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
+        <div class="rounded-xl border border-dashed border-gray-400 bg-white p-8 text-center">
             <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-600">
                 <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -99,11 +273,10 @@
             </span>
             <h2 id="demarrage-titre" class="mt-4">Commencez par une recherche</h2>
             <p class="mx-auto mt-1 max-w-prose text-base text-gray-700">
-                Saisissez un titre, un complément de titre ou un code (ISBN/ISSN)
-                pour afficher les notices du catalogue.
+                Saisissez un titre, un auteur, une catégorie ou un code, ou utilisez les onglets de recherche avancée.
             </p>
             <p class="mx-auto mt-2 max-w-prose text-sm text-gray-600">
-                La recherche ignore les accents et les majuscules.
+                La recherche par titre et par code ignore les accents et les majuscules.
             </p>
             {% if user|peut_voir:"catalogue:exemplaires" %}
             <a href="{% url 'catalogue:exemplaires' %}" class="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">
@@ -114,4 +287,10 @@
     </section>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/suggestions-catalogue.js' %}" defer></script>
+<script src="{% static 'js/recherche-avancee.js' %}" defer></script>
+<script src="{% static 'js/resultats-catalogue.js' %}" defer></script>
 {% endblock %}

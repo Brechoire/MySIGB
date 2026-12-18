@@ -5,7 +5,7 @@ PAGES = (
         "cle": "catalogue_notices",
         "libelle": "Notices",
         "groupe": "Catalogue",
-        "vues": ("catalogue:index", "catalogue:notice_detail"),
+        "vues": ("catalogue:index", "catalogue:notice_detail", "catalogue:suggestions"),
         "ordre": 10,
         "description": "Recherche des notices et consultation d'une fiche.",
     },

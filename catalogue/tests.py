@@ -185,12 +185,15 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "<td>2</td>", html=True)
 
     def test_sans_recherche_n_affiche_pas_les_notices(self):
+        # Le premier appel construit les facettes et les options du formulaire.
+        self.client.get("/catalogue/")
         with CaptureQueriesContext(connection) as requetes:
             reponse = self.client.get("/catalogue/")
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, "Commencez par une recherche")
         self.assertNotContains(reponse, "<table")
         self.assertNotContains(reponse, "Les Misérables")
+        self.assertIsNone(reponse.context["page"])
         self.assertFalse(
             any(
                 "catalogue_notice" in requete["sql"]
@@ -199,12 +202,14 @@ class CatalogueVuesTest(TestCase):
         )
 
     def test_liste_borne_le_nombre_de_requetes(self):
+        # Les facettes et options sont en cache après le premier affichage.
+        self.client.get("/catalogue/")
         with CaptureQueriesContext(connection) as requetes:
             reponse = self.client.get("/catalogue/", {"q": "Misérables"})
         self.assertEqual(reponse.status_code, 200)
-        # 8 requêtes de la page + 2 requêtes fixes de permissions (groupes et
-        # permissions du compte), mises en cache pour toute la requête.
-        self.assertLessEqual(len(requetes), 10)
+        # Requête de recherche, comptage, page, annotations, permissions et
+        # contrôles de cache : plafond constant.
+        self.assertLessEqual(len(requetes), 13)
 
     def test_recherche_ignore_les_accents_et_la_casse(self):
         for terme in ("MISÉRABLES", "miserables", "Mis"):
