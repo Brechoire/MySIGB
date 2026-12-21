@@ -8,6 +8,7 @@ TOUTES_LES_PAGES = (
     "catalogue_notices",
     "catalogue_exemplaires",
     "adherents_lecteurs",
+    "prets_consultation",
     "suivi_travaux",
 )
 
@@ -191,6 +192,30 @@ class NavigationModulesTest(TestCase):
         Compte.objects.create_user(username="jdupont")
         reponse = _client(staff=True).get("/comptes/jdupont/")
         self.assertEqual(reponse.context["navigation"]["module_actif"], "accueil")
+
+    def test_circulation_sidebar_ordre_et_liens(self):
+        reponse = _client(acces=TOUTES_LES_PAGES).get("/adherents/")
+        navigation = reponse.context["navigation"]
+        self.assertEqual(navigation["module_actif"], "circulation")
+        self.assertEqual(
+            [module["label"] for module in navigation["modules"]],
+            ["Accueil", "Catalogue", "Circulation", "Suivi"],
+        )
+        groupe = navigation["sidebar_groupes"][0]
+        self.assertEqual(groupe["titre"], "Prêt")
+        self.assertTrue(groupe["ouvert"])
+        self.assertEqual(
+            [lien["label"] for lien in groupe["liens"]],
+            [
+                "Recherche emprunteur",
+                "Prêts en cours",
+                "Retards",
+                "Médiathèques",
+            ],
+        )
+        self.assertTrue(groupe["liens"][0]["actif"])
+        self.assertEqual(groupe["liens"][1]["url"], "/prets/")
+        self.assertEqual(groupe["liens"][2]["url"], "/prets/retards/")
 
     def test_suivi_module_actif_et_sidebar(self):
         reponse = _client(acces=("suivi_travaux",)).get("/suivi/")

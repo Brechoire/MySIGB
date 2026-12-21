@@ -1,0 +1,83 @@
+<div class="overflow-x-auto" role="region" aria-label="{% if masquer_adherent %}Prêts en cours de l’adhérent{% else %}Liste des prêts en cours{% endif %}" tabindex="0">
+    <table>
+        <caption class="sr-only">{% if masquer_adherent %}Prêts en cours de {{ adherent.nom_complet }}{% else %}Liste des prêts en cours{% endif %}</caption>
+        <thead>
+            <tr>
+                {% if not masquer_adherent %}
+                <th scope="col">Adhérent</th>
+                {% endif %}
+                <th scope="col">Document</th>
+                <th scope="col">Exemplaire</th>
+                <th scope="col">Prêté le</th>
+                <th scope="col">Retour prévu</th>
+                <th scope="col">Statut</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pret in prets %}
+            <tr class="transition hover:bg-gray-50">
+                {% if not masquer_adherent %}
+                <td class="align-top">
+                    {% if pret.adherent %}
+                    <a href="{% url 'prets:adherent' pret.adherent.legacy_empr_id %}" class="inline-flex min-h-11 flex-col justify-center break-words text-base font-semibold text-blue-800 no-underline underline-offset-2 hover:underline">
+                        <span>{{ pret.adherent.nom|default:"—" }}</span>
+                        <span class="text-sm font-normal">{{ pret.adherent.prenom }}</span>
+                    </a>
+                    {% if pret.adherent.code_barres %}
+                    <span class="block select-all font-mono text-sm text-gray-600">{{ pret.adherent.code_barres }}</span>
+                    {% endif %}
+                    {% else %}
+                    <span class="block text-base font-semibold">Adhérent inconnu</span>
+                    <span class="block font-mono text-sm text-gray-600">PMB {{ pret.legacy_idempr }}</span>
+                    {% endif %}
+                </td>
+                {% endif %}
+                <td class="max-w-md break-words align-top">
+                    {% include "prets/partials/document.html" with pret=pret %}
+                </td>
+                <td class="align-top">
+                    {% if pret.exemplaire %}
+                    {% if pret.exemplaire.cote %}
+                    <span class="block whitespace-nowrap font-mono text-sm font-semibold text-gray-900">{{ pret.exemplaire.cote }}</span>
+                    {% endif %}
+                    {% if pret.exemplaire.code_barres %}
+                    <span class="block select-all whitespace-nowrap font-mono text-sm text-gray-600">{{ pret.exemplaire.code_barres }}</span>
+                    {% endif %}
+                    {% if pret.exemplaire.site %}
+                    <span class="block text-sm text-gray-600">{{ pret.exemplaire.site }}</span>
+                    {% endif %}
+                    {% if not pret.exemplaire.cote and not pret.exemplaire.code_barres and not pret.exemplaire.site %}—{% endif %}
+                    {% else %}
+                    <span class="block text-sm text-gray-600">Exemplaire inconnu</span>
+                    <span class="block font-mono text-sm text-gray-600">PMB {{ pret.legacy_idexpl }}</span>
+                    {% endif %}
+                </td>
+                <td class="whitespace-nowrap align-top">{{ pret.date_pret|date:"d/m/Y"|default:"—" }}</td>
+                <td class="whitespace-nowrap align-top">
+                    {% if pret.date_retour_prevue %}{{ pret.date_retour_prevue|date:"d/m/Y" }}{% else %}Échéance inconnue{% endif %}
+                </td>
+                <td class="whitespace-nowrap align-top">
+                    {% if pret.est_en_retard %}
+                    {% with jours=pret.jours_retard %}
+                    <span class="badge-pret" data-variante="retard">
+                        {% include "partials/icone.html" with nom="alerte" classe="size-4 shrink-0" %}
+                        <span>En retard de {{ jours }} jour{{ jours|pluralize }}</span>
+                    </span>
+                    {% endwith %}
+                    {% elif pret.date_retour_prevue %}
+                    <span class="badge-pret" data-variante="a_jour">
+                        {% include "partials/icone.html" with nom="horloge" classe="size-4 shrink-0" %}
+                        <span>À jour</span>
+                    </span>
+                    {% else %}
+                    <span class="badge-pret" data-variante="inconnu">
+                        {% include "partials/icone.html" with nom="info" classe="size-4 shrink-0" %}
+                        <span>Échéance inconnue</span>
+                    </span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

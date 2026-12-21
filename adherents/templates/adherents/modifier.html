@@ -4,7 +4,7 @@
 {% block title %}Modifier {{ adherent.nom_complet }} - Adhérents - {{ identite.nom }}{% endblock %}
 
 {% block content %}
-<div class="mx-auto max-w-5xl space-y-8">
+<div class="space-y-8">
     <nav aria-label="Fil d'Ariane">
         <a href="{% url 'adherents:detail' adherent.legacy_empr_id %}?next={{ retour_url|urlencode }}" class="inline-flex min-h-11 items-center gap-2 text-base font-medium">
             <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">

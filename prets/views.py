@@ -1,0 +1,90 @@
+"""Vues des prêts : encours, retards et historique par adhérent (lecture seule)."""
+from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+
+from acces.regles import utilisateur_peut_voir_vue
+from adherents.models import Adherent
+
+from .services import (
+    PAR_PAGE,
+    STATUTS,
+    compteurs_prets,
+    filtrer_prets,
+    historique_adherent,
+    lire_recherche,
+    prets_en_cours_adherent,
+)
+
+
+def _liste_prets(request, *, retard_impose: bool):
+    recherche = lire_recherche(request)
+    page = Paginator(
+        filtrer_prets(recherche, retard_impose=retard_impose), PAR_PAGE
+    ).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "prets/liste.html",
+        {
+            "page": page,
+            "q": recherche.q,
+            "statut": "en_retard" if retard_impose else recherche.statut,
+            "site_filtre": recherche.site,
+            "sites": recherche.sites,
+            "tri": recherche.tri,
+            "statuts": STATUTS,
+            "nb_filtres_actifs": recherche.nb_filtres_actifs(
+                retard_impose=retard_impose
+            ),
+            "compteurs": compteurs_prets(),
+            "mode_retard": retard_impose,
+        },
+    )
+
+
+@never_cache
+def index(request):
+    """Liste des prêts en cours (recherche, filtres, tri, pagination)."""
+    return _liste_prets(request, retard_impose=False)
+
+
+@never_cache
+def retards(request):
+    """Liste des prêts en cours dont la date de retour prévue est dépassée."""
+    return _liste_prets(request, retard_impose=True)
+
+
+@never_cache
+def adherent_detail(request, empr_id: int):
+    """Prêts en cours et historique paginé d'un adhérent (sans coordonnées)."""
+    adherent = get_object_or_404(
+        Adherent.objects.select_related("categorie", "statut", "site"),
+        legacy_empr_id=empr_id,
+    )
+    prets_en_cours = list(prets_en_cours_adherent(adherent))
+    nb_retards = sum(1 for pret in prets_en_cours if pret.est_en_retard)
+    page = Paginator(historique_adherent(adherent), PAR_PAGE).get_page(
+        request.GET.get("page")
+    )
+    peut_voir_fiche = utilisateur_peut_voir_vue(
+        request.user, "adherents:detail"
+    )
+    return render(
+        request,
+        "prets/adherent.html",
+        {
+            "adherent": adherent,
+            "prets_en_cours": prets_en_cours,
+            "nb_prets_en_cours": len(prets_en_cours),
+            "nb_retards_en_cours": nb_retards,
+            "page": page,
+            "nb_historique": page.paginator.count,
+            "peut_voir_fiche": peut_voir_fiche,
+            "retour_url": (
+                reverse("adherents:detail", args=[adherent.legacy_empr_id])
+                if peut_voir_fiche
+                else reverse("prets:index")
+            ),
+        },
+    )

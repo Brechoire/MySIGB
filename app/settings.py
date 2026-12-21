@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     'changelog',
     'home',
     'identite',
+    'prets',
 ]
 
 AUTH_USER_MODEL = 'accounts.Compte'

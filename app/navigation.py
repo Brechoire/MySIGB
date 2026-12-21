@@ -138,7 +138,7 @@ MODULES = (
         "label": "Circulation",
         "url_name": "adherents:index",
         "views": ("adherents:index", "adherents:detail"),
-        "apps": ("adherents",),
+        "apps": ("adherents", "prets"),
         "groupes": (
             {
                 "titre": "Prêt",
@@ -147,6 +147,16 @@ MODULES = (
                         "label": "Recherche emprunteur",
                         "url_name": "adherents:index",
                         "views": ("adherents:index", "adherents:detail"),
+                    },
+                    {
+                        "label": "Prêts en cours",
+                        "url_name": "prets:index",
+                        "views": ("prets:index", "prets:adherent"),
+                    },
+                    {
+                        "label": "Retards",
+                        "url_name": "prets:retards",
+                        "views": ("prets:retards",),
                     },
                     {
                         "label": "Médiathèques",
