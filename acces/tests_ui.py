@@ -60,7 +60,7 @@ class GestionGroupesTest(TestCase):
         self.assertContains(reponse, "Aucun groupe pour le moment")
         self.assertContains(reponse, "Créer le premier groupe")
         self.assertContains(reponse, "Comment fonctionnent les accès ?")
-        self.assertContains(reponse, "3 pages protégées détectées")
+        self.assertContains(reponse, "6 pages protégées détectées")
         self.assertContains(
             reponse,
             "La zone Administration (tableau de bord, comptes, groupes, personnalisation) est réservée au compte superadministrateur",
@@ -581,5 +581,12 @@ class SecuriteGestionGroupesTest(TestCase):
     def test_pages_protegees_synchronisees_apres_creation(self):
         self.assertEqual(
             set(PageAcces.objects.values_list("cle", flat=True)),
-            {"catalogue_notices", "catalogue_exemplaires", "suivi_travaux"},
+            {
+                "adherents_lecteurs",
+                "adherents_modification",
+                "adherents_opac",
+                "catalogue_notices",
+                "catalogue_exemplaires",
+                "suivi_travaux",
+            },
         )

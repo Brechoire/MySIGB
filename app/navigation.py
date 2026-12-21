@@ -17,6 +17,7 @@ AUTH_VIEW_NAMES = frozenset(
         "accounts:logout",
         "accounts:password_change",
         "accounts:password_change_done",
+        "adherents:activation",
     }
 )
 
@@ -129,6 +130,37 @@ MODULES = (
             {
                 "titre": "Externe",
                 "liens": ({"label": "Z39.50", "a_venir": True},),
+            },
+        ),
+    },
+    {
+        "id": "circulation",
+        "label": "Circulation",
+        "url_name": "adherents:index",
+        "views": ("adherents:index", "adherents:detail"),
+        "apps": ("adherents",),
+        "groupes": (
+            {
+                "titre": "Prêt",
+                "liens": (
+                    {
+                        "label": "Recherche emprunteur",
+                        "url_name": "adherents:index",
+                        "views": ("adherents:index", "adherents:detail"),
+                    },
+                    {
+                        "label": "Médiathèques",
+                        "url_name": "adherents:mediatheques",
+                        "views": ("adherents:mediatheques",),
+                    },
+                ),
+            },
+            {
+                "titre": "Gestion",
+                "liens": (
+                    {"label": "Nouvel adhérent", "a_venir": True},
+                    {"label": "Relances", "a_venir": True},
+                ),
             },
         ),
     },
@@ -336,6 +368,7 @@ def navigation(request) -> dict:
         return {"navigation": _navigation_vide()}
 
     module_actif_id = _module_actif_id(request)
+    orange = "circulation" if utilisateur.inverser_couleurs else "catalogue"
     modules = []
     groupes_par_module = {}
     for module in MODULES:
@@ -355,6 +388,7 @@ def navigation(request) -> dict:
         modules.append(
             {
                 "id": module["id"],
+                "orange": module["id"] == orange,
                 "label": module["label"],
                 "url": url_module,
                 "actif": module["id"] == module_actif_id,
@@ -377,6 +411,7 @@ def navigation(request) -> dict:
     return {
         "navigation": {
             "modules": modules,
+            "orange": module_actif_id == orange,
             "module_actif": module_actif["id"] if module_actif else None,
             "module_actif_label": module_actif["label"] if module_actif else "",
             "sidebar_groupes": sidebar_groupes,

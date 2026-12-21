@@ -25,6 +25,7 @@ class Compte(AbstractUser):
     d'authentification Django (hashage, sessions, admin, permissions).
     """
 
+    inverser_couleurs = models.BooleanField("inverser les couleurs des modules", default=False)
     username = models.CharField(
         "nom d'utilisateur",
         max_length=100,
@@ -48,6 +49,18 @@ class Compte(AbstractUser):
         max_length=10,
         default="fr",
         help_text="Langue de l'agent. Reprend PMB users.user_lang (ex. 'fr_FR' → 'fr').",
+    )
+    site = models.ForeignKey(
+        "catalogue.Site",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="comptes",
+        verbose_name="localisation de rattachement",
+        help_text=(
+            "Localisation proposée par défaut dans la recherche emprunteur. "
+            "Vide : toutes les localisations."
+        ),
     )
     legacy_userid = models.PositiveIntegerField(
         "référence PMB",

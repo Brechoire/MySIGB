@@ -41,8 +41,8 @@
         <div class="px-4 sm:px-6 lg:px-8">
             <ul class="flex list-none flex-wrap gap-x-1 gap-y-0 space-y-0 pl-0">
                 {% for module in navigation.modules %}
-                <li class="max-w-full">
-                    <a href="{{ module.url }}" class="inline-flex min-h-11 max-w-full items-center gap-1.5 border-b-2 px-3 py-3 text-base font-medium wrap-anywhere no-underline hover:underline sm:px-4 {% if module.actif %}border-blue-600 text-blue-700{% else %}border-transparent text-gray-700 hover:border-gray-400 hover:text-gray-900{% endif %}" {% if module.actif %}aria-current="page"{% endif %}>
+                <li class="max-w-full"{% if module.orange %} data-accent="orange"{% elif module.id == "catalogue" or module.id == "circulation" %} data-accent="bleu"{% endif %}>
+                    <a href="{{ module.url }}" class="inline-flex min-h-11 max-w-full items-center gap-1.5 border-b-2 px-3 py-3 text-base font-medium wrap-anywhere no-underline hover:underline sm:px-4 {% if module.actif %}border-blue-600 text-blue-700{% else %}border-transparent {% if module.orange or module.id == "circulation" or module.id == "catalogue" %}text-blue-700{% else %}text-gray-700{% endif %} hover:border-gray-400 hover:text-gray-900{% endif %}" {% if module.actif %}aria-current="page"{% endif %}>
                         {{ module.label }}
                         {% if module.externe %}
                         <svg class="size-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">

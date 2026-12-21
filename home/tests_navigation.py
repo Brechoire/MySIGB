@@ -4,7 +4,12 @@ from django.test import Client, TestCase
 from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
 
-TOUTES_LES_PAGES = ("catalogue_notices", "catalogue_exemplaires", "suivi_travaux")
+TOUTES_LES_PAGES = (
+    "catalogue_notices",
+    "catalogue_exemplaires",
+    "adherents_lecteurs",
+    "suivi_travaux",
+)
 
 
 def _client(
@@ -63,7 +68,7 @@ class NavigationModulesTest(TestCase):
         navigation = reponse.context["navigation"]
         self.assertEqual(
             [module["label"] for module in navigation["modules"]],
-            ["Accueil", "Catalogue", "Suivi"],
+            ["Accueil", "Catalogue", "Circulation", "Suivi"],
         )
         self.assertIn("Suivi des travaux", _labels_liens(navigation))
         self.assertNotIn("Administration", _labels_liens(navigation))
@@ -84,7 +89,7 @@ class NavigationModulesTest(TestCase):
         navigation = reponse.context["navigation"]
         self.assertEqual(
             [module["label"] for module in navigation["modules"]],
-            ["Accueil", "Catalogue", "Suivi", "Administration"],
+            ["Accueil", "Catalogue", "Circulation", "Suivi", "Administration"],
         )
         self.assertIn("Administration", _labels_liens(navigation))
 

@@ -82,6 +82,18 @@
             </div>
             <div>
                 <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
+                    <span>Localisation de rattachement</span>
+                    <span class="infobulle" data-infobulle>
+                        <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-localisation"><span aria-hidden="true">?</span><span class="sr-only">Aide : localisation de rattachement</span></button>
+                        <span class="texte-infobulle" role="tooltip" id="tt-localisation" hidden>{{ aides_compte.site }}</span>
+                    </span>
+                </dt>
+                <dd class="mt-1 text-base text-gray-700">
+                    {% if compte.site %}{{ compte.site.libelle }}{% else %}Aucune — toutes les localisations par défaut{% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt class="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900">
                     <span>Langue</span>
                     <span class="infobulle" data-infobulle>
                         <button type="button" class="bouton-aide" aria-expanded="false" aria-describedby="tt-langue"><span aria-hidden="true">?</span><span class="sr-only">Aide : langue</span></button>

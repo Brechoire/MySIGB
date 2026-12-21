@@ -1,4 +1,4 @@
-<nav aria-label="Navigation {{ navigation.module_actif_label }}">
+<nav aria-label="Navigation {{ navigation.module_actif_label }}"{% if navigation.orange %} data-accent="orange"{% endif %}>
     {% for groupe in navigation.sidebar_groupes_disponibles %}
     <details class="group border-b border-gray-100 last:border-0" {% if groupe.ouvert %}open{% endif %}>
         <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-base font-semibold text-gray-800 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
@@ -60,3 +60,18 @@
     </details>
     {% endif %}
 </nav>
+{% if navigation.module_actif == 'catalogue' or navigation.module_actif == 'circulation' %}
+<details class="mt-2 border-t border-gray-200 px-2"{% if navigation.orange %} data-accent="orange"{% endif %}>
+    <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium text-gray-700">Couleurs des modules</summary>
+    <form method="post" action="{% url 'accounts:couleurs' %}" class="space-y-2 pb-2">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% if request.GET.next %}{{ request.path }}{% else %}{{ request.get_full_path }}{% endif %}">
+        <fieldset class="space-y-2">
+            <legend class="text-sm">Pour ce compte</legend>
+            <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="palette" value="standard" {% if not user.inverser_couleurs %}checked{% endif %}>Catalogue orange, circulation bleue</label>
+            <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="palette" value="inverse" {% if user.inverser_couleurs %}checked{% endif %}>Catalogue bleu, circulation orange</label>
+        </fieldset>
+        <button type="submit">Enregistrer</button>
+    </form>
+</details>
+{% endif %}

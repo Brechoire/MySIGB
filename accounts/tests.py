@@ -37,6 +37,25 @@ def _ecrire_dump_fictif() -> Path:
     return chemin
 
 
+def _ecrire_dump_localisations() -> Path:
+    tmp = Path(tempfile.mkdtemp())
+    chemin = tmp / "users_localisations.sql"
+    chemin.write_text(
+        "CREATE TABLE `users` (\n"
+        "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+        "  `username` varchar(100) NOT NULL DEFAULT '',\n"
+        "  `nom` varchar(30) NOT NULL DEFAULT '',\n"
+        "  `deflt_docs_location` int(6) unsigned DEFAULT 0,\n"
+        "  PRIMARY KEY (`userid`)\n"
+        ") ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n"
+        "INSERT INTO `users` VALUES "
+        "(1,'lie','Nom','5'),(2,'inconnu','Nom','99'),"
+        "(3,'zero','Nom','0'),(7,'existant','Nom','5');\n",
+        encoding="utf-8",
+    )
+    return chemin
+
+
 class CompteModeleTest(TestCase):
     def test_creation_avec_champs_pmb(self):
         from accounts.models import Compte
@@ -164,6 +183,50 @@ class ImportPmbUsersTest(TestCase):
         call_command("import_pmb_users", f"--source={chemin}", "--apply", stdout=sortie)
         self.assertEqual(Compte.objects.count(), 2)
         self.assertIn("crees=0", sortie.getvalue())
+
+    def test_import_rattache_les_localisations_pmb(self):
+        from accounts.models import Compte
+        from catalogue.models import Site
+
+        site = Site.objects.create(legacy_idlocation=5, libelle="Médiathèque test")
+        chemin = _ecrire_dump_localisations()
+        sortie = io.StringIO()
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply", stdout=sortie
+        )
+        self.assertEqual(Compte.objects.get(username="lie").site, site)
+        self.assertIsNone(Compte.objects.get(username="inconnu").site)
+        self.assertIsNone(Compte.objects.get(username="zero").site)
+        texte = sortie.getvalue()
+        self.assertIn("localisations=2", texte)
+        self.assertIn("localisations_inconnues=1", texte)
+
+    def test_import_met_a_jour_localisation_compte_existant(self):
+        from accounts.models import Compte
+        from catalogue.models import Site
+
+        site = Site.objects.create(legacy_idlocation=5, libelle="Médiathèque test")
+        compte = Compte.objects.create_user(username="existant", legacy_userid=7)
+        self.assertIsNone(compte.site)
+        chemin = _ecrire_dump_localisations()
+        sortie = io.StringIO()
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply", stdout=sortie
+        )
+        compte.refresh_from_db()
+        self.assertEqual(compte.site, site)
+        self.assertIn("existants=1", sortie.getvalue())
+
+    def test_import_localisations_dry_run_necrit_rien(self):
+        from accounts.models import Compte
+        from catalogue.models import Site
+
+        Site.objects.create(legacy_idlocation=5, libelle="Médiathèque test")
+        chemin = _ecrire_dump_localisations()
+        sortie = io.StringIO()
+        call_command("import_pmb_users", f"--source={chemin}", stdout=sortie)
+        self.assertEqual(Compte.objects.count(), 0)
+        self.assertIn("localisations=2", sortie.getvalue())
 
     def test_import_normalise_les_petites_tailles_de_page(self):
         from accounts.models import Compte
@@ -497,6 +560,26 @@ class CompteAdminTest(TestCase):
     def test_compte_enregistre_dans_ladmin(self):
         from accounts.models import Compte
         self.assertIn(Compte, admin.site._registry)
+
+    def test_admin_compte_permet_de_choisir_la_localisation(self):
+        from accounts.models import Compte
+        from catalogue.models import Site
+
+        site = Site.objects.create(legacy_idlocation=5, libelle="Médiathèque test")
+        admin_user = Compte.objects.create_superuser(
+            username="admin-localisation", password="Admin-Secret123!"
+        )
+        admin_user.force_password_change = False
+        admin_user.save(update_fields=["force_password_change"])
+        cible = Compte.objects.create_user(username="jdupont")
+        client = Client()
+        client.force_login(admin_user)
+        reponse = client.get(
+            reverse("admin:accounts_compte_change", args=[cible.pk])
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, 'name="site"')
+        self.assertContains(reponse, site.libelle)
 
     def test_reinitialisation_admin_force_le_changement(self):
         from accounts.models import Compte

@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'acces',
     'accounts',
+    'adherents',
     'catalogue',
     'changelog',
     'home',
@@ -242,6 +243,9 @@ if not DEBUG:
     )
     if os.environ.get('DJANGO_BEHIND_PROXY', 'False').strip().lower() == 'true':
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+OPAC_URL_PUBLIQUE = os.environ.get("DJANGO_OPAC_URL_PUBLIQUE", "").rstrip("/")
+DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "webmaster@localhost")
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

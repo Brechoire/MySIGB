@@ -4,6 +4,7 @@
 @source "../../templates";
 @source "../../acces/templates";
 @source "../../accounts/templates";
+@source "../../adherents/templates";
 @source "../../catalogue/templates";
 @source "../../changelog/templates";
 @source "../../home/templates";
@@ -40,6 +41,21 @@
 }
 
 @layer base {
+  [data-accent="orange"] {
+    --color-blue-50: var(--color-orange-50);
+    --color-blue-100: var(--color-orange-100);
+    --color-blue-200: var(--color-orange-200);
+    --color-blue-300: var(--color-orange-300);
+    --color-blue-600: var(--color-orange-700);
+    --color-blue-700: var(--color-orange-800);
+    --color-blue-800: var(--color-orange-900);
+    --color-blue-900: var(--color-orange-950);
+  }
+
+  header [data-accent] > a[aria-current] {
+    background-color: var(--color-blue-50);
+  }
+
   html {
     @apply h-full scroll-smooth;
     scroll-padding-top: 10rem;
@@ -159,6 +175,7 @@
   input[type="search"],
   input[type="url"],
   input[type="number"],
+  input[type="date"],
   select,
   textarea {
     @apply mt-1 block w-full rounded-lg border-gray-500 bg-white px-3 py-2 text-base text-gray-900 shadow-sm focus:border-blue-600 focus:ring-blue-600;
@@ -168,6 +185,12 @@
   select[aria-invalid="true"],
   textarea[aria-invalid="true"] {
     @apply border-red-600;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-600);
+    opacity: 1;
   }
 
   input[type="file"] {
@@ -213,7 +236,7 @@
   }
 
   button[type="submit"] {
-    @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-base font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2;
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white shadow-sm hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2;
   }
 
   button[type="submit"].bouton-danger {
@@ -451,17 +474,46 @@
    * Liste de suggestions de recherche (combobox progressive).
    * Sans JavaScript, la liste reste absente du DOM.
    */
-  .suggestions-catalogue {
-    @apply absolute left-0 right-0 top-[calc(100%+0.25rem)] z-50 m-0 max-h-72 list-none overflow-y-auto rounded-xl border border-gray-300 bg-white p-1 shadow-lg;
+  .suggestions-catalogue,
+  .suggestions-adherents {
+    @apply absolute left-0 right-0 top-[calc(100%+0.25rem)] z-50 m-0 max-h-72 list-none overflow-y-auto border bg-white p-1 shadow-lg;
   }
 
-  .suggestions-catalogue li {
+  .suggestions-catalogue {
+    @apply rounded-xl border-gray-300;
+  }
+
+  .suggestions-adherents {
+    @apply rounded-lg border-gray-500;
+  }
+
+  .suggestions-adherents[hidden] {
+    display: none;
+  }
+
+  .suggestions-catalogue li,
+  .suggestions-adherents li {
     @apply min-h-11 cursor-pointer list-none break-words rounded-lg px-3 py-2 text-base text-gray-900;
   }
 
   .suggestions-catalogue li[aria-selected="true"],
-  .suggestions-catalogue li:hover {
+  .suggestions-catalogue li:hover,
+  .suggestions-adherents li[aria-selected="true"],
+  .suggestions-adherents li:hover {
     @apply bg-blue-50 text-blue-900;
+  }
+
+  .suggestions-adherents .suggestion-principal {
+    @apply block font-semibold;
+  }
+
+  .suggestions-adherents .suggestion-details {
+    @apply block text-sm text-gray-600;
+  }
+
+  .suggestions-adherents li[aria-selected="true"] .suggestion-details,
+  .suggestions-adherents li:hover .suggestion-details {
+    @apply text-blue-900;
   }
 
   /*
@@ -483,6 +535,22 @@
   .ligne-periodique {
     @apply grid-cols-1 items-center gap-x-4 gap-y-1 px-4 py-2 text-sm;
     @apply @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_6rem_minmax(0,1.6fr)];
+  }
+
+  .fiche-adherent-titre {
+    @apply flex items-center gap-2.5 rounded-t-xl border-b border-blue-200 bg-blue-50 px-4 py-3 text-xl font-semibold text-blue-900;
+  }
+
+  .fiche-adherent-champs {
+    @apply grid grid-cols-1 gap-x-5 gap-y-3 space-y-0 p-4;
+  }
+
+  .fiche-adherent-champs dt {
+    @apply text-sm font-semibold text-gray-600;
+  }
+
+  .fiche-adherent-champs dd {
+    @apply mt-0.5 text-gray-950;
   }
 
   .fiche-metadonnees {
@@ -548,6 +616,34 @@
   }
 
   .badge-statut[data-variante="neutre"] {
+    @apply bg-gray-100 text-gray-800 ring-gray-200;
+  }
+
+  /*
+   * Badges de catégorie d'adhérent : couleur distincte par catégorie,
+   * toujours accompagnée du libellé textuel.
+   */
+  .badge-categorie {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset;
+  }
+
+  .badge-categorie[data-categorie="enfant"] {
+    @apply bg-rose-50 text-rose-800 ring-rose-200;
+  }
+
+  .badge-categorie[data-categorie="adulte"] {
+    @apply bg-indigo-50 text-indigo-800 ring-indigo-200;
+  }
+
+  .badge-categorie[data-categorie="collectivite"] {
+    @apply bg-amber-50 text-amber-900 ring-amber-200;
+  }
+
+  .badge-categorie[data-categorie="hebergement"] {
+    @apply bg-violet-50 text-violet-800 ring-violet-200;
+  }
+
+  .badge-categorie[data-categorie="autre"] {
     @apply bg-gray-100 text-gray-800 ring-gray-200;
   }
 
@@ -622,11 +718,13 @@
       outline-offset: -2px;
     }
 
-    .badge-statut {
+    .badge-statut,
+    .badge-categorie {
       border: 1px solid ButtonText;
     }
 
-    .suggestions-catalogue {
+    .suggestions-catalogue,
+    .suggestions-adherents {
       border: 1px solid ButtonText;
     }
 
@@ -635,7 +733,8 @@
       outline-offset: -2px;
     }
 
-    .suggestions-catalogue li[aria-selected="true"] {
+    .suggestions-catalogue li[aria-selected="true"],
+    .suggestions-adherents li[aria-selected="true"] {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }

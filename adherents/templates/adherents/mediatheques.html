@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Médiathèques - Circulation - {{ identite.nom }}{% endblock %}
+{% block content %}
+<h1>Médiathèques</h1>
+<p class="mt-2">Choisissez une structure pour consulter ses adhérents.</p>
+<ul class="mt-5 grid list-none gap-3 space-y-0 p-0 sm:grid-cols-2 xl:grid-cols-3">
+    {% for site in sites %}
+    <li>
+        <a href="{% url 'adherents:index' %}?site={{ site.pk }}" class="flex h-full flex-col justify-between gap-3 rounded-xl border border-gray-300 bg-white p-4 wrap-anywhere no-underline hover:border-blue-700">
+            <span class="font-semibold">{{ site }}</span>
+            <span class="text-sm text-gray-700">{{ site.effectif }} adhérent{{ site.effectif|pluralize }}</span>
+        </a>
+    </li>
+    {% empty %}
+    <li>Aucune médiathèque enregistrée.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

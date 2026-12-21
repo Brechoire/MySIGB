@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from accounts.models import Compte, Preferences
 from catalogue import parsing
+from catalogue.models import Site
 
 TABLE = "users"
 TAILLE_MAX_INSTRUCTION = 10_000_000  # borne anti-explosion (table users : minuscule)
@@ -96,6 +97,8 @@ class Command(BaseCommand):
         resultat = self._importer(lignes, appliquer=options["apply"])
         self.stdout.write(
             "lus={lus} crees={crees} existants={existants} rejets={rejets} "
+            "localisations={localisations} "
+            "localisations_inconnues={localisations_inconnues} "
             "lignes_recodees={recodees} mode={mode}".format(
                 mode="apply" if options["apply"] else "dry-run",
                 recodees=lignes.get("recodees", 0),
@@ -155,8 +158,19 @@ class Command(BaseCommand):
         return {"colonnes": colonnes, "requetes": requetes, "recodees": recodees}
 
     def _importer(self, lignes, appliquer):
-        compteurs = Counter(lus=0, crees=0, existants=0, rejets=0)
+        compteurs = Counter(
+            lus=0,
+            crees=0,
+            existants=0,
+            rejets=0,
+            localisations=0,
+            localisations_inconnues=0,
+        )
         droits, motifs = Counter(), []
+        sites_par_legacy = {
+            site.legacy_idlocation: site
+            for site in Site.objects.only("pk", "legacy_idlocation")
+        }
         for requete in lignes["requetes"]:
             if len(requete) > TAILLE_MAX_INSTRUCTION:
                 raise CommandError("instruction INSERT users trop volumineuse, abandon")
@@ -195,19 +209,45 @@ class Command(BaseCommand):
                 ligne = dict(zip(noms, valeurs, strict=True))
                 compteurs["lus"] += 1
                 droits[ligne.get("rights", 0)] += 1
+                site, etat_localisation = self._resoudre_site(
+                    ligne, sites_par_legacy
+                )
+                if etat_localisation == "assignee":
+                    compteurs["localisations"] += 1
+                elif etat_localisation == "inconnue":
+                    compteurs["localisations_inconnues"] += 1
                 if appliquer:
-                    etat = self._appliquer_ligne(ligne, motifs)
+                    etat = self._appliquer_ligne(ligne, motifs, site=site)
                     compteurs[etat] += 1
         return {"compteurs": compteurs, "droits": droits, "motifs": motifs}
 
     @staticmethod
-    def _appliquer_ligne(ligne, motifs):
+    def _resoudre_site(ligne, sites_par_legacy):
+        """Rattache une localisation PMB (users.deflt_docs_location) au Site."""
+        valeur = ligne.get("deflt_docs_location")
+        if valeur in (None, "", 0, "0"):
+            return None, None
+        try:
+            identifiant = int(valeur)
+        except (TypeError, ValueError):
+            return None, "inconnue"
+        site = sites_par_legacy.get(identifiant)
+        if site is None:
+            return None, "inconnue"
+        return site, "assignee"
+
+    @staticmethod
+    def _appliquer_ligne(ligne, motifs, site=None):
         try:
             legacy = int(ligne["userid"])
         except (TypeError, ValueError):
             motifs.append({"motif": "userid invalide"})
             return "rejets"
-        if Compte.objects.filter(legacy_userid=legacy).exists():
+        existant = Compte.objects.filter(legacy_userid=legacy).first()
+        if existant is not None:
+            if site is not None and existant.site_id != site.pk:
+                existant.site = site
+                existant.save(update_fields=["site"])
             return "existants"
         if Compte.objects.filter(username=ligne.get("username") or "").exists():
             motifs.append({"motif": "username déjà pris"})
@@ -220,6 +260,7 @@ class Command(BaseCommand):
             legacy_userid=legacy,
             legacy_rights=int(ligne.get("rights") or 0),
             is_staff=True,
+            site=site,
         )
         date_reunion = convertir_date_reunion(ligne.get("create_dt"))
         if date_reunion is not None:

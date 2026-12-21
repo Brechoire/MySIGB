@@ -24,6 +24,15 @@ class CompteAdmin(UserAdmin):
     """Gestion des comptes de connexion (création, réinitialisation)."""
 
     fieldsets = UserAdmin.fieldsets + (
-        ("Reprise PMB", {"fields": ("legacy_userid", "legacy_rights", "langue", "force_password_change")}),
+        ("Localisation", {"fields": ("site",)}),
+        (
+            "Reprise PMB",
+            {"fields": ("legacy_userid", "legacy_rights", "langue", "force_password_change")},
+        ),
     )
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ("Localisation", {"fields": ("site",)}),
+    )
+    list_display = UserAdmin.list_display + ("site",)
+    list_select_related = ("site",)
     inlines = [PreferencesInline]

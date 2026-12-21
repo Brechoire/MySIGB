@@ -51,8 +51,8 @@ Après une modification de template, relancer `npm run build:css` (ou
 
 ## Navigation
 
-Le header expose les modules accessibles au compte (Accueil, Catalogue, Suivi,
-et Administration pour le superadministrateur uniquement). La sidebar est
+Le header expose les modules accessibles au compte (Accueil, Catalogue,
+Circulation, Suivi, et Administration pour le superadministrateur uniquement). La sidebar est
 contextuelle : elle change selon l'onglet actif et ses groupes sont repliables
 sans JavaScript. Un module ou un lien n'apparaît que si le compte a accès à au
 moins une de ses pages ; l'onglet mène directement à la première page
@@ -90,6 +90,24 @@ page. Les vues sans nom ne sont pas accordables. La synchronisation crée aussi
 les permissions Django `acces.page_<clé>`, utilisées par le middleware
 `AccesPageMiddleware` ; l'admin Django n'est plus le parcours de gestion des
 groupes.
+
+## Adhérents
+
+La page `/adherents/` est un miroir en lecture seule des lecteurs PMB (liste,
+recherche par nom, prénom ou code-barres, filtres par catégorie, site et
+statut, fiche détaillée). Elle est accordée par la page « Adhérents » dans les
+groupes ; sans cette permission, le module et ses pages sont inaccessibles.
+
+Circulation → Prêt → Médiathèques regroupe les adhérents par site. Les couleurs
+Catalogue (orange) et Circulation (bleu) s’inversent depuis la barre latérale
+pour chaque compte connecté.
+
+Les coordonnées, la naissance et l'identifiant OPAC restent réservés aux fiches.
+Les mots de passe PMB, jetons MFA et données LDAP sont exclus. Le droit supplémentaire
+« Gestion des mots de passe OPAC » permet la réinitialisation des accès locaux.
+Les paramètres d’envoi et les commandes Windows figurent dans `COMMANDES.md`. L'import
+se fait avec `import_pmb_adherents` (simulation par défaut, `--apply` pour
+écrire), après le catalogue pour rattacher les sites.
 
 ## Version et dépôt
 
@@ -136,6 +154,7 @@ réglages GitHub.
 - `home/` : page d'accueil (`/`) et accueil administration (`/administration/`)
 - `accounts/` : connexion et comptes agents
 - `catalogue/` : consultation du catalogue
+- `adherents/` : consultation des adhérents (données personnelles, accès par groupe)
 - `changelog/` : suivi des travaux (`/suivi/`)
 - `identite/` : identité du réseau et page de personnalisation superuser
 - `.github/` : workflows CI, Dependabot et modèle de PR
