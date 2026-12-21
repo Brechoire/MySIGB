@@ -11,6 +11,14 @@ from django import template
 
 register = template.Library()
 
+
+@register.filter
+def numero_bulletin(valeur):
+    """Les numéros PMB peuvent déjà contenir un préfixe ou un libellé."""
+    numero = (valeur or "").strip()
+    return f"N° {numero}" if numero[:1].isdigit() else numero
+
+
 TYPE_ICONES = (
     ("periodique", "journal"),
     ("bande-dessinee", "livre-ouvert"),

@@ -110,7 +110,7 @@ class NavigationModulesTest(TestCase):
         self.assertTrue(recherche["ouvert"])
         self.assertEqual(
             [lien["label"] for lien in recherche["liens"]],
-            ["Notices", "Exemplaires"],
+            ["Notices", "Exemplaires", "Périodiques"],
         )
         self.assertTrue(recherche["liens"][0]["actif"])
         self.assertFalse(recherche["liens"][1]["actif"])
@@ -153,7 +153,7 @@ class NavigationModulesTest(TestCase):
         recherche = reponse.context["navigation"]["sidebar_groupes"][0]
         self.assertEqual(
             [lien["label"] for lien in recherche["liens"]],
-            ["Notices"],
+            ["Notices", "Périodiques"],
         )
         self.assertNotContains(reponse, 'href="/catalogue/exemplaires/"')
 

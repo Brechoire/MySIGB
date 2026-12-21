@@ -18,7 +18,7 @@
             </span>
         </a>
 
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex max-w-full flex-wrap items-center gap-2 wrap-anywhere">
             {% if user.is_authenticated %}
             <div class="flex min-w-0 flex-wrap items-center justify-end gap-2 rounded-full border border-gray-300 bg-white py-1 pl-1 pr-3">
                 <span class="flex size-8 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-800" aria-hidden="true">{{ user.initiales }}</span>
@@ -26,7 +26,7 @@
                 <span class="hidden max-w-40 break-words text-sm font-medium text-gray-700 lg:inline">{{ user.get_full_name|default:user.username }}</span>
             </div>
             <a href="{% url 'accounts:password_change' %}" class="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-base font-medium text-gray-700 no-underline hover:bg-gray-100 hover:text-gray-900">Mot de passe</a>
-            <form method="post" action="{% url 'accounts:logout' %}" class="shrink-0">
+            <form method="post" action="{% url 'accounts:logout' %}" class="max-w-full">
                 {% csrf_token %}
                 <button type="submit" class="min-h-11 rounded-lg bg-transparent px-3 py-2 text-base font-medium text-gray-700 shadow-none hover:bg-gray-100 hover:text-gray-900">Déconnexion</button>
             </form>
@@ -41,8 +41,8 @@
         <div class="px-4 sm:px-6 lg:px-8">
             <ul class="flex list-none flex-wrap gap-x-1 gap-y-0 space-y-0 pl-0">
                 {% for module in navigation.modules %}
-                <li class="shrink-0">
-                    <a href="{{ module.url }}" class="inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 py-3 text-base font-medium no-underline hover:underline sm:px-4 {% if module.actif %}border-blue-600 text-blue-700{% else %}border-transparent text-gray-700 hover:border-gray-400 hover:text-gray-900{% endif %}" {% if module.actif %}aria-current="page"{% endif %}>
+                <li class="max-w-full">
+                    <a href="{{ module.url }}" class="inline-flex min-h-11 max-w-full items-center gap-1.5 border-b-2 px-3 py-3 text-base font-medium wrap-anywhere no-underline hover:underline sm:px-4 {% if module.actif %}border-blue-600 text-blue-700{% else %}border-transparent text-gray-700 hover:border-gray-400 hover:text-gray-900{% endif %}" {% if module.actif %}aria-current="page"{% endif %}>
                         {{ module.label }}
                         {% if module.externe %}
                         <svg class="size-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">

@@ -58,6 +58,18 @@ LIBELLES_CRITERES = {
 }
 
 
+class RecherchePeriodiquesForm(forms.Form):
+    titre = forms.CharField(
+        label="Titre", required=False, max_length=255,
+        help_text="Mots dans l’ordre de votre choix, avec ou sans accents.",
+    )
+    issn = forms.CharField(
+        label="ISSN", required=False, max_length=50,
+        help_text="Complet ou partiel, avec ou sans tiret.",
+        widget=forms.TextInput(attrs={"placeholder": "Ex. 1234-567X"}),
+    )
+
+
 class RechercheAvanceeForm(forms.Form):
     """Valide les critères de la recherche avancée sans effet de bord."""
 

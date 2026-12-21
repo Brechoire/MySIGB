@@ -24,7 +24,7 @@ from django.views.decorators.http import require_GET
 from accounts.models import AffichageCatalogue, Preferences
 
 from .autocompletion import suggerer_champ
-from .forms import RechercheAvanceeForm
+from .forms import RechercheAvanceeForm, RecherchePeriodiquesForm
 from .models import (
     Auteur,
     Exemplaire,
@@ -33,6 +33,12 @@ from .models import (
     Site,
     StatutExemplaire,
     TypeDocument,
+)
+from .periodiques import (
+    TRIS,
+    page_periodiques,
+    rechercher_periodiques,
+    suggerer_periodiques,
 )
 from .recherche_avancee import (
     construire_queryset_recherche,
@@ -156,6 +162,8 @@ def _redirection_resultats(
 
 def _libelle_retour(retour_url: str) -> str:
     """Libellé du lien de retour adapté à la page d'origine."""
+    if retour_url.startswith(reverse("catalogue:periodiques")):
+        return "Retour aux périodiques"
     if retour_url.startswith("/catalogue/auteurs/"):
         return "Retour à la fiche auteur"
     if retour_url.startswith("/catalogue/exemplaires/"):
@@ -426,6 +434,45 @@ def suggestions(request):
     else:
         resultats = suggerer_champ(champ, q)
     return JsonResponse({"suggestions": resultats})
+
+
+@require_GET
+@never_cache
+def periodiques_suggestions(request):
+    champ = request.GET.get("champ", "")
+    saisie = request.GET.get("q", "").strip()[:255]
+    return JsonResponse({"suggestions": suggerer_periodiques(champ, saisie)})
+
+
+def periodiques(request):
+    if request.method == "POST":
+        _enregistrer_taille_page(request)
+        return _redirection_resultats(
+            request, url_name="catalogue:periodiques", conserver_page=False,
+        )
+    form = RecherchePeriodiquesForm(request.GET)
+    if not form.is_valid() or not any(form.cleaned_data.values()):
+        return render(request, "catalogue/periodiques.html", {"form": form})
+
+    tri = request.GET.get("tri", "titre")
+    ordre = request.GET.get("ordre", "asc")
+    if tri not in TRIS or ordre not in ("asc", "desc"):
+        tri, ordre = "titre", "asc"
+    par_page = _nb_par_page(request, NOTICES_PAR_PAGE)
+    notices = rechercher_periodiques(**form.cleaned_data)
+    page = page_periodiques(notices, request.GET.get("page"), par_page, tri, ordre)
+    return render(request, "catalogue/periodiques.html", {
+        "form": form,
+        "page": page,
+        "tris": TRIS.items(),
+        "tri": tri,
+        "ordre": ordre,
+        "ordre_inverse": "desc" if ordre == "asc" else "asc",
+        "par_page": par_page,
+        "tailles_page": _tailles_page(par_page),
+        "parametres_recherche": {**form.cleaned_data, "tri": tri, "ordre": ordre}.items(),
+        "action_taille_page": reverse("catalogue:periodiques"),
+    })
 
 
 def notice_detail(request, notice_id: int):

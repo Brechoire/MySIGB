@@ -45,6 +45,8 @@ class RegistreTest(SimpleTestCase):
                 "catalogue:notice_detail",
                 "catalogue:auteur_detail",
                 "catalogue:suggestions",
+                "catalogue:periodiques",
+                "catalogue:periodiques_suggestions",
             ),
         )
         self.assertEqual(

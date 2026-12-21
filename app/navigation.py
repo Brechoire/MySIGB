@@ -84,6 +84,11 @@ MODULES = (
                         "url_name": "catalogue:exemplaires",
                         "views": ("catalogue:exemplaires",),
                     },
+                    {
+                        "label": "Périodiques",
+                        "url_name": "catalogue:periodiques",
+                        "views": ("catalogue:periodiques",),
+                    },
                 ),
             },
             {
