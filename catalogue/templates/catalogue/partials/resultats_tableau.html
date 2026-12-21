@@ -8,7 +8,7 @@ Présentation tableau : comparaison des métadonnées, colonnes complètes.
     </p>
     <div class="overflow-x-auto" role="region" aria-label="Liste des notices" tabindex="0">
         <table>
-            <caption class="sr-only">Liste des notices pour la recherche « {{ q }} »</caption>
+            <caption class="sr-only">{% if auteur %}Liste des notices de {{ auteur.nom }}{% elif q %}Liste des notices pour la recherche « {{ q }} »{% else %}Liste des notices{% endif %}</caption>
             <thead>
                 <tr>
                     <th scope="col">Titre</th>
@@ -31,10 +31,7 @@ Présentation tableau : comparaison des métadonnées, colonnes complètes.
                         {% endif %}
                     </td>
                     <td>
-                        {% for responsabilite in notice.responsabilites.all %}
-                        {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}
-                        {% empty %}—
-                        {% endfor %}
+                        {% include "catalogue/partials/auteurs_notice.html" with notice=notice next_url=retour %}
                     </td>
                     <td class="whitespace-nowrap">{{ notice.annee|default:"—" }}</td>
                     <td class="whitespace-nowrap">{{ notice.code|default:"—" }}</td>

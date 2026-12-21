@@ -1,0 +1,4 @@
+{% for responsabilite in notice.responsabilites.all %}
+{% include "catalogue/partials/lien_auteur.html" with auteur=responsabilite.auteur next_url=next_url %}{% if not forloop.last %} ; {% endif %}
+{% empty %}—
+{% endfor %}

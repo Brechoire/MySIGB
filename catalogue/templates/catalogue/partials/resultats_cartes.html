@@ -26,10 +26,7 @@ l'icône du type principal des exemplaires.
             <dl class="carte-metadonnees">
                 <dt>Auteur(s)</dt>
                 <dd>
-                    {% for responsabilite in notice.responsabilites.all %}
-                    {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}
-                    {% empty %}—
-                    {% endfor %}
+                    {% include "catalogue/partials/auteurs_notice.html" with notice=notice next_url=retour %}
                 </dd>
                 {% if notice.annee %}
                 <dt>Année</dt>

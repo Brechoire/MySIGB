@@ -40,7 +40,12 @@ class RegistreTest(SimpleTestCase):
         self.assertEqual(notices.libelle, "Notices")
         self.assertEqual(
             notices.vues,
-            ("catalogue:index", "catalogue:notice_detail", "catalogue:suggestions"),
+            (
+                "catalogue:index",
+                "catalogue:notice_detail",
+                "catalogue:auteur_detail",
+                "catalogue:suggestions",
+            ),
         )
         self.assertEqual(
             par_cle["catalogue_exemplaires"].vues, ("catalogue:exemplaires",)
@@ -53,6 +58,9 @@ class RegistreTest(SimpleTestCase):
         self.assertEqual(page_pour_vue("catalogue:index").cle, "catalogue_notices")
         self.assertEqual(
             page_pour_vue("catalogue:notice_detail").cle, "catalogue_notices"
+        )
+        self.assertEqual(
+            page_pour_vue("catalogue:auteur_detail").cle, "catalogue_notices"
         )
         self.assertEqual(
             page_pour_vue("catalogue:suggestions").cle, "catalogue_notices"

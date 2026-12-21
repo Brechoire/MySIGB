@@ -9,7 +9,7 @@ from acces.middleware import AccesPageMiddleware
 from acces.services import synchroniser_pages
 from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
-from catalogue.models import Exemplaire, Notice
+from catalogue.models import Auteur, Exemplaire, Notice
 
 
 def _compte(
@@ -54,6 +54,9 @@ class ControleAccesTest(TestCase):
             notice=self.notice,
             code_barres="A001",
         )
+        self.auteur = Auteur.objects.create(
+            legacy_author_id=1, nom="Hugo, Victor"
+        )
 
     def test_superuser_accede_a_tout_sans_groupe(self):
         root = _compte(username="root", superuser=True, staff=False)
@@ -64,6 +67,7 @@ class ControleAccesTest(TestCase):
             "/",
             "/catalogue/?q=Misérables",
             "/catalogue/1/",
+            "/catalogue/auteurs/1/",
             "/catalogue/exemplaires/",
             "/suivi/",
             "/administration/",
@@ -76,6 +80,7 @@ class ControleAccesTest(TestCase):
         client, _ = _client(acces=("catalogue_notices",))
         self.assertEqual(client.get("/catalogue/").status_code, 200)
         self.assertEqual(client.get("/catalogue/1/").status_code, 200)
+        self.assertEqual(client.get("/catalogue/auteurs/1/").status_code, 200)
         refus = client.get("/catalogue/exemplaires/")
         self.assertEqual(refus.status_code, 403)
         self.assertContains(refus, "Accès refusé", status_code=403)
@@ -106,6 +111,7 @@ class ControleAccesTest(TestCase):
 
         self.assertEqual(client.get("/catalogue/").status_code, 403)
         self.assertEqual(client.get("/catalogue/1/").status_code, 403)
+        self.assertEqual(client.get("/catalogue/auteurs/1/").status_code, 403)
 
     def test_groupe_sans_catalogue_bloque_toutes_ses_pages(self):
         compte = _compte(username="comm")
@@ -122,6 +128,7 @@ class ControleAccesTest(TestCase):
         for url in (
             "/catalogue/",
             "/catalogue/1/",
+            "/catalogue/auteurs/1/",
             "/catalogue/exemplaires/",
             "/suivi/",
         ):
@@ -148,6 +155,7 @@ class ControleAccesTest(TestCase):
     def test_staff_non_superuser_ne_contourne_pas_les_pages_ni_l_administration(self):
         client, _ = _client(_compte(username="chef", staff=True))
         self.assertEqual(client.get("/catalogue/").status_code, 403)
+        self.assertEqual(client.get("/catalogue/auteurs/1/").status_code, 403)
         self.assertEqual(client.get("/catalogue/exemplaires/").status_code, 403)
         self.assertEqual(client.get("/suivi/").status_code, 403)
         self.assertEqual(client.get("/administration/").status_code, 403)
