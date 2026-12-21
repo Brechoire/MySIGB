@@ -1,4 +1,6 @@
 """Tests de l'app catalogue : modèles miroirs PMB (jeu synthétique uniquement)."""
+from datetime import date
+
 from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
@@ -17,6 +19,7 @@ from catalogue.models import (
     Section,
     Serie,
     Site,
+    StatutExemplaire,
     TypeDocument,
 )
 from catalogue.services import construire_expression_fts
@@ -398,7 +401,11 @@ class CatalogueVuesTest(TestCase):
 
     def test_fiche_titre_long_peut_se_couper(self):
         reponse = self.client.get("/catalogue/1/")
-        self.assertContains(reponse, '<h1 class="break-words">', html=False)
+        self.assertContains(
+            reponse,
+            "[overflow-wrap:anywhere]",
+            html=False,
+        )
 
     def test_fiche_affiche_les_notes_et_la_mention_de_collection(self):
         self.notice.mention_collection = "Collection bleue"
@@ -409,7 +416,7 @@ class CatalogueVuesTest(TestCase):
         reponse = self.client.get("/catalogue/1/")
         self.assertContains(reponse, "Mention de collection")
         self.assertContains(reponse, "Collection bleue")
-        self.assertContains(reponse, "Numéro de volume")
+        self.assertContains(reponse, "Tome 7")
         self.assertContains(reponse, "Note générale &lt;b&gt;importée&lt;/b&gt;", html=False)
         self.assertContains(reponse, "Note de contenu")
 
@@ -518,6 +525,134 @@ class CatalogueVuesTest(TestCase):
             reponse,
             'href="/catalogue/1/?next=/catalogue/%3Fq%3DMis%25C3%25A9rables"',
         )
+
+    def test_fiche_structure_en_sections_et_details_techniques_replies(self):
+        reponse = self.client.get("/catalogue/1/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, 'aria-labelledby="exemplaires-titre"')
+        self.assertContains(reponse, "Aucun exemplaire rattaché")
+        self.assertContains(reponse, 'id="details-titre"')
+        self.assertContains(reponse, "<details")
+        self.assertContains(reponse, "<summary")
+        self.assertContains(reponse, "Données techniques")
+        self.assertContains(reponse, "Niveau bibliographique")
+        self.assertFalse(reponse.context["a_contenu_editorial"])
+        self.assertNotContains(reponse, "@3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")
+        self.assertNotContains(reponse, 'id="auteurs"')
+
+    def test_fiche_grille_deux_colonnes_avec_contenu_editorial(self):
+        self.notice.resume = "Un résumé de notice."
+        self.notice.save(update_fields=["resume"])
+        reponse = self.client.get("/catalogue/1/")
+        self.assertTrue(reponse.context["a_contenu_editorial"])
+        self.assertContains(reponse, "@3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")
+        contenu = reponse.content.decode()
+        self.assertLess(contenu.index('id="resume"'), contenu.index('id="details-titre"'))
+        self.assertLess(contenu.index('id="details-titre"'), contenu.index('id="exemplaires"'))
+        self.assertContains(reponse, 'aria-labelledby="resume-titre"')
+        self.assertContains(reponse, "Un résumé de notice.")
+
+    def test_fiche_affiche_les_details_et_omet_les_champs_vides(self):
+        self.notice.titre_complement_3 = "Naruto next generations"
+        self.notice.editeur_1 = Editeur.objects.create(
+            legacy_ed_id=1, nom="Kana"
+        )
+        self.notice.serie = Serie.objects.create(
+            legacy_serie_id=1, nom="Boruto"
+        )
+        self.notice.numero_volume = "16"
+        self.notice.date_parution = date(2023, 1, 1)
+        self.notice.nb_pages = "171 p."
+        self.notice.illustration = "ill."
+        self.notice.dimensions = "18 cm"
+        self.notice.prix = "6.95 €"
+        self.notice.save()
+        reponse = self.client.get("/catalogue/1/")
+        for texte in (
+            "Naruto next generations",
+            "Édition",
+            "Description matérielle",
+            "Kana",
+            "Tome 16",
+            "1 janvier 2023",
+            "171 p.",
+            "ill.",
+            "18 cm",
+            "6.95 €",
+        ):
+            with self.subTest(texte=texte):
+                self.assertContains(reponse, texte)
+        self.assertNotContains(reponse, "<dd>—</dd>", html=True)
+        self.assertContains(reponse, "Boruto", count=1)
+
+    def test_fiche_roles_auteurs_et_liens_de_retour(self):
+        hugo = Auteur.objects.create(legacy_author_id=10, nom="Hugo, Victor")
+        illustrateur = Auteur.objects.create(
+            legacy_author_id=11, nom="Dessinateur Test"
+        )
+        Responsabilite.objects.create(
+            notice=self.notice, auteur=hugo, fonction="070", ordre=1
+        )
+        Responsabilite.objects.create(
+            notice=self.notice, auteur=illustrateur, fonction="440", ordre=2
+        )
+        reponse = self.client.get("/catalogue/1/")
+        self.assertContains(reponse, "Hugo, Victor")
+        self.assertContains(reponse, "Dessinateur Test")
+        self.assertContains(reponse, ">Auteur</span>", html=False)
+        self.assertContains(reponse, "Fonction PMB 440")
+        self.assertFalse(reponse.context["a_contenu_editorial"])
+        contenu = reponse.content.decode()
+        self.assertLess(contenu.index('id="auteurs"'), contenu.index('id="details-titre"'))
+        self.assertContains(
+            reponse, 'href="/catalogue/auteurs/10/?next=/catalogue/1/"'
+        )
+
+    def test_fiche_lignes_exemplaires_et_type_principal(self):
+        type_manga = TypeDocument.objects.create(
+            legacy_idtyp_doc=1, libelle="Manga"
+        )
+        type_livre = TypeDocument.objects.create(
+            legacy_idtyp_doc=2, libelle="Livre"
+        )
+        statut = StatutExemplaire.objects.create(
+            legacy_idstatut=1, libelle="Empruntable"
+        )
+        site = Site.objects.create(
+            legacy_idlocation=1, libelle="Médiathèque Antoon Krings"
+        )
+        section = Section.objects.create(
+            legacy_idsection=1, libelle="Fiction adulte"
+        )
+        for identifiant in (1, 2):
+            Exemplaire.objects.create(
+                legacy_expl_id=identifiant,
+                notice=self.notice,
+                code_barres=f"96084596{identifiant}",
+                cote="BD KOD",
+                site=site,
+                section=section,
+                statut=statut,
+                type_document=type_manga,
+            )
+        Exemplaire.objects.create(
+            legacy_expl_id=3,
+            notice=self.notice,
+            code_barres="X3",
+            type_document=type_livre,
+        )
+        reponse = self.client.get("/catalogue/1/")
+        self.assertEqual(reponse.context["type_principal"], "Manga")
+        self.assertEqual(reponse.context["nb_exemplaires"], 3)
+        self.assertContains(reponse, "(3)</span>", count=1)
+        self.assertContains(reponse, '<dl class="ligne-exemplaire', count=3)
+        self.assertContains(reponse, "X3")
+        self.assertContains(reponse, "BD KOD")
+        self.assertContains(reponse, "960845961")
+        self.assertContains(reponse, "Médiathèque Antoon Krings")
+        self.assertContains(reponse, "Fiction adulte")
+        self.assertContains(reponse, 'data-variante="succes"')
+        self.assertNotContains(reponse, "<table")
 
     def test_fiche_inexistante_repond_404(self):
         reponse = self.client.get("/catalogue/999/")
