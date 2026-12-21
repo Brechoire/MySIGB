@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load acces %}
+
+{% block title %}{{ adherent.nom_complet }} - Adhérents - {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="@container space-y-4 wrap-anywhere">
+    <nav aria-label="Fil d'Ariane">
+        <a href="{{ retour_url }}" class="inline-flex min-h-11 items-center gap-2 text-base font-medium">
+            <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
+            Retour à la liste des adhérents
+        </a>
+    </nav>
+
+    <section class="rounded-2xl border border-blue-200 bg-blue-50 p-4 sm:px-6 sm:py-5" aria-labelledby="adherent-titre">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold uppercase tracking-wide text-blue-800">Fiche adhérent</p>
+                <h1 id="adherent-titre" class="mt-1 text-3xl sm:text-4xl">{{ adherent.nom_complet }}</h1>
+            </div>
+            {% if user|peut_voir:"adherents:modifier" %}
+            <a href="{% url 'adherents:modifier' adherent.legacy_empr_id %}?next={{ retour_url|urlencode }}" class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                </svg>
+                Modifier la fiche
+            </a>
+            {% endif %}
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+            {% if adherent.categorie %}
+            <span class="inline-flex items-center rounded-full bg-white px-3 py-1 text-sm font-medium text-blue-900 ring-1 ring-inset ring-blue-200">{{ adherent.categorie }}</span>
+            {% endif %}
+            {% if adherent.statut %}
+            <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset {% if adherent.statut.allow_loan %}bg-emerald-50 text-emerald-800 ring-emerald-200{% else %}bg-amber-50 text-amber-900 ring-amber-200{% endif %}">{{ adherent.statut }}</span>
+            {% endif %}
+            {% if adherent.site %}
+            <a href="{% url 'adherents:index' %}?site={{ adherent.site_id }}" class="inline-flex min-h-11 items-center rounded-full bg-white px-3 text-sm ring-1 ring-blue-200">
+                <span class="sr-only">Voir les adhérents de </span>{{ adherent.site }}
+            </a>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if adherent.message.strip %}
+    <section class="flex items-start gap-3 rounded-xl border border-red-200 border-l-4 border-l-red-600 bg-red-50 px-4 py-3" aria-labelledby="message-adherent-titre">
+        {% include "partials/icone.html" with nom="info" classe="mt-0.5 size-5 shrink-0 text-red-700" %}
+        <div class="min-w-0">
+            <h2 id="message-adherent-titre" class="text-base font-bold text-red-900">Message</h2>
+            <p class="whitespace-pre-line font-medium text-red-800">{{ adherent.message.strip }}</p>
+        </div>
+    </section>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
+        <section class="@container rounded-xl border border-gray-200 bg-white shadow-xs" aria-labelledby="adhesion-titre">
+            <h2 id="adhesion-titre" class="fiche-adherent-titre">
+                {% include "partials/icone.html" with nom="livre-ouvert" classe="size-6 shrink-0 text-blue-700" %}
+                Adhésion et lecture
+            </h2>
+            <dl class="fiche-adherent-champs @sm:grid-cols-2">
+                <div>
+                    <dt>Code-barres</dt>
+                    <dd>
+                        {% if adherent.code_barres %}<span class="select-all font-mono font-semibold">{{ adherent.code_barres }}</span>{% else %}—{% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Code statistique</dt>
+                    <dd>{{ adherent.code_stat|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Date d'adhésion</dt>
+                    <dd>{{ adherent.date_adhesion|date:"d/m/Y"|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Date d'expiration</dt>
+                    <dd>{{ adherent.date_expiration|date:"d/m/Y"|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Fin de blocage</dt>
+                    <dd>{{ adherent.date_fin_blocage|date:"d/m/Y"|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Total des prêts</dt>
+                    <dd>{{ adherent.total_prets }}</dd>
+                </div>
+                <div>
+                    <dt>Dernier prêt</dt>
+                    <dd>{{ adherent.dernier_pret|date:"d/m/Y"|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Langue</dt>
+                    <dd>{{ adherent.langue|default:"—" }}</dd>
+                </div>
+                <div class="@sm:col-span-2">
+                    <dt>Groupes</dt>
+                    <dd>
+                        {% for groupe in adherent.groupes.all %}
+                        <span class="mr-1 inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-sm font-medium text-gray-800 ring-1 ring-inset ring-gray-200">{{ groupe }}</span>
+                        {% empty %}—
+                        {% endfor %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Créé le</dt>
+                    <dd>{{ adherent.date_creation|date:"d/m/Y à H:i"|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Modifié le</dt>
+                    <dd>{{ adherent.date_modification|date:"d/m/Y"|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Ancien numéro de lecteur</dt>
+                    <dd>{{ adherent.ancien_numero|default:"Non renseigné" }}</dd>
+                </div>
+                <div>
+                    <dt>SMS actif</dt>
+                    <dd>{{ adherent.sms_actif|yesno:"Oui,Non,Non renseigné" }}</dd>
+                </div>
+                <div>
+                    <dt>Mailing animations et informations</dt>
+                    <dd>{{ adherent.mailing_animations|yesno:"Oui,Non,Non renseigné" }}</dd>
+                </div>
+                <div>
+                    <dt>Portage à domicile</dt>
+                    <dd>{{ adherent.portage_domicile|yesno:"Oui,Non,Non renseigné" }}</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="@container rounded-xl border border-gray-200 bg-white shadow-xs" aria-labelledby="coordonnees-titre">
+            <h2 id="coordonnees-titre" class="fiche-adherent-titre">
+                {% include "partials/icone.html" with nom="contact" classe="size-6 shrink-0 text-blue-700" %}
+                Coordonnées
+            </h2>
+            <p class="px-4 pt-4 text-sm text-gray-600">
+                Données personnelles réservées aux comptes autorisés : ne les recopiez pas dans un document partagé.
+            </p>
+            <dl class="fiche-adherent-champs @sm:grid-cols-2">
+                <div class="@sm:col-span-2">
+                    <dt>Adresse</dt>
+                    <dd>
+                        {% if adherent.adresse1 or adherent.adresse2 or adherent.code_postal or adherent.ville or adherent.pays %}
+                        {% if adherent.adresse1 %}{{ adherent.adresse1 }}<br>{% endif %}
+                        {% if adherent.adresse2 %}{{ adherent.adresse2 }}<br>{% endif %}
+                        {% if adherent.code_postal or adherent.ville %}{{ adherent.code_postal }} {{ adherent.ville }}{% if adherent.pays %} — {% endif %}{% endif %}
+                        {% if adherent.pays %}{{ adherent.pays }}{% endif %}
+                        {% else %}—{% endif %}
+                    </dd>
+                </div>
+                <div class="@sm:col-span-2">
+                    <dt>Courriel</dt>
+                    <dd>
+                        {% if adherent.mail %}<a href="mailto:{{ adherent.mail }}">{{ adherent.mail }}</a>{% else %}—{% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Téléphone 1</dt>
+                    <dd>{{ adherent.tel1|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Téléphone 2</dt>
+                    <dd>{{ adherent.tel2|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Date de naissance</dt>
+                    <dd>{{ adherent.date_naissance|date:"d/m/Y"|default:"Non renseignée" }}</dd>
+                </div>
+                <div>
+                    <dt>Lieu de naissance</dt>
+                    <dd>{{ adherent.lieu_naissance|default:"Non renseigné" }}</dd>
+                </div>
+                <div>
+                    <dt>Département de naissance</dt>
+                    <dd>{{ adherent.departement_naissance|default:"Non renseigné" }}</dd>
+                </div>
+                <div>
+                    <dt>Année de naissance</dt>
+                    <dd>{{ adherent.annee_naissance|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Sexe</dt>
+                    <dd>{% if adherent.sexe %}Code PMB {{ adherent.sexe }}{% else %}Non renseigné{% endif %}</dd>
+                </div>
+                <div class="@sm:col-span-2">
+                    <dt>Profession</dt>
+                    <dd>{{ adherent.profession|default:"—" }}</dd>
+                </div>
+            </dl>
+            <p class="px-4 pb-4 text-sm text-gray-600">
+                Source PMB : <span class="font-mono">empr {{ adherent.legacy_empr_id }}</span>
+            </p>
+        </section>
+    </div>
+    <section class="rounded-xl border border-gray-200 bg-white pb-4 shadow-xs" aria-labelledby="titre-opac">
+        <h2 id="titre-opac" class="fiche-adherent-titre">
+            {% include "partials/icone.html" with nom="cadenas" classe="size-6 shrink-0 text-blue-700" %}
+            Accès OPAC
+        </h2>
+        <p class="px-4 pt-4">Identifiant OPAC · <strong>{{ adherent.identifiant_opac|default:"Non renseigné" }}</strong></p>
+        {% if user|peut_voir:"adherents:modifier" and user|peut_voir:"adherents:gerer_opac" %}
+        <p class="mt-2 px-4 text-sm text-gray-600">La gestion du mot de passe OPAC se fait depuis le formulaire de modification de la fiche.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

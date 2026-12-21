@@ -1,18 +1,36 @@
 """Vues de connexion (habillage FR des vues d'authentification Django)."""
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordChangeView
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 
 from acces.decorateurs import superuser_requis
 from accounts.forms import MotDePasseChangeForm
 from accounts.models import Compte, Preferences
+
+
+@login_required
+@require_POST
+def couleurs(request):
+    """Préférence du seul compte connecté, indépendante des droits sur les modules."""
+    choix = request.POST.get("palette")
+    if choix in ("standard", "inverse"):
+        Compte.objects.filter(pk=request.user.pk).update(inverser_couleurs=choix == "inverse")
+    retour = request.POST.get("next", "")
+    if retour.startswith("/") and url_has_allowed_host_and_scheme(retour, allowed_hosts=set()):
+        return redirect(retour)
+    return redirect("home:index")
+
 
 # Aides en français simple pour la fiche compte. Le `help_text` des modèles
 # reste la source de vérité technique (« Reprend PMB users.… ») ; ces textes
 # expliquent ce que la valeur change concrètement pour l'agent.
 AIDES_COMPTE = {
     "langue": "Langue d'interface de l'agent, reprise de PMB (par exemple « fr_FR » devient « fr »).",
+    "site": "Localisation proposée par défaut dans la recherche emprunteur. L'agent peut ensuite choisir une autre localisation ou toutes les localisations ; sans localisation liée, la recherche démarre sur toutes les localisations.",
     "est_actif": "Un compte inactif ne peut plus se connecter, mais reste conservé pour l'historique.",
     "est_staff": "Compte d'une structure (médiathèque, portage à domicile, …) : signale l'appartenance à une structure. N'accorde aucun droit d'administration ; les pages accessibles dépendent des groupes.",
     "est_superuser": "Administrateur principal : tous les droits, y compris la zone Administration, la gestion des comptes et des groupes, et la personnalisation du réseau.",
@@ -91,7 +109,7 @@ class MotDePasseChangeView(PasswordChangeView):
 @superuser_requis
 def detail(request, username):
     """Fiche d'un compte (superusers uniquement). N'affiche aucun secret."""
-    compte = get_object_or_404(Compte, username=username)
+    compte = get_object_or_404(Compte.objects.select_related("site"), username=username)
     prefs, _ = Preferences.objects.get_or_create(compte=compte)
     groupes_compte = list(compte.groups.order_by("name").values_list("name", flat=True))
     groupes = {

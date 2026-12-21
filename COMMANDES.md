@@ -228,27 +228,78 @@ Prérequis :
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --limite=50 --apply
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --apply
+
+# 6.5 Adhérents PMB : simulation puis écriture (après le catalogue pour les sites)
+./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --limite=50
+./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --limite=50 --apply
+./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql
+./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --apply
 ```
 
 Options utiles :
 
 - `--rejets=sql/rejets-<lot>.json` : journal local des rejets (ignoré par git).
-- `--garder-extraction` (catalogue) : conserve le dossier temporaire pour
-  diagnostic.
-- `--limite=N` (catalogue) : borne le nombre de lignes par table.
+- `--garder-extraction` (catalogue, adhérents) : conserve le dossier temporaire
+  pour diagnostic.
+- `--limite=N` (catalogue, adhérents) : borne le nombre de lignes par table.
 
 Aide intégrée :
 
 ```bash
 ./env/bin/python manage.py import_pmb_users --help
 ./env/bin/python manage.py import_pmb_catalogue --help
+./env/bin/python manage.py import_pmb_adherents --help
 ```
 
 Remarques :
 
-- Les deux imports sont indépendants ; l’ordre comptes → catalogue est
-  conseillé.
-- Les secrets PMB ne sont jamais importés : les comptes importés ont un mot
+- Les imports sont indépendants ; l’ordre comptes → catalogue → adhérents est
+  conseillé (les sites des adhérents viennent du catalogue).
+
+### Adhérents et circulation sous Windows
+
+Depuis la racine du projet, commencer par les migrations et la simulation.
+
+```powershell
+.\env\Scripts\python.exe manage.py migrate
+.\env\Scripts\python.exe manage.py check
+.\env\Scripts\python.exe manage.py import_pmb_adherents --source=sql/base_fourmies_19_03_2026.sql
+```
+
+Le rapport indique les effectifs par identifiant de site PMB, les dates de
+naissance incomplètes ou invalides et les incohérences d'année. Un site absent,
+un identifiant OPAC manquant ou un doublon bloque l'écriture. Importer d'abord
+les sites avec le catalogue si nécessaire. Pour appliquer la reprise complète après contrôle :
+
+```powershell
+.\env\Scripts\python.exe manage.py import_pmb_adherents --source=sql/base_fourmies_19_03_2026.sql --apply
+.\env\Scripts\python.exe manage.py test adherents
+.\env\Scripts\python.exe manage.py runserver
+```
+
+Avec `--limite`, les valeurs personnalisées sont lues pour compléter les fiches
+retenues. Les appartenances aux groupes existantes ne sont pas supprimées en mode
+limité. Les extractions temporaires contiennent des données personnelles.
+
+### Accès lecteur OPAC
+
+Attribuer aux agents responsables les deux droits « Adhérents » et « Gestion
+des mots de passe OPAC » dans Administration → Groupes et permissions.
+Dans Circulation → Prêt → Recherche emprunteur, ouvrir une fiche puis Accès OPAC.
+Le mot de passe peut être défini manuellement ou choisi par l'adhérent sur
+`/adherents/opac/activation/` avec le code envoyé par e-mail, valable 30 minutes.
+La saisie manuelle et la génération d'un nouveau code invalident le précédent.
+Les mots de passe locaux ne modifient ni PMB ni les comptes agents.
+
+Pour l'envoi réel, configurer dans l'environnement du serveur `DJANGO_DEBUG=False`,
+`DJANGO_OPAC_URL_PUBLIQUE` (origine HTTPS sans chemin), `DJANGO_DEFAULT_FROM_EMAIL`
+et les variables SMTP `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USER`,
+`DJANGO_EMAIL_PASSWORD` et TLS ou SSL selon le serveur. Voir `.env.example`.
+Le mode console est désactivé pour ces codes. Aucun envoi pendant l'import.
+
+### Rappels sur les imports des comptes agents et du catalogue
+
+- Les secrets PMB ne sont jamais importés. Les comptes agents importés ont un mot
   de passe inutilisable. Un admin doit définir un mot de passe dans `/admin/`
   avant leur première connexion ; toute réinitialisation admin force un
   nouveau changement à la connexion suivante.

@@ -6,4 +6,5 @@ VUES_EXCLUES = (
     "accounts:password_change",
     "accounts:password_change_done",
     "accounts:detail",
+    "accounts:couleurs",
 )

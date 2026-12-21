@@ -248,6 +248,16 @@ class CompteDetailTest(TestCase):
         reponse = client.get("/comptes/inconnu/")
         self.assertEqual(reponse.status_code, 404)
 
+    def test_fiche_affiche_la_localisation_de_rattachement(self):
+        from catalogue.models import Site
+
+        site = Site.objects.create(legacy_idlocation=5, libelle="Médiathèque test")
+        Compte.objects.create_user(username="jdupont", site=site)
+        client = _connecte(username="chef", staff=True, superuser=True)
+        reponse = client.get("/comptes/jdupont/")
+        self.assertContains(reponse, "Localisation de rattachement")
+        self.assertContains(reponse, "Médiathèque test")
+
     def test_fiche_affiche_le_fil_et_la_carte_profil(self):
         Compte.objects.create_user(
             username="jdupont", first_name="Jeanne", last_name="Dupont",

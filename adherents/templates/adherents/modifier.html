@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load acces %}
+
+{% block title %}Modifier {{ adherent.nom_complet }} - Adhérents - {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-8">
+    <nav aria-label="Fil d'Ariane">
+        <a href="{% url 'adherents:detail' adherent.legacy_empr_id %}?next={{ retour_url|urlencode }}" class="inline-flex min-h-11 items-center gap-2 text-base font-medium">
+            <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
+            Retour à la fiche de {{ adherent.nom_complet }}
+        </a>
+    </nav>
+
+    <section class="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-6 sm:px-8 sm:py-8" aria-labelledby="modifier-titre">
+        <p class="text-sm font-semibold uppercase tracking-wide text-blue-800">Modification de la fiche</p>
+        <h1 id="modifier-titre" class="mt-1 text-3xl sm:text-4xl">{{ adherent.nom_complet }}</h1>
+        <p class="mt-3 max-w-prose text-base leading-relaxed text-gray-700">
+            Modifiez les informations d'identité, de contact et d'adhésion de l'adhérent.
+            Les changements sont enregistrés localement dans MySIGB ; un réimport PMB peut les écraser.
+        </p>
+    </section>
+
+    <form method="post" action="" class="space-y-6">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ retour_url }}">
+
+        {% if form.errors %}
+        <div role="alert" class="rounded-xl border border-red-300 bg-red-50 p-4 text-base text-red-900">
+            <p class="font-semibold">Certaines informations sont invalides.</p>
+            <ul class="mt-1 list-disc pl-5">
+                {% for field in form %}
+                {% if field.errors %}
+                <li><a href="#{{ field.id_for_label }}">{{ field.label }}</a> : {{ field.errors|join:" " }}</li>
+                {% endif %}
+                {% endfor %}
+                {% for error in form.non_field_errors %}
+                <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="identite-titre">
+            <h2 id="identite-titre" class="text-2xl">Identité</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                {% include "partials/champ_formulaire.html" with field=form.nom %}
+                {% include "partials/champ_formulaire.html" with field=form.prenom %}
+                {% include "partials/champ_formulaire.html" with field=form.code_barres %}
+                {% include "partials/champ_formulaire.html" with field=form.ancien_numero %}
+                {% include "partials/champ_formulaire.html" with field=form.date_naissance %}
+                {% include "partials/champ_formulaire.html" with field=form.lieu_naissance %}
+                {% include "partials/champ_formulaire.html" with field=form.departement_naissance %}
+                {% include "partials/champ_formulaire.html" with field=form.annee_naissance %}
+            </div>
+        </section>
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="coordonnees-titre">
+            <h2 id="coordonnees-titre" class="text-2xl">Coordonnées</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div class="sm:col-span-2">{% include "partials/champ_formulaire.html" with field=form.adresse1 %}</div>
+                <div class="sm:col-span-2">{% include "partials/champ_formulaire.html" with field=form.adresse2 %}</div>
+                {% include "partials/champ_formulaire.html" with field=form.code_postal %}
+                {% include "partials/champ_formulaire.html" with field=form.ville %}
+                {% include "partials/champ_formulaire.html" with field=form.pays %}
+                {% include "partials/champ_formulaire.html" with field=form.mail %}
+                {% include "partials/champ_formulaire.html" with field=form.tel1 %}
+                {% include "partials/champ_formulaire.html" with field=form.tel2 %}
+                {% include "partials/champ_formulaire.html" with field=form.profession %}
+            </div>
+        </section>
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="adhesion-titre">
+            <h2 id="adhesion-titre" class="text-2xl">Adhésion et lecture</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                {% include "partials/champ_formulaire.html" with field=form.categorie %}
+                {% include "partials/champ_formulaire.html" with field=form.statut %}
+                {% include "partials/champ_formulaire.html" with field=form.code_stat %}
+                {% include "partials/champ_formulaire.html" with field=form.site %}
+                {% include "partials/champ_formulaire.html" with field=form.date_adhesion %}
+                {% include "partials/champ_formulaire.html" with field=form.date_expiration %}
+                {% include "partials/champ_formulaire.html" with field=form.date_fin_blocage %}
+                {% include "partials/champ_formulaire.html" with field=form.langue %}
+                {% include "partials/champ_formulaire.html" with field=form.sms_actif %}
+                {% include "partials/champ_formulaire.html" with field=form.mailing_animations %}
+                {% include "partials/champ_formulaire.html" with field=form.portage_domicile %}
+                <div class="sm:col-span-2">{% include "partials/champ_formulaire.html" with field=form.message %}</div>
+            </div>
+        </section>
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <button type="submit">Enregistrer les modifications</button>
+            <a href="{% url 'adherents:detail' adherent.legacy_empr_id %}?next={{ retour_url|urlencode }}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-xs transition hover:bg-gray-50">Annuler</a>
+        </div>
+    </form>
+
+    {% if user|peut_voir:"adherents:gerer_opac" %}
+    <section class="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6 wrap-anywhere" aria-labelledby="titre-opac">
+        <h2 id="titre-opac" class="text-2xl">Accès OPAC</h2>
+        <p>Identifiant OPAC · <strong>{{ adherent.identifiant_opac|default:"Non renseigné" }}</strong></p>
+        {% if adherent.identifiant_opac %}
+        <p class="max-w-prose text-base text-gray-700">Le code à usage unique permet à l’adhérent de choisir son mot de passe sous 30 minutes.</p>
+        {% if adherent.mail %}
+        <form action="{% url 'adherents:gerer_opac' adherent.legacy_empr_id %}" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ retour_url }}">
+            <button type="submit" name="action" value="envoyer">Envoyer un code temporaire par e-mail</button>
+        </form>
+        {% else %}<p class="text-base text-gray-700">Envoi indisponible sans adresse e-mail.</p>{% endif %}
+        <details{% if form_opac.errors %} open{% endif %}>
+            <summary class="min-h-11 cursor-pointer py-2 font-semibold text-blue-800">Définir le mot de passe manuellement</summary>
+            <form action="{% url 'adherents:gerer_opac' adherent.legacy_empr_id %}" method="post" class="max-w-xl space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ retour_url }}">
+                {% for field in form_opac %}{% include "partials/champ_formulaire.html" %}{% endfor %}
+                <button type="submit" name="action" value="modifier">Enregistrer le mot de passe</button>
+            </form>
+        </details>
+        {% else %}
+        <p class="text-base text-gray-700">Identifiant OPAC manquant.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

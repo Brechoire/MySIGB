@@ -32,9 +32,32 @@ class RegistreTest(SimpleTestCase):
         catalogue = obtenir_catalogue()
         self.assertEqual(
             [page.cle for page in catalogue.pages],
-            ["catalogue_notices", "catalogue_exemplaires", "suivi_travaux"],
+            [
+                "adherents_lecteurs",
+                "adherents_modification",
+                "adherents_opac",
+                "catalogue_notices",
+                "catalogue_exemplaires",
+                "suivi_travaux",
+            ],
         )
         par_cle = {page.cle: page for page in catalogue.pages}
+        adherents = par_cle["adherents_lecteurs"]
+        self.assertEqual(adherents.groupe, "Adhérents")
+        self.assertEqual(adherents.libelle, "Adhérents")
+        self.assertEqual(
+            adherents.vues,
+            (
+                "adherents:index",
+                "adherents:detail",
+                "adherents:mediatheques",
+                "adherents:suggestions",
+            ),
+        )
+        modification = par_cle["adherents_modification"]
+        self.assertEqual(modification.groupe, "Adhérents")
+        self.assertEqual(modification.vues, ("adherents:modifier",))
+        self.assertEqual(par_cle["adherents_opac"].vues, ("adherents:gerer_opac",))
         notices = par_cle["catalogue_notices"]
         self.assertEqual(notices.groupe, "Catalogue")
         self.assertEqual(notices.libelle, "Notices")
@@ -211,7 +234,14 @@ class SynchronisationTest(TestCase):
         synchroniser_pages()
         self.assertEqual(
             list(PageAcces.objects.values_list("cle", flat=True)),
-            ["catalogue_notices", "catalogue_exemplaires", "suivi_travaux"],
+            [
+                "adherents_lecteurs",
+                "adherents_modification",
+                "adherents_opac",
+                "catalogue_notices",
+                "catalogue_exemplaires",
+                "suivi_travaux",
+            ],
         )
         type_contenu = content_type_pages()
         self.assertEqual(type_contenu.app_label, "acces")
@@ -223,6 +253,9 @@ class SynchronisationTest(TestCase):
         self.assertEqual(
             set(permissions),
             {
+                "page_adherents_lecteurs",
+                "page_adherents_modification",
+                "page_adherents_opac",
                 "page_catalogue_notices",
                 "page_catalogue_exemplaires",
                 "page_suivi_travaux",
@@ -303,14 +336,22 @@ class SynchronisationTest(TestCase):
         sections = charger_sections_pages()
         self.assertEqual(
             [section["groupe"] for section in sections],
-            ["Catalogue", "Suivi"],
+            ["Adhérents", "Catalogue", "Suivi"],
         )
         self.assertEqual(
             [entree["page"].libelle for entree in sections[0]["pages"]],
+            [
+                "Adhérents",
+                "Modification des adhérents",
+                "Gestion des mots de passe OPAC",
+            ],
+        )
+        self.assertEqual(
+            [entree["page"].libelle for entree in sections[1]["pages"]],
             ["Notices", "Exemplaires"],
         )
         self.assertEqual(
-            sections[1]["pages"][0]["permission"].codename, "page_suivi_travaux"
+            sections[2]["pages"][0]["permission"].codename, "page_suivi_travaux"
         )
 
     def test_comptes_membres_excluent_les_superusers(self):

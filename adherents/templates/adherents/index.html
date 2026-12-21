@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Adhérents - {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <section class="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-6 sm:px-8 sm:py-8" aria-labelledby="adherents-titre">
+        <div class="max-w-3xl">
+            <h1 id="adherents-titre" class="text-3xl sm:text-4xl">Recherche emprunteur</h1>
+            <p class="mt-3 max-w-prose text-base leading-relaxed text-gray-700">
+                Recherchez un adhérent par nom, prénom ou code-barres, puis ouvrez sa fiche
+                pour consulter son adhésion et ses coordonnées.
+            </p>
+        </div>
+
+        <form method="get" action="{% url 'adherents:index' %}" role="search" aria-label="Recherche dans les adhérents" data-recherche-adherents data-suggestions-url="{% url 'adherents:suggestions' %}" class="mt-5 rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-6">
+            {% if filtres.categorie %}<input type="hidden" name="categorie" value="{{ filtres.categorie }}">{% endif %}
+            {% if filtres.statut %}<input type="hidden" name="statut" value="{{ filtres.statut }}">{% endif %}
+            <input type="hidden" name="tri" value="{{ tri }}">
+
+            <div class="grid gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)_auto]">
+                <div class="min-w-0">
+                    <label for="q">Rechercher un adhérent</label>
+                    <div class="relative mt-2" data-suggestions-conteneur>
+                        <input type="search" id="q" name="q" value="{{ q }}" placeholder="Nom, prénom ou code-barres…" aria-describedby="recherche-aide" class="mt-0 min-h-12">
+                    </div>
+                    <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <p id="recherche-aide" class="max-w-prose text-sm leading-relaxed text-gray-700">
+                            Exemples : « Dupont », « Marie Dupont », « 123456789 ».
+                            Des suggestions s'affichent pendant la saisie pour ouvrir directement une fiche.
+                        </p>
+                        {% if q %}
+                        <a href="{% querystring q=None page=None %}" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-xs transition hover:bg-gray-50">Effacer la recherche</a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="min-w-0">
+                    <label for="site">Localisation</label>
+                    <select id="site" name="site" aria-describedby="site-aide" class="mt-2 min-h-12 rounded-lg">
+                        <option value=""{% if not filtres.site %} selected{% endif %}>Toutes les localisations</option>
+                        {% for site in sites %}
+                        <option value="{{ site.pk }}"{% if filtres.site == site.pk %} selected{% endif %}>{{ site.libelle }}</option>
+                        {% endfor %}
+                    </select>
+                    <p id="site-aide" class="mt-2 text-sm leading-relaxed text-gray-700">
+                        Filtre les suggestions et la liste. Par défaut : {% if site_defaut %}{{ site_defaut.libelle }}{% else %}toutes les localisations{% endif %}.
+                    </p>
+                </div>
+                <div class="min-w-0 lg:pt-9">
+                    <button type="submit" class="min-h-12 w-full justify-center gap-2 px-5 sm:w-auto">
+                        <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                        </svg>
+                        Rechercher
+                    </button>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    {% if recherche_effectuee %}
+    <section aria-labelledby="resultats-titre">
+        <div class="max-w-2xl">
+            <h2 id="resultats-titre" class="break-words">
+                {% if q %}Résultats pour « {{ q }} »{% elif nb_filtres_actifs %}Adhérents filtrés{% else %}Tous les adhérents{% endif %}
+            </h2>
+            <p class="mt-1 text-base text-gray-700">
+                {% if q or nb_filtres_actifs %}Recherche dans les adhérents inscrits au réseau.{% else %}Liste triée des adhérents inscrits au réseau.{% endif %}
+            </p>
+        </div>
+
+        <form method="get" action="{% url 'adherents:index' %}" aria-label="Filtrer et trier les adhérents" class="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
+            {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+            <input type="hidden" name="site" value="{{ filtres.site|default_if_none:'' }}">
+            <fieldset>
+                <legend>Filtrer et trier</legend>
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                        <label for="filtre-categorie" class="text-sm">Catégorie</label>
+                        <select id="filtre-categorie" name="categorie" class="min-h-11">
+                            <option value="">Toutes les catégories</option>
+                            {% for categorie in categories %}
+                            <option value="{{ categorie.pk }}"{% if filtres.categorie == categorie.pk %} selected{% endif %}>{{ categorie.libelle|default:"Catégorie sans libellé" }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filtre-statut" class="text-sm">Statut</label>
+                        <select id="filtre-statut" name="statut" class="min-h-11">
+                            <option value="">Tous les statuts</option>
+                            {% for statut in statuts %}
+                            <option value="{{ statut.pk }}"{% if filtres.statut == statut.pk %} selected{% endif %}>{{ statut.libelle|default:"Statut sans libellé" }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filtre-tri" class="text-sm">Trier par</label>
+                        <select id="filtre-tri" name="tri" class="min-h-11">
+                            <option value="nom"{% if tri == "nom" %} selected{% endif %}>Nom</option>
+                            <option value="prenom"{% if tri == "prenom" %} selected{% endif %}>Prénom</option>
+                            <option value="code"{% if tri == "code" %} selected{% endif %}>Code-barres</option>
+                            <option value="adhesion"{% if tri == "adhesion" %} selected{% endif %}>Date d'adhésion</option>
+                            <option value="expiration"{% if tri == "expiration" %} selected{% endif %}>Date d'expiration</option>
+                        </select>
+                    </div>
+                </div>
+            </fieldset>
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-blue-700 bg-white px-5 py-2.5 text-base font-semibold text-blue-800 shadow-sm transition hover:bg-blue-50 sm:w-auto">
+                    Appliquer les filtres
+                </button>
+                {% if nb_filtres_actifs or tri != "nom" %}
+                <a href="{% querystring categorie=None site=None statut=None tri=None page=None %}" class="inline-flex min-h-11 items-center text-base font-medium">Réinitialiser les filtres</a>
+                {% endif %}
+            </div>
+        </form>
+
+        {% if page.object_list %}
+        <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-4 py-3 sm:px-5">
+                <p class="break-words text-sm font-medium text-gray-700">
+                    {% if page.paginator.count == 1 %}1 adhérent{% else %}Adhérents {{ page.start_index }} à {{ page.end_index }} sur {{ page.paginator.count }} adhérents{% endif %}
+                </p>
+                {% if nb_filtres_actifs %}
+                <p class="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+                    <span>{{ nb_filtres_actifs }} filtre{{ nb_filtres_actifs|pluralize }} actif{{ nb_filtres_actifs|pluralize }}</span>
+                    <span aria-hidden="true">·</span>
+                    <a href="{% querystring categorie=None site=None statut=None page=None %}" class="font-medium">Réinitialiser</a>
+                </p>
+                {% endif %}
+            </div>
+            <p class="px-4 py-2 text-sm text-gray-600 xl:hidden">
+                Faites défiler le tableau horizontalement pour voir toutes les colonnes.
+            </p>
+            <div class="overflow-x-auto" role="region" aria-label="Liste des adhérents" tabindex="0">
+                <table>
+                    <caption class="sr-only">Liste des adhérents{% if q %} pour la recherche « {{ q }} »{% endif %}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Adhérent</th>
+                            <th scope="col">Code-barres</th>
+                            <th scope="col">Catégorie</th>
+                            <th scope="col">Site</th>
+                            <th scope="col">Statut</th>
+                            <th scope="col">Expiration</th>
+                            <th scope="col">Prêts en cours</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for adherent in page.object_list %}
+                        {% url 'adherents:detail' adherent.legacy_empr_id as url_fiche %}
+                        <tr class="transition hover:bg-gray-50">
+                            <td>
+                                <a href="{{ url_fiche }}?next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 max-w-full flex-col justify-center break-words text-base font-semibold text-blue-800 no-underline underline-offset-2 hover:underline">
+                                    <span>{{ adherent.nom|default:"—" }}</span>
+                                    <span class="text-sm font-normal">{{ adherent.prenom }}</span>
+                                </a>
+                            </td>
+                            <td class="whitespace-nowrap">
+                                {% if adherent.code_barres %}
+                                <a href="{{ url_fiche }}?next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center font-mono text-sm font-semibold text-blue-800 no-underline underline-offset-2 hover:underline">
+                                    <span class="select-all">{{ adherent.code_barres }}</span>
+                                    <span class="sr-only"> — voir la fiche de {{ adherent.nom_complet }}</span>
+                                </a>
+                                {% else %}—{% endif %}
+                            </td>
+                            <td>
+                                {% if adherent.categorie %}
+                                {% with libelle=adherent.categorie.libelle|default:""|lower %}
+                                <span class="badge-categorie" data-categorie="{% if 'enfant' in libelle or 'enfance' in libelle or 'jeunesse' in libelle %}enfant{% elif 'adulte' in libelle %}adulte{% elif 'collectiv' in libelle %}collectivite{% elif 'héberg' in libelle or 'heberg' in libelle %}hebergement{% else %}autre{% endif %}">{{ adherent.categorie.libelle|default:"Catégorie sans libellé" }}</span>
+                                {% endwith %}
+                                {% else %}—{% endif %}
+                            </td>
+                            <td>{% if adherent.site %}<a href="{% url 'adherents:index' %}?site={{ adherent.site_id }}">{{ adherent.site }}</a>{% else %}—{% endif %}</td>
+                            <td>
+                                {% if adherent.statut %}
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset {% if adherent.statut.allow_loan %}bg-emerald-50 text-emerald-800 ring-emerald-200{% else %}bg-amber-50 text-amber-900 ring-amber-200{% endif %}">{{ adherent.statut.libelle|default:"Statut sans libellé" }}</span>
+                                {% else %}—{% endif %}
+                            </td>
+                            <td class="whitespace-nowrap">
+                                {% if adherent.date_expiration %}{{ adherent.date_expiration|date:"d/m/Y" }}{% else %}—{% endif %}
+                            </td>
+                            <td class="whitespace-nowrap">
+                                {# Placeholder visuel : brancher le nombre de prêts en cours quand le module de prêts sera disponible. #}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-sm font-semibold text-gray-800 ring-1 ring-inset ring-gray-200">
+                                    {% include "partials/icone.html" with nom="livre" classe="size-4 shrink-0 text-gray-600" %}
+                                    0
+                                    <span class="sr-only">prêt en cours — module de prêts à venir</span>
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% include "partials/pagination.html" %}
+        {% else %}
+        <div class="mt-4 rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-7">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+                <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-700">
+                    <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <h3 class="text-xl">{% if q or nb_filtres_actifs %}Aucun adhérent ne correspond à ces critères{% else %}Aucun adhérent enregistré{% endif %}</h3>
+                    {% if q or nb_filtres_actifs %}
+                    <p class="mt-2 max-w-prose break-words text-base text-gray-700">
+                        {% if q %}Aucun résultat pour « {{ q }} ».{% endif %}
+                        Modifiez la recherche ou les filtres pour élargir les résultats.
+                    </p>
+                    <a href="{% url 'adherents:index' %}" class="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
+                        Réinitialiser tous les critères
+                    </a>
+                    {% else %}
+                    <p class="mt-2 max-w-prose text-base text-gray-700">
+                        Les adhérents importés depuis PMB apparaîtront ici.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+    {% else %}
+    <section aria-labelledby="demarrage-titre">
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-7">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+                <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
+                    <svg class="size-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                </span>
+                <div class="min-w-0">
+                    <h2 id="demarrage-titre" class="text-xl">Commencez par une recherche</h2>
+                    <p class="mt-2 max-w-prose text-base leading-relaxed text-gray-700">
+                        Saisissez un nom, un prénom, un code-barres ou un ancien numéro, puis choisissez la localisation si besoin.
+                    </p>
+                    <ul class="mt-4 grid list-none gap-2 space-y-0 p-0 text-base text-gray-700 sm:grid-cols-2">
+                        <li class="flex items-start gap-2">
+                            <svg class="mt-0.5 size-5 shrink-0 text-blue-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                            </svg>
+                            <span>Sélectionnez une suggestion pour ouvrir directement la fiche.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <svg class="mt-0.5 size-5 shrink-0 text-blue-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                            </svg>
+                            <span>Validez avec Entrée ou « Rechercher » pour afficher la liste.</span>
+                        </li>
+                    </ul>
+                    <p class="mt-3 text-sm text-gray-700">
+                        Les filtres et le tri sont disponibles avec les résultats.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/suggestions-adherents.js' %}" defer></script>
+{% endblock %}

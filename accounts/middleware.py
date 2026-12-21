@@ -44,6 +44,7 @@ class ConnexionRequiseMiddleware:
             reverse("accounts:login"),
             reverse("accounts:logout"),
             reverse("robots"),
+            reverse("adherents:activation"),
             reverse("home:accessibilite"),
             "/admin/logout/",
         }
