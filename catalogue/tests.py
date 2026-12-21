@@ -571,6 +571,31 @@ class CatalogueVuesTest(TestCase):
         self.assertContains(reponse, "q=EX&amp;page=2")
         self.assertContains(reponse, "Dernière")
 
+    def test_pagination_exemplaires_affiche_la_tranche(self):
+        for i in range(1, 25):
+            Exemplaire.objects.create(
+                legacy_expl_id=200 + i, notice=self.notice, code_barres=f"TR{i:04d}"
+            )
+        reponse = self.client.get("/catalogue/exemplaires/?q=TR")
+        self.assertContains(
+            reponse, "Exemplaires 1 à 20 sur 24 exemplaires"
+        )
+        self.assertContains(reponse, 'name="par_page" value="20"')
+        self.assertContains(reponse, 'aria-current="page"')
+
+    def test_changement_taille_page_exemplaires_conserve_les_filtres(self):
+        reponse = self.client.post(
+            "/catalogue/exemplaires/",
+            {"par_page": "50", "q": "EX", "tri": "cote"},
+        )
+        self.assertEqual(reponse.status_code, 302)
+        self.assertIn("q=EX", reponse["Location"])
+        self.assertIn("tri=cote", reponse["Location"])
+        self.assertNotIn("par_page=", reponse["Location"])
+        self.assertNotIn("page=", reponse["Location"])
+        compte = Compte.objects.get(username="lecteur")
+        self.assertEqual(compte.preferences.nb_per_page_search, 50)
+
     def test_liste_vide_affiche_un_message(self):
         Notice.objects.all().delete()
         reponse = self.client.get("/catalogue/", {"q": "introuvable"})

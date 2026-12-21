@@ -13,6 +13,7 @@ from catalogue.models import (
     Exemplaire,
     Notice,
     Responsabilite,
+    Serie,
     TypeDocument,
 )
 
@@ -137,6 +138,119 @@ class AffichageCatalogueTest(TestCase):
         self.compte.preferences.save(update_fields=["nb_per_page_search"])
         self.assertEqual(self._get().context["page"].paginator.per_page, 20)
 
+    def test_taille_de_page_par_defaut_20_pour_un_compte_connecte(self):
+        for identifiant in range(2, 26):
+            Notice.objects.create(
+                legacy_notice_id=identifiant,
+                titre=f"Les Misérables {identifiant:03d}",
+            )
+        reponse = self._get()
+        self.assertEqual(reponse.context["page"].paginator.per_page, 20)
+        self.assertEqual(len(reponse.context["page"].object_list), 20)
+        self.assertContains(reponse, "Notices 1 à 20 sur 25 notices")
+
+    def test_selecteur_taille_page_et_changement_memorise(self):
+        contenu = self._get().content.decode()
+        for taille in (10, 20, 50):
+            with self.subTest(taille=taille):
+                self.assertIn(f'name="par_page" value="{taille}"', contenu)
+        self.assertRegex(
+            contenu,
+            r'<button[^>]*name="par_page"[^>]*value="20"[^>]*aria-pressed="true"',
+        )
+        self.assertRegex(
+            contenu,
+            r'<button[^>]*name="par_page"[^>]*value="10"[^>]*aria-pressed="false"',
+        )
+        reponse = self.client.post(
+            self.url,
+            {"par_page": "50", "q": self.q, "page": "2"},
+        )
+        self.assertRedirects(
+            reponse,
+            f"{self.url}?q=Mis%C3%A9rables#resultats",
+            fetch_redirect_response=False,
+        )
+        self.compte.preferences.refresh_from_db()
+        self.assertEqual(self.compte.preferences.nb_per_page_search, 50)
+
+    def test_taille_page_invalide_est_ignoree(self):
+        reponse = self.client.post(
+            self.url, {"par_page": "7", "q": self.q}
+        )
+        self.assertEqual(reponse.status_code, 302)
+        self.compte.preferences.refresh_from_db()
+        self.assertEqual(self.compte.preferences.nb_per_page_search, 20)
+
+    def test_taille_personnalisee_reste_proposee_dans_le_selecteur(self):
+        self.compte.preferences.nb_per_page_search = 15
+        self.compte.preferences.save(update_fields=["nb_per_page_search"])
+        contenu = self._get().content.decode()
+        self.assertIn('name="par_page" value="15"', contenu)
+        self.assertRegex(
+            contenu,
+            r'<button[^>]*name="par_page"[^>]*value="15"[^>]*aria-pressed="true"',
+        )
+
+    def test_tableau_affiche_les_metadonnees_secondaires(self):
+        type_livre = TypeDocument.objects.create(
+            legacy_idtyp_doc=10, libelle="Roman jeunesse"
+        )
+        self.exemplaire.type_document = type_livre
+        self.exemplaire.save(update_fields=["type_document"])
+        serie = Serie.objects.create(legacy_serie_id=1, nom="Naruto")
+        collection = Collection.objects.create(
+            legacy_collection_id=1, nom="Folio"
+        )
+        self.notice.serie = serie
+        self.notice.collection = collection
+        self.notice.numero_volume = "12"
+        self.notice.save()
+        contenu = self._get().content.decode()
+        tableau = contenu[contenu.index('data-presentation="tableau"'):]
+        for attendu in (
+            "Roman jeunesse",
+            "Série Naruto",
+            "Collection Folio",
+            "Tome 12",
+        ):
+            with self.subTest(attendu=attendu):
+                self.assertIn(attendu, tableau)
+
+    def test_tableau_masque_la_ligne_secondaire_sans_metadonnees(self):
+        contenu = self._get().content.decode()
+        tableau = contenu[contenu.index('data-presentation="tableau"'):]
+        self.assertNotIn("Série ", tableau)
+        self.assertNotIn("Collection ", tableau)
+        self.assertNotIn("Tome ", tableau)
+
+    def test_compacte_affiche_les_metadonnees_secondaires(self):
+        self.exemplaire.type_document = TypeDocument.objects.create(
+            legacy_idtyp_doc=11, libelle="Manga"
+        )
+        self.exemplaire.save(update_fields=["type_document"])
+        self.notice.serie = Serie.objects.create(
+            legacy_serie_id=2, nom="Naruto"
+        )
+        self.notice.numero_volume = "3"
+        self.notice.save()
+        self._enregistrer_mode("compacte")
+        reponse = self._get()
+        for attendu in ("Manga", "Série Naruto", "Tome 3"):
+            with self.subTest(attendu=attendu):
+                self.assertContains(reponse, attendu)
+
+    def test_pagination_numerotee_accessible(self):
+        for identifiant in range(2, 26):
+            Notice.objects.create(
+                legacy_notice_id=identifiant,
+                titre=f"Les Misérables {identifiant:03d}",
+            )
+        contenu = self._get().content.decode()
+        self.assertIn('aria-current="page"', contenu)
+        self.assertIn('aria-label="Page 2"', contenu)
+        self.assertIn("page=2", contenu)
+
     def test_changement_ignore_une_page_invalide(self):
         reponse = self.client.post(
             self.url,
@@ -173,8 +287,8 @@ class AffichageCatalogueTest(TestCase):
                 self.assertIn(libelle, contenu)
         self.assertIn('id="affichage-label"', contenu)
         self.assertIn('aria-labelledby="affichage-label"', contenu)
-        self.assertEqual(contenu.count('aria-pressed="true"'), 1)
-        self.assertEqual(contenu.count('aria-pressed="false"'), 2)
+        self.assertEqual(contenu.count('aria-pressed="true"'), 2)
+        self.assertEqual(contenu.count('aria-pressed="false"'), 4)
 
     def test_mode_actif_est_annonce_dans_le_selecteur(self):
         contenu = self._get().content.decode()

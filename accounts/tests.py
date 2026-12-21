@@ -3,6 +3,7 @@
 Conventions : noms en français, comportements réels, aucune donnée PMB réelle
 (jeu de données fictif pour la commande d'import).
 """
+import importlib
 import io
 import tempfile
 from pathlib import Path
@@ -70,8 +71,28 @@ class CompteModeleTest(TestCase):
         from accounts.models import Compte
         compte = Compte.objects.create_user(username="jdupont")
         self.assertIsNotNone(compte.preferences)
-        self.assertEqual(compte.preferences.nb_per_page_search, 4)
+        self.assertEqual(compte.preferences.nb_per_page_search, 20)
         self.assertEqual(compte.preferences.affichage_catalogue, "tableau")
+
+    def test_migration_normalise_les_petites_tailles_de_page(self):
+        from django.apps import apps
+
+        from accounts.models import Compte
+
+        petit = Compte.objects.create_user(username="petit")
+        petit.preferences.nb_per_page_search = 4
+        petit.preferences.save(update_fields=["nb_per_page_search"])
+        moyen = Compte.objects.create_user(username="moyen")
+        moyen.preferences.nb_per_page_search = 12
+        moyen.preferences.save(update_fields=["nb_per_page_search"])
+        module = importlib.import_module(
+            "accounts.migrations.0003_alter_preferences_nb_per_page_search"
+        )
+        module.normaliser_pagination(apps, None)
+        petit.preferences.refresh_from_db()
+        moyen.preferences.refresh_from_db()
+        self.assertEqual(petit.preferences.nb_per_page_search, 20)
+        self.assertEqual(moyen.preferences.nb_per_page_search, 12)
 
     def test_initiales_prenom_et_nom(self):
         from accounts.models import Compte
@@ -143,6 +164,34 @@ class ImportPmbUsersTest(TestCase):
         call_command("import_pmb_users", f"--source={chemin}", "--apply", stdout=sortie)
         self.assertEqual(Compte.objects.count(), 2)
         self.assertIn("crees=0", sortie.getvalue())
+
+    def test_import_normalise_les_petites_tailles_de_page(self):
+        from accounts.models import Compte
+
+        tmp = Path(tempfile.mkdtemp())
+        chemin = tmp / "users_pagination.sql"
+        chemin.write_text(
+            "CREATE TABLE `users` (\n"
+            "  `userid` int(5) NOT NULL AUTO_INCREMENT,\n"
+            "  `username` varchar(100) NOT NULL DEFAULT '',\n"
+            "  `nb_per_page_search` int(5) NOT NULL DEFAULT '4',\n"
+            "  PRIMARY KEY (`userid`)\n"
+            ") ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;\n"
+            "INSERT INTO `users` VALUES (1,'petit',4),(2,'moyen',15);\n",
+            encoding="utf-8",
+        )
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply",
+            stdout=io.StringIO(),
+        )
+        self.assertEqual(
+            Compte.objects.get(username="petit").preferences.nb_per_page_search,
+            20,
+        )
+        self.assertEqual(
+            Compte.objects.get(username="moyen").preferences.nb_per_page_search,
+            15,
+        )
 
     def test_sortie_ne_contient_aucune_donnee_personnelle(self):
         chemin = _ecrire_dump_fictif()

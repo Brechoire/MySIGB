@@ -1,6 +1,7 @@
 """Tests de la bibliothèque d'icônes et des filtres d'exemplaires."""
 import re
 
+from django.core.paginator import Paginator
 from django.db import connection
 from django.test import Client, SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
@@ -19,6 +20,7 @@ from catalogue.models import (
 from catalogue.templatetags.catalogue_ui import (
     icone_statut,
     icone_type,
+    pages_pagination,
     variante_statut,
 )
 
@@ -81,6 +83,26 @@ class IconesCatalogueTest(SimpleTestCase):
             with self.subTest(libelle=libelle):
                 self.assertEqual(variante_statut(libelle), "neutre")
                 self.assertEqual(icone_statut(libelle), "info")
+
+
+class PaginationNumeroteeTest(SimpleTestCase):
+    def _pages(self, nombre, courante, par_page=10):
+        page = Paginator(range(nombre * par_page), par_page).get_page(courante)
+        return pages_pagination(page)
+
+    def test_peu_de_pages_affiche_tout(self):
+        self.assertEqual(self._pages(5, 1), [1, 2, 3, 4, 5])
+
+    def test_debut_de_pagination_avec_ellipse(self):
+        self.assertEqual(self._pages(23, 1), [1, 2, 3, None, 23])
+
+    def test_milieu_de_pagination_avec_ellipses(self):
+        self.assertEqual(
+            self._pages(23, 12), [1, None, 10, 11, 12, 13, 14, None, 23]
+        )
+
+    def test_une_seule_page(self):
+        self.assertEqual(self._pages(1, 1), [])
 
 
 def _client_connecte(username="lecteur-exemplaires"):

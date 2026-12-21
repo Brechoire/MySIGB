@@ -131,17 +131,20 @@
 
         {% if page.object_list %}
         <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-3 sm:px-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-4 py-3 sm:px-5">
                 <p class="break-words text-sm font-medium text-gray-700">
-                    {{ page.paginator.count }} exemplaire{{ page.paginator.count|pluralize }}
+                    {% if page.paginator.count == 1 %}1 exemplaire{% else %}Exemplaires {{ page.start_index }} à {{ page.end_index }} sur {{ page.paginator.count }} exemplaires{% endif %}
                 </p>
-                {% if nb_filtres_actifs %}
-                <p class="flex flex-wrap items-center gap-2 text-sm text-gray-600">
-                    <span>{{ nb_filtres_actifs }} filtre{{ nb_filtres_actifs|pluralize }} actif{{ nb_filtres_actifs|pluralize }}</span>
-                    <span aria-hidden="true">·</span>
-                    <a href="{% querystring site=None section=None type_doc=None statut=None page=None %}" class="font-medium">Réinitialiser</a>
-                </p>
-                {% endif %}
+                <div class="flex flex-wrap items-center gap-3">
+                    {% if nb_filtres_actifs %}
+                    <p class="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+                        <span>{{ nb_filtres_actifs }} filtre{{ nb_filtres_actifs|pluralize }} actif{{ nb_filtres_actifs|pluralize }}</span>
+                        <span aria-hidden="true">·</span>
+                        <a href="{% querystring site=None section=None type_doc=None statut=None page=None %}" class="font-medium">Réinitialiser</a>
+                    </p>
+                    {% endif %}
+                    {% include "catalogue/partials/selecteur_taille_page.html" %}
+                </div>
             </div>
             <p class="px-4 py-2 text-sm text-gray-600 xl:hidden">
                 Faites défiler le tableau horizontalement pour voir toutes les colonnes.

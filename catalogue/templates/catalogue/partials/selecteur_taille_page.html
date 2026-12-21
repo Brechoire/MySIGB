@@ -1,0 +1,12 @@
+<form method="post" action="{{ action_taille_page }}" class="flex flex-wrap items-center gap-2">
+    {% csrf_token %}
+    {% for nom, valeur in parametres_recherche %}
+    <input type="hidden" name="{{ nom }}" value="{{ valeur }}">
+    {% endfor %}
+    <span id="par-page-label" class="text-sm font-medium text-gray-700">Par page</span>
+    <div role="group" aria-labelledby="par-page-label" class="selecteur-taille-page">
+        {% for taille in tailles_page %}
+        <button type="submit" name="par_page" value="{{ taille }}" aria-pressed="{% if taille == par_page %}true{% else %}false{% endif %}" aria-label="{{ taille }} résultats par page">{{ taille }}</button>
+        {% endfor %}
+    </div>
+</form>

@@ -93,3 +93,51 @@ def icone_statut(libelle) -> str:
 def variante_statut(libelle) -> str:
     """Renvoie la variante visuelle du badge de statut."""
     return _statut(libelle)[0]
+
+
+@register.simple_tag
+def metadonnees_notice(notice) -> list[str]:
+    """Compose la ligne secondaire d'une notice (type, série, tome)."""
+    elements = []
+    if notice.type_principal:
+        elements.append(notice.type_principal)
+    serie = getattr(notice, "serie", None)
+    if getattr(notice, "serie_id", None) and serie and serie.nom:
+        elements.append(f"Série {serie.nom}")
+    collection = getattr(notice, "collection", None)
+    if getattr(notice, "collection_id", None) and collection and collection.nom:
+        texte = f"Collection {collection.nom}"
+        sous_collection = getattr(notice, "sous_collection", None)
+        if (
+            getattr(notice, "sous_collection_id", None)
+            and sous_collection
+            and sous_collection.nom
+        ):
+            texte += f" ; {sous_collection.nom}"
+        elements.append(texte)
+    if notice.numero_volume:
+        elements.append(f"Tome {notice.numero_volume}")
+    return elements
+
+
+@register.simple_tag
+def pages_pagination(page, autour: int = 2) -> list[int | None]:
+    """Pages à afficher autour de la page courante (None = ellipse)."""
+    nombre = page.paginator.num_pages
+    if nombre <= 1:
+        return []
+    if nombre <= 2 * autour + 3:
+        return list(range(1, nombre + 1))
+    courante = page.number
+    pages = {1, nombre}
+    pages.update(
+        range(max(1, courante - autour), min(nombre, courante + autour) + 1)
+    )
+    resultat: list[int | None] = []
+    precedente = 0
+    for numero in sorted(pages):
+        if precedente and numero > precedente + 1:
+            resultat.append(None)
+        resultat.append(numero)
+        precedente = numero
+    return resultat

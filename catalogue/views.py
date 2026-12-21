@@ -35,6 +35,7 @@ from .services import suggerer_recherche, suggerer_termes
 NOTICES_PAR_PAGE = 20
 EXEMPLAIRES_PAR_PAGE = 20
 TAILLE_PAGE_MAX = 100
+TAILLES_PAGE_PROPOSEES = (10, 20, 50)
 RELATIONS_EXEMPLAIRE = (
     "notice",
     "bulletin__notice",
@@ -81,6 +82,35 @@ def _nb_par_page(request, defaut: int) -> int:
     return min(valeur, TAILLE_PAGE_MAX)
 
 
+def _tailles_page(par_page: int) -> tuple[int, ...]:
+    """Choix proposés dans le sélecteur, en conservant la valeur courante."""
+    tailles = set(TAILLES_PAGE_PROPOSEES)
+    if par_page not in tailles:
+        tailles.add(par_page)
+    return tuple(sorted(tailles))
+
+
+def _enregistrer_taille_page(request) -> bool:
+    """Enregistre une taille de page autorisée dans les préférences."""
+    par_page = (request.POST.get("par_page") or "").strip()
+    if not (
+        request.user.is_authenticated
+        and par_page.isascii()
+        and par_page.isdigit()
+    ):
+        return False
+    taille = int(par_page)
+    if taille not in TAILLES_PAGE_PROPOSEES:
+        return False
+    preferences = _preferences_compte(request, creer=True)
+    if preferences is None:
+        return False
+    if preferences.nb_per_page_search != taille:
+        preferences.nb_per_page_search = taille
+        preferences.save(update_fields=["nb_per_page_search"])
+    return True
+
+
 def _affichage_catalogue(request) -> str:
     """Mode d'affichage mémorisé, avec repli sur le tableau."""
     preferences = _preferences_compte(request)
@@ -89,22 +119,29 @@ def _affichage_catalogue(request) -> str:
     return AffichageCatalogue.TABLEAU
 
 
-def _redirection_resultats(request):
-    """Retourne aux résultats après un changement de mode d'affichage."""
+def _redirection_resultats(
+    request,
+    *,
+    url_name="catalogue:index",
+    conserver_page=True,
+    ancre="#resultats",
+):
+    """Retourne aux résultats après un changement d'affichage ou de taille."""
     parametres = []
     for nom in request.POST:
-        if nom in ("csrfmiddlewaretoken", "affichage", "page"):
+        if nom in ("csrfmiddlewaretoken", "affichage", "par_page", "page"):
             continue
         for valeur in request.POST.getlist(nom):
             if valeur != "":
                 parametres.append((nom, valeur))
-    page = (request.POST.get("page") or "").strip()
-    if page.isascii() and page.isdigit() and int(page) > 1:
-        parametres.append(("page", page))
-    url = reverse("catalogue:index")
+    if conserver_page:
+        page = (request.POST.get("page") or "").strip()
+        if page.isascii() and page.isdigit() and int(page) > 1:
+            parametres.append(("page", page))
+    url = reverse(url_name)
     if parametres:
         url = f"{url}?{urlencode(parametres)}"
-    return redirect(f"{url}#resultats")
+    return redirect(f"{url}{ancre}")
 
 
 def _url_retour_sure(request, defaut):
@@ -138,7 +175,7 @@ def _parametres_barre(request):
     return [
         (nom, valeur)
         for nom, valeurs in request.GET.lists()
-        if nom not in ("page", "affichage", "csrfmiddlewaretoken")
+        if nom not in ("page", "affichage", "par_page", "csrfmiddlewaretoken")
         for valeur in valeurs
         if valeur != ""
     ]
@@ -174,54 +211,64 @@ def _annoter_page_notices(page, affichage):
         .annotate(n=Count("*"))
         .values("n")
     )
+    type_principal = (
+        Exemplaire.objects.filter(
+            Q(notice_id=OuterRef("pk"))
+            | Q(bulletin__notice_id=OuterRef("pk")),
+            type_document__isnull=False,
+        )
+        .values("type_document__libelle")
+        .annotate(n=Count("*"))
+        .order_by("-n", "type_document__libelle")
+        .values("type_document__libelle")[:1]
+    )
     page.object_list = page.object_list.annotate(
         nb_exemplaires=Coalesce(
             Subquery(nb_directs, output_field=IntegerField()), 0
         )
         + Coalesce(
             Subquery(nb_via_bulletin, output_field=IntegerField()), 0
-        )
+        ),
+        type_principal=Subquery(
+            type_principal, output_field=CharField()
+        ),
     ).prefetch_related("responsabilites__auteur")
     if affichage == AffichageCatalogue.CARTES:
-        type_principal = (
-            Exemplaire.objects.filter(
-                Q(notice_id=OuterRef("pk"))
-                | Q(bulletin__notice_id=OuterRef("pk")),
-                type_document__isnull=False,
-            )
-            .values("type_document__libelle")
-            .annotate(n=Count("*"))
-            .order_by("-n", "type_document__libelle")
-            .values("type_document__libelle")[:1]
-        )
-        page.object_list = (
-            page.object_list.annotate(
-                type_principal=Subquery(type_principal, output_field=CharField())
-            )
-            .select_related(
-                "editeur_1", "editeur_2", "collection", "sous_collection"
-            )
-            .only(
-                "id",
-                "legacy_notice_id",
-                "titre",
-                "annee",
-                "code",
-                "resume",
-                "numero_volume",
-                "editeur_1",
-                "editeur_1__nom",
-                "editeur_2",
-                "editeur_2__nom",
-                "collection",
-                "collection__nom",
-                "sous_collection",
-                "sous_collection__nom",
-            )
+        page.object_list = page.object_list.select_related(
+            "editeur_1", "editeur_2", "collection", "sous_collection"
+        ).only(
+            "id",
+            "legacy_notice_id",
+            "titre",
+            "annee",
+            "code",
+            "resume",
+            "numero_volume",
+            "editeur_1",
+            "editeur_1__nom",
+            "editeur_2",
+            "editeur_2__nom",
+            "collection",
+            "collection__nom",
+            "sous_collection",
+            "sous_collection__nom",
         )
     else:
-        page.object_list = page.object_list.only(
-            "id", "legacy_notice_id", "titre", "annee", "code"
+        page.object_list = page.object_list.select_related(
+            "serie", "collection", "sous_collection"
+        ).only(
+            "id",
+            "legacy_notice_id",
+            "titre",
+            "annee",
+            "code",
+            "numero_volume",
+            "serie",
+            "serie__nom",
+            "collection",
+            "collection__nom",
+            "sous_collection",
+            "sous_collection__nom",
         )
 
 
@@ -234,6 +281,8 @@ def index(request):
             if preferences.affichage_catalogue != affichage:
                 preferences.affichage_catalogue = affichage
                 preferences.save(update_fields=["affichage_catalogue"])
+        if _enregistrer_taille_page(request):
+            return _redirection_resultats(request, conserver_page=False)
         return _redirection_resultats(request)
 
     facettes = facettes_notices()
@@ -244,6 +293,7 @@ def index(request):
         options=options,
     )
     affichage = _affichage_catalogue(request)
+    par_page = _nb_par_page(request, NOTICES_PAR_PAGE)
     page = None
     correction = None
     suggestions_recherche = []
@@ -255,7 +305,6 @@ def index(request):
 
     if request.GET and form.is_valid() and form.a_des_criteres():
         recherche_effectuee = True
-        par_page = _nb_par_page(request, NOTICES_PAR_PAGE)
         recherche_simple = form.est_recherche_simple()
         if recherche_simple:
             rechercher = form.cleaned_data.get("q") or ""
@@ -323,6 +372,9 @@ def index(request):
             if request.GET
             else "exacte",
             "parametres_recherche": _parametres_barre(request),
+            "par_page": par_page,
+            "tailles_page": _tailles_page(par_page),
+            "action_taille_page": reverse("catalogue:index"),
             "facettes_types": facettes["types"],
             "facettes_statuts": facettes["statuts"],
             "types_coches": set(request.GET.getlist("type_notice"))
@@ -387,6 +439,15 @@ def notice_detail(request, notice_id: int):
 
 def exemplaires(request):
     """Liste paginée des exemplaires avec recherche, filtres et tri."""
+    if request.method == "POST":
+        _enregistrer_taille_page(request)
+        return _redirection_resultats(
+            request,
+            url_name="catalogue:exemplaires",
+            conserver_page=False,
+            ancre="",
+        )
+
     q = request.GET.get("q", "").strip()
 
     sites = list(Site.objects.only("pk", "libelle"))
@@ -434,9 +495,10 @@ def exemplaires(request):
         exemplaires_qs = exemplaires_qs.filter(statut_id=filtres["statut"])
 
     exemplaires_qs = exemplaires_qs.order_by(*tris[tri])
-    page = Paginator(
-        exemplaires_qs, _nb_par_page(request, EXEMPLAIRES_PAR_PAGE)
-    ).get_page(request.GET.get("page"))
+    par_page = _nb_par_page(request, EXEMPLAIRES_PAR_PAGE)
+    page = Paginator(exemplaires_qs, par_page).get_page(
+        request.GET.get("page")
+    )
     # Les tris par libellé ou par titre restent coûteux sur 87 000 lignes :
     # on ne sélectionne d'abord que les identifiants de la page, puis on charge
     # les lignes utiles avec leurs relations.
@@ -463,5 +525,9 @@ def exemplaires(request):
             "filtres": filtres,
             "tri": tri,
             "nb_filtres_actifs": nb_filtres_actifs,
+            "parametres_recherche": _parametres_barre(request),
+            "par_page": par_page,
+            "tailles_page": _tailles_page(par_page),
+            "action_taille_page": reverse("catalogue:exemplaires"),
         },
     )
