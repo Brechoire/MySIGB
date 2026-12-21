@@ -1,6 +1,7 @@
 {% comment %}
 Présentation tableau : comparaison des métadonnées, colonnes complètes.
 {% endcomment %}
+{% load catalogue_ui %}
 <div data-presentation="tableau" class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
     <p class="px-4 py-2 text-sm text-gray-600 sm:hidden">
         Faites défiler le tableau horizontalement pour voir toutes les colonnes.
@@ -20,7 +21,15 @@ Présentation tableau : comparaison des métadonnées, colonnes complètes.
             <tbody>
                 {% for notice in page.object_list %}
                 <tr class="transition hover:bg-gray-50">
-                    <td><a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}?next={{ retour|urlencode }}" class="inline-flex min-h-6 items-center font-semibold">{{ notice.titre|default:"(sans titre)" }}</a></td>
+                    <td>
+                        <a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}?next={{ retour|urlencode }}" class="inline-flex min-h-6 items-center font-semibold">{{ notice.titre|default:"(sans titre)" }}</a>
+                        {% metadonnees_notice notice as metadonnees %}
+                        {% if metadonnees %}
+                        <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-gray-600">
+                            {% for element in metadonnees %}{% if not forloop.first %}<span aria-hidden="true">·</span>{% endif %}<span>{{ element }}</span>{% endfor %}
+                        </p>
+                        {% endif %}
+                    </td>
                     <td>
                         {% for responsabilite in notice.responsabilites.all %}
                         {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}

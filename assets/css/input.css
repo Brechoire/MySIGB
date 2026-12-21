@@ -415,6 +415,18 @@
     @apply bg-white text-blue-800 shadow-sm ring-1 ring-inset ring-gray-300;
   }
 
+  .selecteur-taille-page {
+    @apply inline-flex items-stretch gap-1 rounded-lg border border-gray-300 bg-gray-100 p-1;
+  }
+
+  .selecteur-taille-page button[type="submit"] {
+    @apply min-h-11 min-w-11 rounded-md border-0 bg-transparent px-3 py-2 text-sm font-semibold text-gray-700 shadow-none transition hover:bg-white hover:text-blue-800;
+  }
+
+  .selecteur-taille-page button[type="submit"][aria-pressed="true"] {
+    @apply bg-white text-blue-800 shadow-sm ring-1 ring-inset ring-gray-300;
+  }
+
   /*
    * Onglets de la recherche avancée (progressive enhancement).
    */

@@ -236,6 +236,12 @@ class Command(BaseCommand):
                     valeur = int(valeur)
                 except ValueError:
                     continue
+            if (
+                champ == "nb_per_page_search"
+                and isinstance(valeur, int)
+                and valeur < 10
+            ):
+                valeur = 20
             setattr(compte.preferences, champ, valeur)
         compte.preferences.save()
         return "crees"

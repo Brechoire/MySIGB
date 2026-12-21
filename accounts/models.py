@@ -106,7 +106,7 @@ class Preferences(models.Model):
         help_text="Compte propriétaire de ces préférences.",
     )
     nb_per_page_search = models.PositiveIntegerField(
-        "résultats par page (recherche)", default=4,
+        "résultats par page (recherche)", default=20,
         help_text="Reprend PMB users.nb_per_page_search.",
     )
     nb_per_page_select = models.PositiveIntegerField(
