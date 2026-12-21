@@ -182,12 +182,29 @@
                                 {% if adherent.date_expiration %}{{ adherent.date_expiration|date:"d/m/Y" }}{% else %}—{% endif %}
                             </td>
                             <td class="whitespace-nowrap">
-                                {# Placeholder visuel : brancher le nombre de prêts en cours quand le module de prêts sera disponible. #}
+                                {% if peut_voir_prets %}
+                                {% if adherent.nb_prets_en_cours %}
+                                <a href="{% url 'prets:adherent' adherent.legacy_empr_id %}" class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold no-underline ring-1 ring-inset {% if adherent.nb_retards %}bg-red-50 text-red-800 ring-red-200{% else %}bg-gray-100 text-gray-800 ring-gray-200{% endif %}">
+                                    {% include "partials/icone.html" with nom="livre" classe="size-4 shrink-0 text-gray-600" %}
+                                    <span>{{ adherent.nb_prets_en_cours }}</span>
+                                    {% if adherent.nb_retards %}
+                                    <span aria-hidden="true">· dont {{ adherent.nb_retards }} en retard</span>
+                                    {% endif %}
+                                    <span class="sr-only"> prêt{{ adherent.nb_prets_en_cours|pluralize }} en cours{% if adherent.nb_retards %}, dont {{ adherent.nb_retards }} en retard{% endif %} — voir l’historique de {{ adherent.nom_complet }}</span>
+                                </a>
+                                {% else %}
                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-sm font-semibold text-gray-800 ring-1 ring-inset ring-gray-200">
                                     {% include "partials/icone.html" with nom="livre" classe="size-4 shrink-0 text-gray-600" %}
                                     0
-                                    <span class="sr-only">prêt en cours — module de prêts à venir</span>
+                                    <span class="sr-only">aucun prêt en cours</span>
                                 </span>
+                                {% endif %}
+                                {% else %}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-sm font-semibold text-gray-800 ring-1 ring-inset ring-gray-200">
+                                    —
+                                    <span class="sr-only">prêts non consultables</span>
+                                </span>
+                                {% endif %}
                             </td>
                         </tr>
                         {% endfor %}

@@ -266,6 +266,13 @@
 }
 
 @layer components {
+  /* Les champs select/textarea doivent garder le même rayon que les inputs
+     (la base du plugin de formulaires les remet à 0 malgré la base locale). */
+  select,
+  textarea {
+    @apply rounded-lg;
+  }
+
   /* Checklist dynamique du mot de passe : l'état se lit par la couleur,
      l'icône (○/✓/✕) et le texte sr-only, jamais par la couleur seule. */
   .checklist-mot-de-passe {
@@ -648,6 +655,26 @@
   }
 
   /*
+   * Badges de statut des prêts en cours : toujours accompagnés d'une icône
+   * et d'un libellé textuel (jamais la couleur seule).
+   */
+  .badge-pret {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold ring-1 ring-inset;
+  }
+
+  .badge-pret[data-variante="retard"] {
+    @apply bg-red-50 text-red-800 ring-red-200;
+  }
+
+  .badge-pret[data-variante="a_jour"] {
+    @apply bg-emerald-50 text-emerald-800 ring-emerald-200;
+  }
+
+  .badge-pret[data-variante="inconnu"] {
+    @apply bg-gray-100 text-gray-800 ring-gray-200;
+  }
+
+  /*
    * Rendu des plans du suivi (Markdown assaini, HTML généré en Python).
    * Classes émises par `changelog/services.py` : `section-plan`, `tache`,
    * `tache-faite`, `tache-a-faire`, `case`, `etat-tache`. Styles propres
@@ -719,7 +746,8 @@
     }
 
     .badge-statut,
-    .badge-categorie {
+    .badge-categorie,
+    .badge-pret {
       border: 1px solid ButtonText;
     }
 

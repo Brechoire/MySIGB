@@ -1,5 +1,5 @@
 """Tests des adhérents : modèles, vues, droits, navigation et admin."""
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import connection
 from django.test import Client, TestCase
@@ -9,7 +9,8 @@ from django.utils import timezone
 from acces import registre
 from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
-from catalogue.models import Site
+from catalogue.models import Exemplaire, Notice, Site
+from prets.models import Pret, PretArchive
 
 from .forms import ModifierAdherentForm
 from .models import (
@@ -231,12 +232,112 @@ class AdherentsVuesTest(TestCase):
         self.assertNotContains(reponse, "Voir la fiche")
         self.assertNotContains(reponse, '<th scope="col">Fiche</th>')
         self.assertContains(reponse, '<th scope="col">Prêts en cours</th>')
-        self.assertContains(reponse, "prêt en cours — module de prêts à venir")
+        self.assertNotContains(reponse, "module de prêts à venir")
+        self.assertContains(reponse, "prêts non consultables")
+        self.assertNotContains(reponse, 'href="/prets/adherents/')
         self.assertContains(reponse, 'data-categorie="adulte"', count=2)
         self.assertContains(reponse, 'data-categorie="enfant"', count=1)
         self.assertContains(reponse, 'href="/adherents/10/?next=', count=2)
         self.assertContains(
             reponse, "— voir la fiche de Marie Dupont"
+        )
+
+    def _creer_prets(self):
+        notice = Notice.objects.create(
+            legacy_notice_id=901, titre="Le livre"
+        )
+        self.notice_prets = notice
+        self.exemplaire_retard = Exemplaire.objects.create(
+            legacy_expl_id=901,
+            code_barres="E901",
+            notice=notice,
+            cote="A1",
+        )
+        self.exemplaire_futur = Exemplaire.objects.create(
+            legacy_expl_id=902,
+            code_barres="E902",
+            notice=notice,
+            cote="A2",
+        )
+        Pret.objects.create(
+            legacy_idexpl=901,
+            legacy_idempr=10,
+            adherent=self.marie,
+            exemplaire=self.exemplaire_retard,
+            date_retour_prevue=timezone.localdate() - timedelta(days=2),
+        )
+        Pret.objects.create(
+            legacy_idexpl=902,
+            legacy_idempr=10,
+            adherent=self.marie,
+            exemplaire=self.exemplaire_futur,
+            date_retour_prevue=timezone.localdate() + timedelta(days=5),
+        )
+
+    def test_liste_compteur_prets_avec_droit(self):
+        self._creer_prets()
+        client = _client(
+            acces=("adherents_lecteurs", "prets_consultation"),
+            username="agent-adherents-prets",
+        )
+        reponse = client.get("/adherents/", {"q": "Dupont"})
+        self.assertEqual(self._empr_ids(reponse), [10])
+        marie = reponse.context["page"].object_list[0]
+        self.assertEqual(marie.nb_prets_en_cours, 2)
+        self.assertEqual(marie.nb_retards, 1)
+        self.assertContains(reponse, 'href="/prets/adherents/10/"')
+        self.assertContains(reponse, "1 en retard")
+        self.assertContains(reponse, "prêts en cours")
+        self.assertNotContains(reponse, "prêts non consultables")
+
+    def test_liste_sans_droit_prets_affiche_masque(self):
+        self._creer_prets()
+        reponse = self.client_autorise.get("/adherents/", {"q": "Dupont"})
+        self.assertContains(reponse, "prêts non consultables")
+        self.assertNotContains(reponse, 'href="/prets/adherents/10/"')
+
+    def test_fiche_masque_les_prets_sans_droit_et_ne_les_interroge_pas(self):
+        self._creer_prets()
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = self.client_autorise.get("/adherents/10/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotContains(reponse, 'id="prets-titre"')
+        self.assertNotContains(reponse, "/prets/adherents/10/")
+        self.assertFalse(
+            any("prets_pret" in requete["sql"].lower() for requete in requetes)
+        )
+
+    def test_fiche_affiche_encours_et_historique_avec_droit_prets(self):
+        self._creer_prets()
+        maintenant = timezone.now()
+        for numero in range(1, 7):
+            PretArchive.objects.create(
+                legacy_arc_id=700 + numero,
+                date_debut=maintenant - timedelta(days=30 - numero),
+                date_fin=maintenant - timedelta(days=25 - numero),
+                legacy_idempr=10,
+                legacy_idexpl=901,
+                legacy_idnotice=901,
+                adherent=self.marie,
+                notice=self.notice_prets,
+            )
+        client = _client(
+            acces=("adherents_lecteurs", "prets_consultation"),
+            username="agent-adherents-prets",
+        )
+        reponse = client.get("/adherents/10/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["nb_prets_en_cours"], 2)
+        self.assertEqual(reponse.context["nb_retards_en_cours"], 1)
+        self.assertEqual(reponse.context["nb_historique"], 6)
+        self.assertEqual(len(reponse.context["derniers_prets"]), 5)
+        self.assertContains(reponse, 'id="prets-titre"')
+        self.assertContains(reponse, "En retard de 2 jours")
+        self.assertContains(reponse, "Le livre")
+        self.assertContains(reponse, 'href="/prets/adherents/10/"')
+        self.assertContains(reponse, "6 prêts archivés")
+        self.assertContains(
+            reponse, "Les cinq prêts archivés les plus récents."
         )
 
     def test_couleurs_categories_collectivite_hebergement_et_autre(self):

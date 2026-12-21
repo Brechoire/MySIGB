@@ -1,0 +1,485 @@
+"""Tests des prêts : modèles, vues, droits, navigation et admin."""
+from datetime import date, timedelta
+
+from django.contrib import admin as django_admin
+from django.db import connection
+from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+
+from acces import registre
+from acces.utilitaires_tests import donner_acces
+from accounts.models import Compte
+from adherents.models import Adherent, CategorieAdherent, StatutAdherent
+from catalogue.models import Bulletin, Exemplaire, Notice, Site
+from prets.admin import PretAdmin, PretArchiveAdmin
+from prets.models import Pret, PretArchive
+
+
+def _client(acces=("prets_consultation",), username="agent-prets", **extra):
+    compte = Compte.objects.create_user(username=username, **extra)
+    compte.force_password_change = False
+    compte.save()
+    if acces:
+        donner_acces(compte, *acces)
+    client = Client()
+    client.force_login(compte)
+    return client
+
+
+class PretsVuesTest(TestCase):
+    def setUp(self):
+        self.maintenant = timezone.now()
+        self.aujourdhui = timezone.localdate()
+        self.site_a = Site.objects.create(legacy_idlocation=1, libelle="Site A")
+        self.site_b = Site.objects.create(legacy_idlocation=2, libelle="Site B")
+        self.categorie = CategorieAdherent.objects.create(
+            legacy_id_categ_empr=1, libelle="Adulte"
+        )
+        self.statut = StatutAdherent.objects.create(
+            legacy_idstatut=1, libelle="Actif", allow_loan=True
+        )
+        self.marie = Adherent.objects.create(
+            legacy_empr_id=10,
+            code_barres="CB10",
+            nom="Dupont",
+            prenom="Marie",
+            adresse1="12 rue des Lilas",
+            code_postal="59100",
+            ville="Roubaix",
+            mail="marie.dupont@example.test",
+            tel1="0611223344",
+            profession="Enseignante",
+            date_naissance=date(1985, 5, 3),
+            categorie=self.categorie,
+            statut=self.statut,
+            site=self.site_a,
+        )
+        self.paul = Adherent.objects.create(
+            legacy_empr_id=11,
+            code_barres="CB11",
+            nom="Martin",
+            prenom="Paul",
+            statut=self.statut,
+            site=self.site_b,
+        )
+        self.notice_roman = Notice.objects.create(
+            legacy_notice_id=501, titre="Le roman secret"
+        )
+        self.notice_science = Notice.objects.create(
+            legacy_notice_id=502, titre="Physique quantique"
+        )
+        self.bulletin = Bulletin.objects.create(
+            legacy_bulletin_id=601,
+            notice=self.notice_science,
+            titre="Science et vie",
+            numero="42",
+        )
+        self.ex_roman_a = Exemplaire.objects.create(
+            legacy_expl_id=101,
+            code_barres="EX101",
+            notice=self.notice_roman,
+            cote="ROM-A",
+            site=self.site_a,
+        )
+        self.ex_science_b = Exemplaire.objects.create(
+            legacy_expl_id=102,
+            code_barres="EX102",
+            notice=self.notice_science,
+            cote="PHY-B",
+            site=self.site_b,
+        )
+        self.ex_bulletin_a = Exemplaire.objects.create(
+            legacy_expl_id=103,
+            code_barres="EX103",
+            bulletin=self.bulletin,
+            cote="PER-C",
+            site=self.site_a,
+        )
+        self.ex_roman_b = Exemplaire.objects.create(
+            legacy_expl_id=104,
+            code_barres="EX104",
+            notice=self.notice_roman,
+            cote="ROM-D",
+            site=self.site_b,
+        )
+        self.ex_sans_echeance = Exemplaire.objects.create(
+            legacy_expl_id=105,
+            code_barres="EX105",
+            notice=self.notice_roman,
+            cote="BD-E",
+            site=self.site_a,
+        )
+        self.pret_retard = Pret.objects.create(
+            legacy_idexpl=101,
+            legacy_idempr=10,
+            adherent=self.marie,
+            exemplaire=self.ex_roman_a,
+            date_pret=self.maintenant - timedelta(days=20),
+            date_retour_prevue=self.aujourdhui - timedelta(days=3),
+            date_retour_initiale=self.aujourdhui - timedelta(days=3),
+            nb_prolongations=1,
+        )
+        self.pret_futur = Pret.objects.create(
+            legacy_idexpl=102,
+            legacy_idempr=11,
+            adherent=self.paul,
+            exemplaire=self.ex_science_b,
+            date_pret=self.maintenant - timedelta(days=1),
+            date_retour_prevue=self.aujourdhui + timedelta(days=5),
+        )
+        self.pret_jour = Pret.objects.create(
+            legacy_idexpl=103,
+            legacy_idempr=10,
+            adherent=self.marie,
+            exemplaire=self.ex_bulletin_a,
+            date_pret=self.maintenant - timedelta(days=10),
+            date_retour_prevue=self.aujourdhui,
+        )
+        self.pret_sans_echeance = Pret.objects.create(
+            legacy_idexpl=104,
+            legacy_idempr=11,
+            adherent=self.paul,
+            exemplaire=self.ex_roman_b,
+            date_pret=self.maintenant - timedelta(days=5),
+            date_retour_prevue=None,
+        )
+        for numero in range(1, 23):
+            debut = self.maintenant - timedelta(days=30 - numero)
+            PretArchive.objects.create(
+                legacy_arc_id=numero,
+                date_debut=debut,
+                date_fin=debut + timedelta(days=5),
+                legacy_idempr=10,
+                legacy_idexpl=101,
+                legacy_idnotice=501,
+                adherent=self.marie,
+                exemplaire=self.ex_roman_a,
+                notice=self.notice_roman,
+                nb_prolongations=numero % 3,
+            )
+        self.client_autorise = _client()
+
+    def _ids(self, reponse):
+        return [
+            pret.legacy_idexpl for pret in reponse.context["page"].object_list
+        ]
+
+    def test_page_declaree_dans_le_registre(self):
+        for vue in ("prets:index", "prets:retards", "prets:adherent"):
+            with self.subTest(vue=vue):
+                page = registre.page_pour_vue(vue)
+                self.assertEqual(page.cle, "prets_consultation")
+                self.assertEqual(page.groupe, "Prêts")
+
+    def test_anonyme_redirige_vers_la_connexion(self):
+        for url in (
+            "/prets/",
+            "/prets/retards/",
+            "/prets/adherents/10/",
+        ):
+            with self.subTest(url=url):
+                reponse = Client().get(url)
+                self.assertEqual(reponse.status_code, 302)
+                self.assertIn("/comptes/connexion/", reponse["Location"])
+
+    def test_sans_permission_refuse(self):
+        client = _client(acces=(), username="sans-droit-prets")
+        for url in (
+            "/prets/",
+            "/prets/retards/",
+            "/prets/adherents/10/",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(client.get(url).status_code, 403)
+
+    def test_index_liste_les_prets_en_cours_et_compteurs(self):
+        reponse = self.client_autorise.get("/prets/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1})
+        self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
+        self.assertContains(reponse, "Prêts en cours")
+        self.assertContains(reponse, "Marie")
+        self.assertContains(reponse, "Dupont")
+        self.assertContains(reponse, "Le roman secret")
+        self.assertContains(reponse, "ROM-A")
+        self.assertContains(reponse, "EX101")
+        self.assertContains(reponse, "En retard de 3 jours")
+        self.assertContains(reponse, "À jour")
+        self.assertContains(reponse, "Échéance inconnue")
+        self.assertContains(reponse, "En retard de 1 jour", count=0)
+        # Le bulletin est rattaché à sa notice (titre du périodique).
+        self.assertContains(reponse, "Physique quantique")
+
+    def test_page_retards_ne_liste_que_les_echeances_depassees(self):
+        reponse = self.client_autorise.get("/prets/retards/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(self._ids(reponse), [101])
+        self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1})
+        self.assertTrue(reponse.context["mode_retard"])
+        self.assertContains(reponse, "En retard de 3 jours")
+        self.assertNotContains(reponse, "Physique quantique")
+        self.assertNotContains(reponse, "Échéance inconnue")
+
+    def test_filtres_statut_et_site(self):
+        reponse = self.client_autorise.get("/prets/", {"statut": "en_retard"})
+        self.assertEqual(self._ids(reponse), [101])
+        reponse = self.client_autorise.get("/prets/", {"statut": "a_jour"})
+        self.assertEqual(self._ids(reponse), [103, 102, 104])
+        reponse = self.client_autorise.get(
+            "/prets/", {"site": self.site_b.pk}
+        )
+        self.assertEqual(self._ids(reponse), [102, 104])
+        self.assertEqual(reponse.context["nb_filtres_actifs"], 1)
+        reponse = self.client_autorise.get(
+            "/prets/", {"statut": "invalide", "site": "99999"}
+        )
+        self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
+        self.assertEqual(reponse.context["nb_filtres_actifs"], 0)
+        reponse = self.client_autorise.get(
+            "/prets/retards/", {"site": self.site_b.pk}
+        )
+        self.assertEqual(self._ids(reponse), [])
+        self.assertContains(reponse, "Aucun prêt ne correspond à ces critères")
+
+    def test_recherche_multi_mots(self):
+        cas = {
+            "Dupont": [101, 103],
+            "Dupont roman": [101],
+            "Physique": [103, 102],
+            "PHY-B": [102],
+            "EX103": [103],
+            "PER-C": [103],
+            "Science": [103],
+            "CB11": [102, 104],
+            "Martin": [102, 104],
+        }
+        for q, attendus in cas.items():
+            with self.subTest(q=q):
+                reponse = self.client_autorise.get("/prets/", {"q": q})
+                self.assertEqual(self._ids(reponse), attendus)
+        reponse = self.client_autorise.get("/prets/", {"q": "Introuvable"})
+        self.assertEqual(self._ids(reponse), [])
+        self.assertContains(reponse, "Aucun prêt ne correspond à ces critères")
+
+    def test_tris(self):
+        reponse = self.client_autorise.get("/prets/", {"tri": "adherent"})
+        self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
+        reponse = self.client_autorise.get("/prets/", {"tri": "date_pret"})
+        self.assertEqual(self._ids(reponse), [102, 104, 103, 101])
+        reponse = self.client_autorise.get("/prets/", {"tri": "titre"})
+        self.assertEqual(self._ids(reponse), [101, 104, 102, 103])
+        reponse = self.client_autorise.get("/prets/", {"tri": "inconnu"})
+        self.assertEqual(reponse.context["tri"], "echeance")
+        self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
+
+    def test_pagination(self):
+        for index in range(20):
+            exemplaire = Exemplaire.objects.create(
+                legacy_expl_id=200 + index,
+                code_barres=f"EX{200 + index}",
+                notice=self.notice_roman,
+                site=self.site_a,
+            )
+            Pret.objects.create(
+                legacy_idexpl=200 + index,
+                legacy_idempr=10,
+                adherent=self.marie,
+                exemplaire=exemplaire,
+                date_pret=self.maintenant,
+                date_retour_prevue=self.aujourdhui + timedelta(days=30),
+            )
+        reponse = self.client_autorise.get("/prets/")
+        self.assertEqual(len(reponse.context["page"].object_list), 20)
+        self.assertTrue(reponse.context["page"].has_next())
+        reponse = self.client_autorise.get("/prets/", {"page": 2})
+        self.assertEqual(len(reponse.context["page"].object_list), 4)
+        self.assertFalse(reponse.context["page"].has_next())
+
+    def test_aucun_n_plus_un_sur_la_liste(self):
+        with CaptureQueriesContext(connection) as premieres:
+            self.client_autorise.get("/prets/")
+        for index in range(3):
+            exemplaire = Exemplaire.objects.create(
+                legacy_expl_id=300 + index,
+                code_barres=f"EX{300 + index}",
+                notice=self.notice_roman,
+                site=self.site_a,
+            )
+            Pret.objects.create(
+                legacy_idexpl=300 + index,
+                legacy_idempr=10,
+                adherent=self.marie,
+                exemplaire=exemplaire,
+                date_pret=self.maintenant,
+                date_retour_prevue=self.aujourdhui + timedelta(days=2),
+            )
+        with CaptureQueriesContext(connection) as secondes:
+            self.client_autorise.get("/prets/")
+        self.assertLessEqual(len(secondes), len(premieres) + 1)
+
+    def test_modele_retard_et_duree(self):
+        self.assertTrue(self.pret_retard.est_en_retard)
+        self.assertEqual(self.pret_retard.jours_retard, 3)
+        self.assertFalse(self.pret_jour.est_en_retard)
+        self.assertEqual(self.pret_jour.jours_retard, 0)
+        self.assertFalse(self.pret_futur.est_en_retard)
+        self.assertFalse(self.pret_sans_echeance.est_en_retard)
+        self.assertEqual(self.pret_sans_echeance.jours_retard, 0)
+        archive = PretArchive.objects.get(legacy_arc_id=1)
+        self.assertEqual(archive.duree_jours, 5)
+        archive.date_fin = None
+        self.assertIsNone(archive.duree_jours)
+
+    def test_page_adherent_sans_droit_adherents(self):
+        reponse = self.client_autorise.get("/prets/adherents/10/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["nb_prets_en_cours"], 2)
+        self.assertEqual(reponse.context["nb_retards_en_cours"], 1)
+        self.assertEqual(reponse.context["nb_historique"], 22)
+        self.assertFalse(reponse.context["peut_voir_fiche"])
+        self.assertEqual(
+            [pret.legacy_idexpl for pret in reponse.context["prets_en_cours"]],
+            [101, 103],
+        )
+        self.assertEqual(
+            reponse.context["page"].object_list[0].legacy_arc_id, 22
+        )
+        self.assertEqual(len(reponse.context["page"].object_list), 20)
+        self.assertContains(reponse, "Marie Dupont")
+        self.assertContains(reponse, "CB10")
+        self.assertContains(reponse, "Adulte")
+        self.assertContains(reponse, "Site A")
+        self.assertContains(reponse, "Retour aux prêts en cours")
+        self.assertNotContains(reponse, 'href="/adherents/10/"')
+        self.assertNotContains(reponse, "Voir la fiche adhérent")
+        for donnee in (
+            "12 rue des Lilas",
+            "59100",
+            "Roubaix",
+            "marie.dupont@example.test",
+            "0611223344",
+            "Enseignante",
+            "03/05/1985",
+        ):
+            with self.subTest(donnee=donnee):
+                self.assertNotContains(reponse, donnee)
+
+        reponse = self.client_autorise.get(
+            "/prets/adherents/10/", {"page": 2}
+        )
+        self.assertEqual(len(reponse.context["page"].object_list), 2)
+        self.assertFalse(reponse.context["page"].has_next())
+
+    def test_page_adherent_avec_droit_adherents(self):
+        client = _client(
+            acces=("prets_consultation", "adherents_lecteurs"),
+            username="agent-prets-adherents",
+        )
+        reponse = client.get("/prets/adherents/10/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertTrue(reponse.context["peut_voir_fiche"])
+        self.assertContains(reponse, "Retour à la fiche adhérent")
+        self.assertContains(reponse, 'href="/adherents/10/"')
+
+    def test_page_adherent_inconnu(self):
+        self.assertEqual(
+            self.client_autorise.get("/prets/adherents/999/").status_code, 404
+        )
+
+    def test_documents_inconnus_et_exemplaire_inconnu(self):
+        PretArchive.objects.create(
+            legacy_arc_id=500,
+            date_debut=self.maintenant,
+            date_fin=self.maintenant + timedelta(days=1),
+            legacy_idempr=10,
+            legacy_idexpl=888,
+            legacy_idnotice=9999,
+            adherent=self.marie,
+        )
+        reponse = self.client_autorise.get("/prets/adherents/10/")
+        self.assertContains(reponse, "Document inconnu")
+        self.assertContains(reponse, "Exemplaire inconnu")
+        self.assertContains(reponse, "PMB 888")
+
+    def test_lien_notice_seulement_avec_droit_catalogue(self):
+        reponse = self.client_autorise.get("/prets/")
+        self.assertNotContains(reponse, 'href="/catalogue/501/')
+        client = _client(
+            acces=("prets_consultation", "catalogue_notices"),
+            username="agent-prets-catalogue",
+        )
+        reponse = client.get("/prets/")
+        self.assertContains(reponse, 'href="/catalogue/501/?next=')
+        self.assertContains(reponse, 'href="/catalogue/502/?next=')
+
+    def test_pages_vides(self):
+        Pret.objects.all().delete()
+        reponse = self.client_autorise.get("/prets/")
+        self.assertContains(reponse, "Aucun prêt en cours")
+        reponse = self.client_autorise.get("/prets/retards/")
+        self.assertContains(reponse, "Aucun prêt en retard")
+
+    def test_navigation_avec_prets_seul(self):
+        reponse = self.client_autorise.get("/prets/")
+        navigation = reponse.context["navigation"]
+        self.assertEqual(navigation["module_actif"], "circulation")
+        modules = {module["id"]: module for module in navigation["modules"]}
+        self.assertEqual(modules["circulation"]["url"], "/prets/")
+        groupe = navigation["sidebar_groupes"][0]
+        self.assertEqual(groupe["titre"], "Prêt")
+        self.assertEqual(
+            [lien["label"] for lien in groupe["liens"]],
+            ["Prêts en cours", "Retards"],
+        )
+        self.assertTrue(groupe["liens"][0]["actif"])
+        self.assertFalse(groupe["liens"][1]["actif"])
+        self.assertContains(reponse, 'href="/prets/retards/"')
+        self.assertNotContains(reponse, 'href="/adherents/"')
+
+        navigation = self.client_autorise.get("/prets/retards/").context["navigation"]
+        groupe = navigation["sidebar_groupes"][0]
+        self.assertFalse(groupe["liens"][0]["actif"])
+        self.assertTrue(groupe["liens"][1]["actif"])
+
+        navigation = (
+            self.client_autorise.get("/prets/adherents/10/").context["navigation"]
+        )
+        groupe = navigation["sidebar_groupes"][0]
+        self.assertTrue(groupe["liens"][0]["actif"])
+
+    def test_navigation_avec_adherents_et_prets(self):
+        client = _client(
+            acces=("prets_consultation", "adherents_lecteurs"),
+            username="agent-navigation",
+        )
+        reponse = client.get("/adherents/")
+        navigation = reponse.context["navigation"]
+        modules = {module["id"]: module for module in navigation["modules"]}
+        self.assertEqual(modules["circulation"]["url"], "/adherents/")
+        groupe = navigation["sidebar_groupes"][0]
+        self.assertEqual(
+            [lien["label"] for lien in groupe["liens"]],
+            [
+                "Recherche emprunteur",
+                "Prêts en cours",
+                "Retards",
+                "Médiathèques",
+            ],
+        )
+        reponse = client.get("/prets/")
+        self.assertEqual(reponse.context["navigation"]["module_actif"], "circulation")
+        self.assertTrue(
+            reponse.context["navigation"]["sidebar_groupes"][0]["liens"][1]["actif"]
+        )
+
+
+class PretsAdminTest(TestCase):
+    def test_admin_en_lecture_seule(self):
+        for modele, classe in ((Pret, PretAdmin), (PretArchive, PretArchiveAdmin)):
+            with self.subTest(modele=modele.__name__):
+                self.assertIs(django_admin.site._registry[modele].__class__, classe)
+                modele_admin = classe(modele, django_admin.site)
+                self.assertFalse(modele_admin.has_add_permission(None))
+                self.assertFalse(modele_admin.has_change_permission(None))
+                self.assertFalse(modele_admin.has_delete_permission(None))

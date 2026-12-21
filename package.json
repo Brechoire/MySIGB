@@ -1,6 +1,6 @@
 {
   "name": "mysigb",
-  "version": "0.11.2",
+  "version": "0.11.4",
   "private": true,
   "description": "MySIGB — build local Tailwind CSS + Preline UI",
   "scripts": {

@@ -234,14 +234,20 @@ Prérequis :
 ./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --limite=50 --apply
 ./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --apply
+
+# 6.6 Prêts PMB : encours + historique (après catalogue et adhérents)
+./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --limite=50
+./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --limite=50 --apply
+./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql
+./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --apply
 ```
 
 Options utiles :
 
 - `--rejets=sql/rejets-<lot>.json` : journal local des rejets (ignoré par git).
-- `--garder-extraction` (catalogue, adhérents) : conserve le dossier temporaire
+- `--garder-extraction` (catalogue, adhérents, prêts) : conserve le dossier temporaire
   pour diagnostic.
-- `--limite=N` (catalogue, adhérents) : borne le nombre de lignes par table.
+- `--limite=N` (catalogue, adhérents, prêts) : borne le nombre de lignes par table.
 
 Aide intégrée :
 
@@ -249,12 +255,19 @@ Aide intégrée :
 ./env/bin/python manage.py import_pmb_users --help
 ./env/bin/python manage.py import_pmb_catalogue --help
 ./env/bin/python manage.py import_pmb_adherents --help
+./env/bin/python manage.py import_pmb_prets --help
 ```
 
 Remarques :
 
-- Les imports sont indépendants ; l’ordre comptes → catalogue → adhérents est
-  conseillé (les sites des adhérents viennent du catalogue).
+- Les imports sont indépendants ; l’ordre comptes → catalogue → adhérents → prêts
+  est conseillé (les sites des adhérents viennent du catalogue ; les prêts
+  relient adhérents, exemplaires, notices et bulletins). `import_pmb_prets`
+  remplace les prêts en cours par l’instantané du dump (purge des prêts rendus)
+  sauf avec `--limite` ou si la table `pret` est absente du dump. L’historique
+  `pret_archive` (~622 000 lignes sur le dump local, import de plusieurs
+  minutes) est mis à jour par upsert ; les colonnes personnelles dénormalisées
+  ne sont jamais extraites.
 
 ### Adhérents et circulation sous Windows
 
@@ -280,6 +293,27 @@ les sites avec le catalogue si nécessaire. Pour appliquer la reprise complète 
 Avec `--limite`, les valeurs personnalisées sont lues pour compléter les fiches
 retenues. Les appartenances aux groupes existantes ne sont pas supprimées en mode
 limité. Les extractions temporaires contiennent des données personnelles.
+
+### Prêts sous Windows
+
+Après le catalogue et les adhérents, importer les prêts en simulation puis
+appliquer après contrôle des compteurs et des orphelins :
+
+```powershell
+.\env\Scripts\python.exe manage.py import_pmb_prets --source=sql/base_fourmies_19_03_2026.sql
+.\env\Scripts\python.exe manage.py import_pmb_prets --source=sql/base_fourmies_19_03_2026.sql --apply
+.\env\Scripts\python.exe manage.py test prets
+.\env\Scripts\python.exe manage.py runserver
+```
+
+L’import couvre les prêts en cours (`pret`) et l’historique (`pret_archive`,
+plusieurs minutes sur le dump local). Le rapport ne contient que des compteurs
+et des identifiants de tables : aucun nom, titre ni coordonnée. Accorder le
+droit « Prêts (encours, retards et historique) » dans Administration → Groupes
+et permissions pour afficher `/prets/`, `/prets/retards/` et l’historique par
+adhérent. Les données sont un instantané du dump : un prêt en cours dont la
+date de retour prévue est antérieure au jour de consultation est compté en
+retard.
 
 ### Accès lecteur OPAC
 

@@ -109,6 +109,25 @@ Les paramètres d’envoi et les commandes Windows figurent dans `COMMANDES.md`.
 se fait avec `import_pmb_adherents` (simulation par défaut, `--apply` pour
 écrire), après le catalogue pour rattacher les sites.
 
+## Prêts
+
+`/prets/` présente les prêts en cours (recherche, filtres par statut et site,
+tri, pagination), `/prets/retards/` les retards et
+`/prets/adherents/<empr_id>/` les prêts en cours et l'historique paginé d'un
+adhérent. L'ensemble est accordé par la page « Prêts (encours, retards et
+historique) » dans les groupes ; sans ce droit, la liste des adhérents masque
+les compteurs de prêts et la fiche n'affiche pas la section Prêts. Un prêt est
+en retard lorsque sa date de retour prévue est non nulle et antérieure au jour
+de consultation (pas de jours de grâce ; échéance inconnue jamais en retard).
+
+La consultation est en lecture seule : aucun prêt, retour, prolongation,
+réservation ni relance n'est saisi dans MySIGB. Les données proviennent de
+`import_pmb_prets` (prêts en cours `pret` et historique `pret_archive`,
+simulation par défaut, `--apply` pour écrire ; les colonnes personnelles
+dénormalisées de l'historique ne sont pas importées), après le catalogue et
+les adhérents. Les données affichées sont un instantané du dump importé : à la
+date du jour, un prêt dont l'échéance est passée apparaît en retard.
+
 ## Version et dépôt
 
 La version affichée dans le pied de page est lue depuis le fichier `VERSION`
@@ -155,6 +174,7 @@ réglages GitHub.
 - `accounts/` : connexion et comptes agents
 - `catalogue/` : consultation du catalogue
 - `adherents/` : consultation des adhérents (données personnelles, accès par groupe)
+- `prets/` : prêts en cours, retards et historique par adhérent (lecture seule, accès par groupe)
 - `changelog/` : suivi des travaux (`/suivi/`)
 - `identite/` : identité du réseau et page de personnalisation superuser
 - `.github/` : workflows CI, Dependabot et modèle de PR

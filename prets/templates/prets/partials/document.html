@@ -1,0 +1,14 @@
+{% load acces %}
+{% with notice=pret.notice_cible bulletin=pret.bulletin_cible %}
+{% if notice %}
+{% if user|peut_voir:"catalogue:notice_detail" %}
+<a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}?next={{ request.get_full_path|urlencode }}" class="font-semibold">{{ notice.titre|default:"(sans titre)" }}</a>
+{% else %}
+<span class="font-semibold">{{ notice.titre|default:"(sans titre)" }}</span>
+{% endif %}
+{% elif bulletin %}
+<span class="font-semibold">{{ bulletin.titre|default:bulletin.numero|default:"Bulletin sans titre" }}</span>
+{% else %}
+<span class="text-gray-600">Document inconnu</span>
+{% endif %}
+{% endwith %}

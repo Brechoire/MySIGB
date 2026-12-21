@@ -195,6 +195,55 @@
             </p>
         </section>
     </div>
+
+    {% if peut_voir_prets %}
+    <section class="@container rounded-xl border border-gray-200 bg-white shadow-xs" aria-labelledby="prets-titre">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-blue-200 bg-blue-50 px-4 py-3">
+            <h2 id="prets-titre" class="flex items-center gap-2.5 text-xl font-semibold text-blue-900">
+                {% include "partials/icone.html" with nom="livre" classe="size-6 shrink-0 text-blue-700" %}
+                Prêts
+            </h2>
+            <a href="{% url 'prets:adherent' adherent.legacy_empr_id %}" class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-blue-700 bg-white px-4 py-2 text-base font-semibold text-blue-800 no-underline shadow-xs transition hover:bg-blue-50">
+                Voir l’historique complet
+            </a>
+        </div>
+        <div class="p-4">
+            <h3 class="text-lg font-semibold text-gray-950">
+                Prêts en cours
+                <span class="text-base font-normal text-gray-600">({{ nb_prets_en_cours }}{% if nb_retards_en_cours %}, dont {{ nb_retards_en_cours }} en retard{% endif %})</span>
+            </h3>
+            {% if prets_en_cours %}
+            <div class="mt-3 overflow-hidden rounded-xl border border-gray-200">
+                {% include "prets/partials/table_prets.html" with prets=prets_en_cours masquer_adherent=True %}
+            </div>
+            {% else %}
+            <p class="mt-2 text-base text-gray-700">Aucun prêt en cours.</p>
+            {% endif %}
+
+            <h3 class="mt-6 text-lg font-semibold text-gray-950">
+                Historique
+                <span class="text-base font-normal text-gray-600">({% if nb_historique == 1 %}1 prêt archivé{% else %}{{ nb_historique }} prêts archivés{% endif %})</span>
+            </h3>
+            {% if derniers_prets %}
+            <ul class="mt-2 list-none space-y-0 p-0">
+                {% for pret in derniers_prets %}
+                <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-100 py-2 text-base last:border-b-0">
+                    <span class="min-w-0 break-words">{% include "prets/partials/document.html" with pret=pret %}</span>
+                    <span class="whitespace-nowrap text-sm text-gray-600">
+                        {% if pret.date_debut %}du {{ pret.date_debut|date:"d/m/Y" }}{% endif %}
+                        {% if pret.date_fin %}au {{ pret.date_fin|date:"d/m/Y" }}{% endif %}
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+            <p class="mt-2 text-sm text-gray-600">Les cinq prêts archivés les plus récents.</p>
+            {% else %}
+            <p class="mt-2 text-base text-gray-700">Aucun prêt archivé.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
     <section class="rounded-xl border border-gray-200 bg-white pb-4 shadow-xs" aria-labelledby="titre-opac">
         <h2 id="titre-opac" class="fiche-adherent-titre">
             {% include "partials/icone.html" with nom="cadenas" classe="size-6 shrink-0 text-blue-700" %}

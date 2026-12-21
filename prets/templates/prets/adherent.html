@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% load acces %}
+
+{% block title %}Prêts de {{ adherent.nom_complet }} - Prêts - {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="@container space-y-4 wrap-anywhere">
+    <nav aria-label="Fil d’Ariane">
+        <a href="{{ retour_url }}" class="inline-flex min-h-11 items-center gap-2 text-base font-medium">
+            <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
+            {% if peut_voir_fiche %}Retour à la fiche adhérent{% else %}Retour aux prêts en cours{% endif %}
+        </a>
+    </nav>
+
+    <section class="rounded-2xl border border-blue-200 bg-blue-50 p-4 sm:px-6 sm:py-5" aria-labelledby="prets-adherent-titre">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold uppercase tracking-wide text-blue-800">Prêts de l’adhérent</p>
+                <h1 id="prets-adherent-titre" class="mt-1 text-3xl sm:text-4xl">{{ adherent.nom_complet }}</h1>
+            </div>
+            {% if peut_voir_fiche %}
+            <a href="{{ retour_url }}" class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
+                Voir la fiche adhérent
+            </a>
+            {% endif %}
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+            {% if adherent.code_barres %}
+            <span class="inline-flex items-center rounded-full bg-white px-3 py-1 font-mono text-sm font-semibold text-blue-900 ring-1 ring-inset ring-blue-200"><span class="sr-only">Code-barres </span>{{ adherent.code_barres }}</span>
+            {% endif %}
+            {% if adherent.categorie %}
+            <span class="inline-flex items-center rounded-full bg-white px-3 py-1 text-sm font-medium text-blue-900 ring-1 ring-inset ring-blue-200">{{ adherent.categorie }}</span>
+            {% endif %}
+            {% if adherent.statut %}
+            <span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset {% if adherent.statut.allow_loan %}bg-emerald-50 text-emerald-800 ring-emerald-200{% else %}bg-amber-50 text-amber-900 ring-amber-200{% endif %}">{{ adherent.statut }}</span>
+            {% endif %}
+            {% if adherent.site %}
+            <span class="inline-flex items-center rounded-full bg-white px-3 py-1 text-sm ring-1 ring-inset ring-blue-200"><span class="sr-only">Localisation </span>{{ adherent.site }}</span>
+            {% endif %}
+        </div>
+        <dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="rounded-xl border border-blue-200 bg-white px-4 py-3">
+                <dt class="text-sm font-medium text-gray-600">Prêts en cours</dt>
+                <dd class="mt-1 text-2xl font-bold text-gray-950">{{ nb_prets_en_cours }}</dd>
+            </div>
+            <div class="rounded-xl border border-blue-200 bg-white px-4 py-3">
+                <dt class="text-sm font-medium text-gray-600">Dont en retard</dt>
+                <dd class="mt-1 text-2xl font-bold {% if nb_retards_en_cours %}text-red-800{% else %}text-gray-950{% endif %}">{{ nb_retards_en_cours }}</dd>
+            </div>
+            <div class="rounded-xl border border-blue-200 bg-white px-4 py-3">
+                <dt class="text-sm font-medium text-gray-600">Prêts archivés</dt>
+                <dd class="mt-1 text-2xl font-bold text-gray-950">{{ nb_historique }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="rounded-xl border border-gray-200 bg-white shadow-xs" aria-labelledby="encours-adherent-titre">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-blue-200 bg-blue-50 px-4 py-3">
+            <h2 id="encours-adherent-titre" class="flex items-center gap-2.5 text-xl font-semibold text-blue-900">
+                {% include "partials/icone.html" with nom="livre" classe="size-6 shrink-0 text-blue-700" %}
+                Prêts en cours
+            </h2>
+            <p class="text-sm font-medium text-gray-700">{% if nb_prets_en_cours == 1 %}1 prêt{% else %}{{ nb_prets_en_cours }} prêts{% endif %}</p>
+        </div>
+        {% if prets_en_cours %}
+        <p class="px-4 pt-3 text-sm text-gray-600 xl:hidden">Faites défiler le tableau horizontalement pour voir toutes les colonnes.</p>
+        <div class="p-4">
+            <div class="overflow-hidden rounded-xl border border-gray-200">
+                {% include "prets/partials/table_prets.html" with prets=prets_en_cours masquer_adherent=True %}
+            </div>
+        </div>
+        {% else %}
+        <p class="p-4 text-base text-gray-700">Aucun prêt en cours pour cet adhérent.</p>
+        {% endif %}
+    </section>
+
+    <section class="rounded-xl border border-gray-200 bg-white shadow-xs" aria-labelledby="historique-titre">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-blue-200 bg-blue-50 px-4 py-3">
+            <h2 id="historique-titre" class="flex items-center gap-2.5 text-xl font-semibold text-blue-900">
+                {% include "partials/icone.html" with nom="archive" classe="size-6 shrink-0 text-blue-700" %}
+                Historique des prêts
+            </h2>
+            <p class="text-sm font-medium text-gray-700">{% if nb_historique == 1 %}1 prêt archivé{% else %}{{ nb_historique }} prêts archivés{% endif %}</p>
+        </div>
+        {% if page.object_list %}
+        <p class="px-4 pt-3 text-sm text-gray-600 xl:hidden">Faites défiler le tableau horizontalement pour voir toutes les colonnes.</p>
+        <div class="p-4">
+            <div class="overflow-x-auto rounded-xl border border-gray-200" role="region" aria-label="Historique des prêts de {{ adherent.nom_complet }}" tabindex="0">
+                <table>
+                    <caption class="sr-only">Historique des prêts de {{ adherent.nom_complet }}, du plus récent au plus ancien</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Début</th>
+                            <th scope="col">Fin</th>
+                            <th scope="col">Durée</th>
+                            <th scope="col">Document</th>
+                            <th scope="col">Exemplaire</th>
+                            <th scope="col">Prolongations</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pret in page.object_list %}
+                        <tr class="transition hover:bg-gray-50">
+                            <td class="whitespace-nowrap align-top">{{ pret.date_debut|date:"d/m/Y"|default:"—" }}</td>
+                            <td class="whitespace-nowrap align-top">{{ pret.date_fin|date:"d/m/Y"|default:"—" }}</td>
+                            <td class="whitespace-nowrap align-top">
+                                {% if pret.date_debut and pret.date_fin %}
+                                {% with duree=pret.duree_jours %}
+                                {{ duree }} jour{{ duree|pluralize }}
+                                {% endwith %}
+                                {% else %}—{% endif %}
+                            </td>
+                            <td class="max-w-md break-words align-top">
+                                {% include "prets/partials/document.html" with pret=pret %}
+                            </td>
+                            <td class="align-top">
+                                {% if pret.exemplaire %}
+                                {% if pret.exemplaire.cote %}
+                                <span class="block whitespace-nowrap font-mono text-sm font-semibold text-gray-900">{{ pret.exemplaire.cote }}</span>
+                                {% endif %}
+                                {% if pret.exemplaire.code_barres %}
+                                <span class="block select-all whitespace-nowrap font-mono text-sm text-gray-600">{{ pret.exemplaire.code_barres }}</span>
+                                {% endif %}
+                                {% if not pret.exemplaire.cote and not pret.exemplaire.code_barres %}—{% endif %}
+                                {% else %}
+                                <span class="block text-sm text-gray-600">Exemplaire inconnu</span>
+                                <span class="block font-mono text-sm text-gray-600">PMB {{ pret.legacy_idexpl }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="whitespace-nowrap align-top">{{ pret.nb_prolongations }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="px-4 pb-4">
+            {% include "partials/pagination.html" %}
+        </div>
+        {% else %}
+        <p class="p-4 text-base text-gray-700">Aucun prêt archivé pour cet adhérent.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

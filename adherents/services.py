@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from django.db.models import F, Q, QuerySet, Value
+from django.db.models import Count, F, Q, QuerySet, Value
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from catalogue.models import Site
@@ -194,7 +195,10 @@ def lire_recherche(
 
 
 def filtrer_adherents(
-    recherche: RechercheAdherents, *, suggestions: bool = False
+    recherche: RechercheAdherents,
+    *,
+    suggestions: bool = False,
+    avec_prets: bool = False,
 ) -> QuerySet[Adherent]:
     """Applique la recherche multi-mots, les filtres et le tri à la liste."""
     relations = ["statut", "site"]
@@ -220,6 +224,16 @@ def filtrer_adherents(
         adherents = adherents.filter(site_id=recherche.filtres["site"])
     if recherche.filtres["statut"]:
         adherents = adherents.filter(statut_id=recherche.filtres["statut"])
+    if avec_prets and not suggestions:
+        aujourdhui = timezone.localdate()
+        adherents = adherents.annotate(
+            nb_prets_en_cours=Count("prets_en_cours", distinct=True),
+            nb_retards=Count(
+                "prets_en_cours",
+                filter=Q(prets_en_cours__date_retour_prevue__lt=aujourdhui),
+                distinct=True,
+            ),
+        )
     return adherents.order_by(*TRIS[recherche.tri])
 
 

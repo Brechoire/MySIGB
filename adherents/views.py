@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET
 
 from acces.regles import utilisateur_peut_voir_vue
 from catalogue.models import Site
+from prets.services import historique_adherent, prets_en_cours_adherent
 
 from .forms import ModifierAdherentForm
 from .models import Adherent
@@ -82,9 +83,12 @@ def index(request):
         recherche = lire_recherche(request, compte=request.user)
         sites = list(Site.objects.only("pk", "libelle"))
     recherche_effectuee = recherche.a_des_criteres
+    peut_voir_prets = utilisateur_peut_voir_vue(request.user, "prets:index")
     page = None
     if recherche_effectuee:
-        adherents = filtrer_adherents(recherche)
+        adherents = filtrer_adherents(
+            recherche, avec_prets=peut_voir_prets
+        )
         page = Paginator(adherents, PAR_PAGE).get_page(request.GET.get("page"))
     site_defaut_id = localisation_par_defaut(request.user)
     site_defaut = next(
@@ -105,6 +109,7 @@ def index(request):
             "tri": recherche.tri,
             "nb_filtres_actifs": recherche.nb_filtres_actifs,
             "recherche_effectuee": recherche_effectuee,
+            "peut_voir_prets": peut_voir_prets,
         },
     )
 
@@ -130,16 +135,30 @@ def detail(request, empr_id: int):
         ).prefetch_related("groupes"),
         legacy_empr_id=empr_id,
     )
-    return render(
-        request,
-        "adherents/detail.html",
-        {
-            "adherent": adherent,
-            "retour_url": url_retour_sure(
-                request, reverse("adherents:index")
-            ),
-        },
-    )
+    contexte = {
+        "adherent": adherent,
+        "retour_url": url_retour_sure(
+            request, reverse("adherents:index")
+        ),
+    }
+    if utilisateur_peut_voir_vue(request.user, "prets:index"):
+        prets_en_cours = list(prets_en_cours_adherent(adherent))
+        historique = historique_adherent(adherent)
+        contexte.update(
+            {
+                "peut_voir_prets": True,
+                "prets_en_cours": prets_en_cours,
+                "nb_prets_en_cours": len(prets_en_cours),
+                "nb_retards_en_cours": sum(
+                    1 for pret in prets_en_cours if pret.est_en_retard
+                ),
+                "derniers_prets": list(historique[:5]),
+                "nb_historique": historique.count(),
+            }
+        )
+    else:
+        contexte["peut_voir_prets"] = False
+    return render(request, "adherents/detail.html", contexte)
 
 
 @never_cache
