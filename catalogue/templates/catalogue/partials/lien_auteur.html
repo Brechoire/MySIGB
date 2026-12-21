@@ -1,1 +1,1 @@
-<a href="{% url 'catalogue:auteur_detail' auteur.legacy_author_id %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}" class="relative z-10 font-medium">{{ auteur.nom|default:"(sans nom)" }}</a>
+<a href="{% url 'catalogue:auteur_detail' auteur.legacy_author_id %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}" class="relative z-10 font-medium{% if classe %} {{ classe }}{% endif %}">{{ auteur.nom|default:"(sans nom)" }}</a>

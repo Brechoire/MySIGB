@@ -1,4 +1,5 @@
 """Vues de consultation du catalogue (lecture seule)."""
+from collections import Counter
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
@@ -446,6 +447,29 @@ def notice_detail(request, notice_id: int):
         .select_related("site", "section", "statut", "type_document", "bulletin")
         .order_by("legacy_expl_id")
     )
+    responsables = list(notice.responsabilites.all())
+    categories = list(notice.categories.all())
+    bulletins = list(notice.bulletins.all())
+    compteurs_types = Counter(
+        exemplaire.type_document.libelle
+        for exemplaire in exemplaires
+        if exemplaire.type_document and exemplaire.type_document.libelle
+    )
+    type_principal = (
+        min(
+            compteurs_types,
+            key=lambda libelle: (-compteurs_types[libelle], libelle),
+        )
+        if compteurs_types
+        else ""
+    )
+    a_contenu_editorial = bool(
+        bulletins
+        or notice.resume
+        or notice.notes_generales
+        or notice.notes_contenu
+        or notice.lien
+    )
     retour_url = _url_retour_sure(request, reverse("catalogue:index"))
     retour_libelle = _libelle_retour(retour_url)
     return render(
@@ -454,6 +478,12 @@ def notice_detail(request, notice_id: int):
         {
             "notice": notice,
             "exemplaires": exemplaires,
+            "nb_exemplaires": len(exemplaires),
+            "type_principal": type_principal,
+            "responsabilites": responsables,
+            "categories": categories,
+            "bulletins": bulletins,
+            "a_contenu_editorial": a_contenu_editorial,
             "retour_url": retour_url,
             "retour_libelle": retour_libelle,
         },
