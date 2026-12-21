@@ -33,10 +33,15 @@
             {% endif %}
 
             <div data-recherche-avancee data-onglet-actif="{{ onglet_actif }}">
-                <div role="tablist" aria-label="Critères de recherche avancée" class="recherche-onglets" data-onglets-recherche hidden>
-                    <button type="button" role="tab" id="onglet-notice" aria-controls="panneau-notice" aria-selected="true" tabindex="0" data-onglet-cible="notice" class="recherche-onglet">Auteur / titre</button>
-                    <button type="button" role="tab" id="onglet-editeur" aria-controls="panneau-editeur" aria-selected="false" tabindex="-1" data-onglet-cible="editeur" class="recherche-onglet">Éditeur / collection</button>
-                    <button type="button" role="tab" id="onglet-exemplaire" aria-controls="panneau-exemplaire" aria-selected="false" tabindex="-1" data-onglet-cible="exemplaire" class="recherche-onglet">Exemplaire</button>
+                <div class="flex flex-wrap items-center justify-between gap-3{% if recherche_effectuee %} border-b border-gray-200 pb-2{% endif %}" data-recherche-entete>
+                    <div role="tablist" aria-label="Critères de recherche avancée" class="recherche-onglets" data-onglets-recherche hidden>
+                        <button type="button" role="tab" id="onglet-notice" aria-controls="panneau-notice" aria-selected="true" tabindex="0" data-onglet-cible="notice" class="recherche-onglet">Auteur / titre</button>
+                        <button type="button" role="tab" id="onglet-editeur" aria-controls="panneau-editeur" aria-selected="false" tabindex="-1" data-onglet-cible="editeur" class="recherche-onglet">Éditeur / collection</button>
+                        <button type="button" role="tab" id="onglet-exemplaire" aria-controls="panneau-exemplaire" aria-selected="false" tabindex="-1" data-onglet-cible="exemplaire" class="recherche-onglet">Exemplaire</button>
+                    </div>
+                    {% if recherche_effectuee %}
+                    <a href="{% url 'catalogue:index' %}" class="ml-auto inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-xs transition hover:bg-gray-50">Effacer la recherche</a>
+                    {% endif %}
                 </div>
 
                 <section id="panneau-notice" data-panneau="notice" aria-labelledby="titre-panneau-notice" class="mt-4 first:mt-0">
@@ -164,7 +169,9 @@
                     </svg>
                     Rechercher
                 </button>
-                <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-11 items-center text-base font-medium">Effacer la recherche</a>
+                {% if recherche_effectuee %}
+                <a href="{% url 'catalogue:index' %}" class="inline-flex min-h-12 w-full shrink-0 items-center justify-center rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-xs transition hover:bg-gray-50 sm:w-auto">Effacer la recherche</a>
+                {% endif %}
             </div>
         </form>
     </section>

@@ -387,6 +387,13 @@ class VueRechercheAvanceeTest(JeuRechercheAvanceeMixin, TestCase):
             with self.subTest(attendu=attendu):
                 self.assertContains(reponse, attendu)
 
+    def test_effacer_recherche_dans_entete_seulement_apres_recherche(self):
+        reponse = self.client.get("/catalogue/")
+        self.assertNotContains(reponse, "Effacer la recherche")
+        reponse = self.client.get("/catalogue/", {"auteur": "hugo"})
+        self.assertContains(reponse, "ml-auto inline-flex min-h-11 shrink-0")
+        self.assertEqual(reponse.content.decode().count("Effacer la recherche"), 2)
+
     def test_resultats_sont_cibles_par_ancre_et_script(self):
         reponse = self.client.get("/catalogue/", {"q": "Hergé"})
         self.assertContains(reponse, 'action="/catalogue/#resultats-cible"')

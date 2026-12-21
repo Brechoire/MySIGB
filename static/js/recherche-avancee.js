@@ -15,6 +15,10 @@
   if (!onglets || !panneaux.length || !boutons.length) return;
 
   onglets.hidden = false;
+  var entete = onglets.closest("[data-recherche-entete]");
+  if (entete) {
+    entete.classList.add("border-b", "border-gray-200", "pb-2");
+  }
 
   function panneauExiste(nom) {
     return !!racine.querySelector('[data-panneau="' + nom + '"]');
