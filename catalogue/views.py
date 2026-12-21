@@ -22,6 +22,7 @@ from django.views.decorators.http import require_GET
 
 from accounts.models import AffichageCatalogue, Preferences
 
+from .autocompletion import suggerer_champ
 from .forms import RechercheAvanceeForm
 from .models import Exemplaire, Notice, Section, Site, StatutExemplaire, TypeDocument
 from .recherche_avancee import (
@@ -337,9 +338,14 @@ def index(request):
 @require_GET
 @never_cache
 def suggestions(request):
-    """Retourne jusqu'à huit suggestions pour le dernier mot saisi."""
+    """Retourne jusqu'à huit suggestions pour un champ ou tous champs."""
     q = request.GET.get("q", "").strip()[:100]
-    return JsonResponse({"suggestions": suggerer_termes(q)})
+    champ = request.GET.get("champ", "").strip()[:50]
+    if not champ or champ == "q":
+        resultats = suggerer_termes(q)
+    else:
+        resultats = suggerer_champ(champ, q)
+    return JsonResponse({"suggestions": resultats})
 
 
 def notice_detail(request, notice_id: int):

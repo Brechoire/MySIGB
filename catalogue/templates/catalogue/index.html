@@ -49,7 +49,7 @@
                     <div class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div class="sm:col-span-2 lg:col-span-3">
                             <label for="{{ form.q.id_for_label }}">{{ form.q.label }}</label>
-                            <div class="relative mt-1" data-suggestions-conteneur>
+                            <div class="relative mt-1" data-suggestions-conteneur data-suggestions-champ="q">
                                 {{ form.q }}
                             </div>
                             <p id="recherche-aide" class="helptext mt-1">
@@ -61,9 +61,9 @@
                             {% endif %}
                         </div>
 
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.titre %}
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.auteur %}
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.categorie %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.titre suggestions_champ="titre" %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.auteur suggestions_champ="auteur" %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.categorie suggestions_champ="categorie" %}
                         {% include "catalogue/partials/champ_recherche.html" with field=form.code %}
                         {% include "catalogue/partials/champ_recherche.html" with field=form.identifiant %}
 
@@ -139,10 +139,10 @@
                 <section id="panneau-editeur" data-panneau="editeur" aria-labelledby="titre-panneau-editeur" class="mt-4 first:mt-0">
                     <h2 id="titre-panneau-editeur" class="text-xl">Éditeur / collection</h2>
                     <div class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.editeur %}
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.collection %}
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.sous_collection %}
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.serie %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.editeur suggestions_champ="editeur" %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.collection suggestions_champ="collection" %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.sous_collection suggestions_champ="sous_collection" %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.serie suggestions_champ="serie" %}
                     </div>
                 </section>
 
@@ -152,8 +152,8 @@
                         Filtre les notices ayant au moins un exemplaire correspondant aux critères.
                     </p>
                     <div class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.code_barres %}
-                        {% include "catalogue/partials/champ_recherche.html" with field=form.cote %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.code_barres suggestions_champ="code_barres" %}
+                        {% include "catalogue/partials/champ_recherche.html" with field=form.cote suggestions_champ="cote" %}
                         {% include "catalogue/partials/champ_recherche.html" with field=form.site %}
                         {% include "catalogue/partials/champ_recherche.html" with field=form.section %}
                         {% include "catalogue/partials/champ_recherche.html" with field=form.statut_exemplaire %}
