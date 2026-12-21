@@ -68,7 +68,9 @@
     <tbody>
         {% for responsabilite in notice.responsabilites.all %}
         <tr>
-            <td>{{ responsabilite.auteur.nom }}</td>
+            <td>
+                {% include "catalogue/partials/lien_auteur.html" with auteur=responsabilite.auteur next_url=request.get_full_path %}
+            </td>
             <td>{{ responsabilite.fonction|default:"—" }}</td>
             <td>{{ responsabilite.ordre }}</td>
         </tr>

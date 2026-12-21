@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load catalogue_ui %}
+
+{% block title %}{{ auteur.nom|default:"Auteur" }} - Catalogue - {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<p><a href="{{ retour_url }}" class="inline-flex min-h-11 items-center">{{ retour_libelle }}</a></p>
+
+<h1 class="break-words">{{ auteur.nom|default:"(sans nom)" }}</h1>
+
+{% if auteur.nom_rejete or auteur.date or auteur.lieu or auteur.ville or auteur.pays or auteur.isni or auteur.web or auteur.see %}
+<h2>Informations</h2>
+<dl>
+    {% if auteur.nom_rejete %}<dt>Prénom / complément</dt><dd>{{ auteur.nom_rejete }}</dd>{% endif %}
+    {% if auteur.date %}<dt>Dates</dt><dd>{{ auteur.date }}</dd>{% endif %}
+    {% if auteur.lieu %}<dt>Lieu</dt><dd>{{ auteur.lieu }}</dd>{% endif %}
+    {% if auteur.ville %}<dt>Ville</dt><dd>{{ auteur.ville }}</dd>{% endif %}
+    {% if auteur.pays %}<dt>Pays</dt><dd>{{ auteur.pays }}</dd>{% endif %}
+    {% if auteur.isni %}<dt><abbr title="International Standard Name Identifier">ISNI</abbr></dt><dd>{{ auteur.isni }}</dd>{% endif %}
+    {% if auteur.web %}
+    <dt>Site web</dt>
+    <dd>
+        {% if auteur.web|est_lien_externe %}
+        <a href="{{ auteur.web }}" target="_blank" rel="noopener noreferrer" class="break-all">{{ auteur.web }}<span class="sr-only"> (nouvel onglet)</span></a>
+        {% else %}
+        <span class="break-all">{{ auteur.web }}</span>
+        {% endif %}
+    </dd>
+    {% endif %}
+    {% if auteur.see %}
+    <dt>Voir aussi</dt>
+    <dd>
+        <a href="{% url 'catalogue:auteur_detail' auteur.see.legacy_author_id %}{% if retour %}?next={{ retour|urlencode }}{% endif %}">{{ auteur.see.nom|default:"(sans nom)" }}</a>
+    </dd>
+    {% endif %}
+</dl>
+{% endif %}
+
+<section id="resultats" aria-labelledby="resultats-titre" class="mt-8 scroll-mt-32">
+    <h2 id="resultats-titre">Notices liées</h2>
+    {% if page.object_list %}
+    {% include "catalogue/partials/barre_resultats.html" %}
+
+    <div data-affichage="{{ affichage }}">
+        {% if affichage == "cartes" %}
+        {% include "catalogue/partials/resultats_cartes.html" %}
+        {% elif affichage == "compacte" %}
+        {% include "catalogue/partials/resultats_compacte.html" %}
+        {% else %}
+        {% include "catalogue/partials/resultats_tableau.html" %}
+        {% endif %}
+    </div>
+
+    {% include "partials/pagination.html" %}
+    {% else %}
+    <div class="mt-4 rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
+        <h3 class="mt-4">Aucune notice liée à cet auteur</h3>
+        <p class="mx-auto mt-1 max-w-prose text-base text-gray-700">
+            Cet auteur n'est rattaché à aucune notice du catalogue pour le moment.
+        </p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -24,7 +24,15 @@ from accounts.models import AffichageCatalogue, Preferences
 
 from .autocompletion import suggerer_champ
 from .forms import RechercheAvanceeForm
-from .models import Exemplaire, Notice, Section, Site, StatutExemplaire, TypeDocument
+from .models import (
+    Auteur,
+    Exemplaire,
+    Notice,
+    Section,
+    Site,
+    StatutExemplaire,
+    TypeDocument,
+)
 from .recherche_avancee import (
     construire_queryset_recherche,
     facettes_notices,
@@ -123,6 +131,7 @@ def _redirection_resultats(
     request,
     *,
     url_name="catalogue:index",
+    url_args=(),
     conserver_page=True,
     ancre="#resultats",
 ):
@@ -138,10 +147,27 @@ def _redirection_resultats(
         page = (request.POST.get("page") or "").strip()
         if page.isascii() and page.isdigit() and int(page) > 1:
             parametres.append(("page", page))
-    url = reverse(url_name)
+    url = reverse(url_name, args=url_args)
     if parametres:
         url = f"{url}?{urlencode(parametres)}"
     return redirect(f"{url}{ancre}")
+
+
+def _libelle_retour(retour_url: str) -> str:
+    """Libellé du lien de retour adapté à la page d'origine."""
+    if retour_url.startswith("/catalogue/auteurs/"):
+        return "Retour à la fiche auteur"
+    if retour_url.startswith("/catalogue/exemplaires/"):
+        return "Retour aux exemplaires"
+    if (
+        retour_url.startswith("/catalogue/")
+        and not retour_url.startswith("/catalogue/?")
+        and not retour_url.startswith("/catalogue/#")
+    ):
+        chemin = retour_url.split("?", 1)[0].split("#", 1)[0].rstrip("/")
+        if chemin.split("/")[-1].isdigit():
+            return "Retour à la notice"
+    return "Retour au catalogue"
 
 
 def _url_retour_sure(request, defaut):
@@ -375,6 +401,7 @@ def index(request):
             "par_page": par_page,
             "tailles_page": _tailles_page(par_page),
             "action_taille_page": reverse("catalogue:index"),
+            "action_affichage": reverse("catalogue:index"),
             "facettes_types": facettes["types"],
             "facettes_statuts": facettes["statuts"],
             "types_coches": set(request.GET.getlist("type_notice"))
@@ -420,11 +447,7 @@ def notice_detail(request, notice_id: int):
         .order_by("legacy_expl_id")
     )
     retour_url = _url_retour_sure(request, reverse("catalogue:index"))
-    retour_libelle = (
-        "Retour aux exemplaires"
-        if retour_url.startswith("/catalogue/exemplaires/")
-        else "Retour au catalogue"
-    )
+    retour_libelle = _libelle_retour(retour_url)
     return render(
         request,
         "catalogue/notice_detail.html",
@@ -433,6 +456,66 @@ def notice_detail(request, notice_id: int):
             "exemplaires": exemplaires,
             "retour_url": retour_url,
             "retour_libelle": retour_libelle,
+        },
+    )
+
+
+def auteur_detail(request, auteur_id: int):
+    """Fiche d'un auteur et des notices auxquelles il est rattaché."""
+    auteur = get_object_or_404(
+        Auteur.objects.select_related("see"), legacy_author_id=auteur_id
+    )
+    url_args = (auteur.legacy_author_id,)
+    if request.method == "POST":
+        affichage = request.POST.get("affichage")
+        if request.user.is_authenticated and affichage in MODES_AFFICHAGE:
+            preferences = _preferences_compte(request, creer=True)
+            if preferences.affichage_catalogue != affichage:
+                preferences.affichage_catalogue = affichage
+                preferences.save(update_fields=["affichage_catalogue"])
+        if _enregistrer_taille_page(request):
+            return _redirection_resultats(
+                request,
+                url_name="catalogue:auteur_detail",
+                url_args=url_args,
+                conserver_page=False,
+            )
+        return _redirection_resultats(
+            request,
+            url_name="catalogue:auteur_detail",
+            url_args=url_args,
+        )
+
+    affichage = _affichage_catalogue(request)
+    par_page = _nb_par_page(request, NOTICES_PAR_PAGE)
+    notices_qs = (
+        Notice.objects.filter(responsabilites__auteur=auteur)
+        .order_by("titre", "legacy_notice_id")
+        .distinct()
+    )
+    total = notices_qs.count()
+    page = _PaginatorTotal(notices_qs, par_page, total).get_page(
+        request.GET.get("page")
+    )
+    if page.object_list:
+        _annoter_page_notices(page, affichage)
+    retour_url = _url_retour_sure(request, reverse("catalogue:index"))
+    url_auteur = reverse("catalogue:auteur_detail", args=url_args)
+    return render(
+        request,
+        "catalogue/auteur_detail.html",
+        {
+            "auteur": auteur,
+            "page": page,
+            "affichage": affichage,
+            "retour": request.get_full_path(),
+            "retour_url": retour_url,
+            "retour_libelle": _libelle_retour(retour_url),
+            "parametres_recherche": _parametres_barre(request),
+            "par_page": par_page,
+            "tailles_page": _tailles_page(par_page),
+            "action_taille_page": url_auteur,
+            "action_affichage": url_auteur,
         },
     )
 

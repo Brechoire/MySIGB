@@ -15,10 +15,7 @@ Présentation compacte : une ligne par notice, pour scanner rapidement.
                 </p>
                 {% endif %}
                 <p class="mt-0.5 break-words text-sm text-gray-700">
-                    {% for responsabilite in notice.responsabilites.all %}
-                    {{ responsabilite.auteur.nom }}{% if not forloop.last %} ; {% endif %}
-                    {% empty %}—
-                    {% endfor %}
+                    {% include "catalogue/partials/auteurs_notice.html" with notice=notice next_url=retour %}
                 </p>
             </div>
             <span class="text-sm text-gray-600">{{ notice.annee|default:"—" }}</span>

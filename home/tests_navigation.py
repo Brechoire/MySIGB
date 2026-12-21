@@ -131,6 +131,18 @@ class NavigationModulesTest(TestCase):
         self.assertFalse(recherche["liens"][0]["actif"])
         self.assertTrue(recherche["liens"][1]["actif"])
 
+    def test_catalogue_fiche_auteur_active_le_lien_notices(self):
+        from catalogue.models import Auteur
+
+        Auteur.objects.create(legacy_author_id=1, nom="Hugo, Victor")
+        reponse = _client(acces=TOUTES_LES_PAGES).get("/catalogue/auteurs/1/")
+        self.assertEqual(reponse.status_code, 200)
+        navigation = reponse.context["navigation"]
+        self.assertEqual(navigation["module_actif"], "catalogue")
+        recherche = navigation["sidebar_groupes"][0]
+        self.assertTrue(recherche["liens"][0]["actif"])
+        self.assertFalse(recherche["liens"][1]["actif"])
+
     def test_catalogue_notices_seul_masque_exemplaires(self):
         client = _client(acces=("catalogue_notices",))
         accueil = client.get("/")

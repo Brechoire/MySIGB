@@ -68,7 +68,7 @@ MODULES = (
         "id": "catalogue",
         "label": "Catalogue",
         "url_name": "catalogue:index",
-        "views": ("catalogue:index", "catalogue:notice_detail"),
+        "views": ("catalogue:index", "catalogue:notice_detail", "catalogue:auteur_detail"),
         "apps": ("catalogue",),
         "groupes": (
             {
@@ -77,7 +77,7 @@ MODULES = (
                     {
                         "label": "Notices",
                         "url_name": "catalogue:index",
-                        "views": ("catalogue:index", "catalogue:notice_detail"),
+                        "views": ("catalogue:index", "catalogue:notice_detail", "catalogue:auteur_detail"),
                     },
                     {
                         "label": "Exemplaires",

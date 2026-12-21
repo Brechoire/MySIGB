@@ -12,7 +12,7 @@ pour le mode d'affichage, retour en page 1 pour la taille de page).
     <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
         {% include "catalogue/partials/selecteur_taille_page.html" %}
 
-        <form method="post" action="{% url 'catalogue:index' %}" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+        <form method="post" action="{{ action_affichage }}" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             {% csrf_token %}
             {% for nom, valeur in parametres_recherche %}
             <input type="hidden" name="{{ nom }}" value="{{ valeur }}">
