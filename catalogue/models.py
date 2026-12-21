@@ -305,6 +305,11 @@ class Notice(models.Model):
             models.Index(
                 fields=["titre", "legacy_notice_id"], name="notice_titre_id_idx"
             ),
+            models.Index(
+                fields=["titre", "legacy_notice_id"],
+                condition=models.Q(niveau_biblio="s"),
+                name="periodique_titre_id_idx",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -337,6 +342,12 @@ class Bulletin(models.Model):
         verbose_name = "bulletin"
         verbose_name_plural = "bulletins"
         ordering = ["-date"]
+        indexes = [
+            models.Index(
+                fields=["notice", "-date", "-legacy_bulletin_id"],
+                name="bulletin_notice_date_idx",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.titre or self.numero or f"Bulletin {self.legacy_bulletin_id}"

@@ -308,19 +308,19 @@ def _candidats_pour_mot(
     return candidats[:MAX_CANDIDATS_PAR_MOT]
 
 
-def construire_expression_fts(q: str) -> str | None:
+def construire_expression_fts(q: str, *, limite: int | None = MAX_MOTS) -> str | None:
     """Transforme la saisie en expression FTS5 sûre (préfixe par mot).
 
     Les opérateurs FTS (guillemets, ``*``, ``AND``, ``NEAR``…) ne peuvent pas
     être injectés : seuls les mots Unicode sont conservés, puis requotés.
     """
-    mots = MOTIF_MOT.findall(q)[:MAX_MOTS]
+    mots = MOTIF_MOT.findall(q)[:limite]
     if not mots:
         return None
     return " AND ".join(f'"{mot}"*' for mot in mots)
 
 
-def rechercher_notices(q: str) -> tuple[QuerySet[Notice], str | None]:
+def rechercher_notices(q: str, *, titres_seuls=False) -> tuple[QuerySet[Notice], str | None]:
     """Retourne les notices correspondantes et l'expression FTS utilisée.
 
     Sur SQLite, la recherche utilise l'index FTS5. Sur un autre backend, elle
@@ -328,18 +328,22 @@ def rechercher_notices(q: str) -> tuple[QuerySet[Notice], str | None]:
     performance.
     """
     if connection.vendor != "sqlite":
-        return (
-            Notice.objects.filter(
-                Q(titre__icontains=q)
-                | Q(titre_complement__icontains=q)
-                | Q(code__icontains=q)
-            ),
-            None,
+        filtre = (
+            Q(titre__icontains=q)
+            | Q(titre_complement__icontains=q)
+            | Q(titre_complement_2__icontains=q)
+            | Q(titre_complement_3__icontains=q)
         )
+        if not titres_seuls:
+            filtre |= Q(code__icontains=q)
+        return Notice.objects.filter(filtre), None
 
-    expression = construire_expression_fts(q)
+    # La recherche des périodiques est déjà bornée à 255 caractères.
+    expression = construire_expression_fts(q, limite=None if titres_seuls else MAX_MOTS)
     if expression is None:
         return Notice.objects.none(), None
+    if titres_seuls:
+        expression = f"-code : ({expression})"
     return (
         Notice.objects.extra(
             tables=[TABLE_FTS],

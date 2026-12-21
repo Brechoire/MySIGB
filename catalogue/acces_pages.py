@@ -10,9 +10,11 @@ PAGES = (
             "catalogue:notice_detail",
             "catalogue:auteur_detail",
             "catalogue:suggestions",
+            "catalogue:periodiques",
+            "catalogue:periodiques_suggestions",
         ),
         "ordre": 10,
-        "description": "Recherche des notices et consultation d'une fiche, y compris la fiche auteur.",
+        "description": "Recherche des notices et consultation des fiches, y compris les périodiques et les auteurs.",
     },
     {
         "cle": "catalogue_exemplaires",
