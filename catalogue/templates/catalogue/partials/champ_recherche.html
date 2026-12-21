@@ -1,6 +1,12 @@
 <div>
     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% if suggestions_champ %}
+    <div class="relative" data-suggestions-conteneur data-suggestions-champ="{{ suggestions_champ }}">
+        {{ field }}
+    </div>
+    {% else %}
     {{ field }}
+    {% endif %}
     {% if field.help_text %}
     <p id="{{ field.auto_id }}_helptext" class="helptext">{{ field.help_text }}</p>
     {% endif %}
