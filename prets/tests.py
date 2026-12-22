@@ -5,6 +5,7 @@ from html import unescape
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib import admin as django_admin
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
@@ -16,7 +17,7 @@ from accounts.models import Compte
 from adherents.models import Adherent, CategorieAdherent, StatutAdherent
 from catalogue.models import Bulletin, Exemplaire, Notice, Site
 from prets.admin import PretAdmin, PretArchiveAdmin
-from prets.models import Pret, PretArchive
+from prets.models import ParametresRetards, Pret, PretArchive
 from prets.services import statistiques_retards
 
 
@@ -848,3 +849,239 @@ class PretsAdminTest(TestCase):
                 self.assertFalse(modele_admin.has_add_permission(None))
                 self.assertFalse(modele_admin.has_change_permission(None))
                 self.assertFalse(modele_admin.has_delete_permission(None))
+
+
+class ParametresRetardsTest(TestCase):
+    def test_valeurs_par_defaut_et_couleur_pour(self):
+        parametres = ParametresRetards.charger()
+        self.assertEqual(parametres.seuil_niveau_2, 15)
+        self.assertEqual(parametres.seuil_niveau_3, 30)
+        self.assertEqual(parametres.couleur_niveau_1, "jaune")
+        self.assertEqual(parametres.couleur_niveau_2, "orange")
+        self.assertEqual(parametres.couleur_niveau_3, "rouge")
+        self.assertTrue(parametres.code_couleur_actif)
+        self.assertTrue(parametres.afficher_legende)
+        for jours, attendu in (
+            (1, "jaune"),
+            (14, "jaune"),
+            (15, "orange"),
+            (29, "orange"),
+            (30, "rouge"),
+            (365, "rouge"),
+        ):
+            with self.subTest(jours=jours):
+                self.assertEqual(parametres.couleur_pour(jours), attendu)
+        parametres.code_couleur_actif = False
+        self.assertEqual(parametres.couleur_pour(40), "rouge")
+
+    def test_seuils_et_couleurs_personnalises(self):
+        parametres = ParametresRetards.charger()
+        parametres.seuil_niveau_2 = 10
+        parametres.seuil_niveau_3 = 20
+        parametres.couleur_niveau_1 = "violet"
+        parametres.couleur_niveau_2 = "rose"
+        parametres.couleur_niveau_3 = "jaune"
+        parametres.save()
+        for jours, attendu in (
+            (9, "violet"),
+            (10, "rose"),
+            (19, "rose"),
+            (20, "jaune"),
+        ):
+            with self.subTest(jours=jours):
+                self.assertEqual(parametres.couleur_pour(jours), attendu)
+
+    def test_seuils_incoherents_refuses_par_le_modele(self):
+        parametres = ParametresRetards.charger()
+        parametres.seuil_niveau_2 = 30
+        parametres.seuil_niveau_3 = 30
+        with self.assertRaises(ValidationError):
+            parametres.full_clean()
+
+
+class AffichageCouleursRetardsTest(TestCase):
+    def setUp(self):
+        self.maintenant = timezone.now()
+        self.aujourdhui = timezone.localdate()
+        for index, jours in enumerate((3, 20, 40), start=101):
+            Pret.objects.create(
+                legacy_idexpl=index,
+                legacy_idempr=10,
+                date_pret=self.maintenant - timedelta(days=jours + 5),
+                date_retour_prevue=self.aujourdhui - timedelta(days=jours),
+            )
+        self.client_autorise = _client()
+
+    def test_badges_et_legende_par_defaut(self):
+        reponse = self.client_autorise.get("/prets/retards/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Code couleur des retards")
+        self.assertContains(reponse, "1 à 14 jours")
+        self.assertContains(reponse, "15 à 29 jours")
+        self.assertContains(reponse, "30 jours et plus")
+        self.assertContains(reponse, "En retard de 3 jours")
+        self.assertContains(reponse, "En retard de 20 jours")
+        self.assertContains(reponse, "En retard de 40 jours")
+        self.assertContains(reponse, 'data-couleur="jaune"', count=2)
+        self.assertContains(reponse, 'data-couleur="orange"', count=2)
+        self.assertContains(reponse, 'data-couleur="rouge"', count=2)
+
+    def test_couleurs_personnalisees_et_legende(self):
+        parametres = ParametresRetards.charger()
+        parametres.seuil_niveau_2 = 10
+        parametres.seuil_niveau_3 = 20
+        parametres.couleur_niveau_1 = "violet"
+        parametres.couleur_niveau_2 = "rose"
+        parametres.couleur_niveau_3 = "jaune"
+        parametres.save()
+        Pret.objects.create(
+            legacy_idexpl=104,
+            legacy_idempr=10,
+            date_pret=self.maintenant - timedelta(days=20),
+            date_retour_prevue=self.aujourdhui - timedelta(days=15),
+        )
+        reponse = self.client_autorise.get("/prets/retards/")
+        self.assertContains(reponse, "1 à 9 jours")
+        self.assertContains(reponse, "10 à 19 jours")
+        self.assertContains(reponse, "20 jours et plus")
+        self.assertContains(reponse, "En retard de 15 jours")
+        self.assertContains(reponse, 'data-couleur="violet"', count=2)
+        self.assertContains(reponse, 'data-couleur="rose"', count=2)
+        self.assertContains(reponse, 'data-couleur="jaune"', count=3)
+
+    def test_code_couleur_desactive(self):
+        parametres = ParametresRetards.charger()
+        parametres.code_couleur_actif = False
+        parametres.save()
+        reponse = self.client_autorise.get("/prets/retards/")
+        self.assertNotContains(reponse, "Code couleur des retards")
+        self.assertContains(reponse, 'data-couleur="rouge"', count=3)
+        self.assertNotContains(reponse, 'data-couleur="jaune"')
+        self.assertNotContains(reponse, 'data-couleur="orange"')
+
+    def test_legende_masquee_sans_desactiver_les_couleurs(self):
+        parametres = ParametresRetards.charger()
+        parametres.afficher_legende = False
+        parametres.save()
+        reponse = self.client_autorise.get("/prets/retards/")
+        self.assertNotContains(reponse, "Code couleur des retards")
+        self.assertContains(reponse, 'data-couleur="jaune"', count=1)
+        self.assertContains(reponse, 'data-couleur="orange"', count=1)
+        self.assertContains(reponse, 'data-couleur="rouge"', count=1)
+
+
+class AdministrationParametresRetardsTest(TestCase):
+    URL = "/administration/retards/"
+
+    def setUp(self):
+        self.root = _client(
+            acces=(),
+            username="root-retards",
+            is_superuser=True,
+            is_staff=True,
+        )
+        self.parametres = ParametresRetards.charger()
+
+    def _donnees(self, **surcharges):
+        donnees = {
+            "seuil_niveau_2": 10,
+            "seuil_niveau_3": 20,
+            "couleur_niveau_1": "violet",
+            "couleur_niveau_2": "rose",
+            "couleur_niveau_3": "jaune",
+        }
+        donnees.update(surcharges)
+        return donnees
+
+    def test_acces_reserve_aux_superusers(self):
+        reponse = Client().get(self.URL)
+        self.assertEqual(reponse.status_code, 302)
+        self.assertIn("/comptes/connexion/", reponse["Location"])
+        staff = _client(acces=(), username="staff-retards", is_staff=True)
+        self.assertEqual(staff.get(self.URL).status_code, 403)
+        self.assertEqual(staff.post(self.URL, self._donnees()).status_code, 403)
+        self.assertEqual(self.root.get(self.URL).status_code, 200)
+
+    def test_page_exclue_des_pages_accordables(self):
+        self.assertIsNone(registre.page_pour_vue("prets_admin:parametres"))
+
+    def test_formulaire_et_enregistrement(self):
+        reponse = self.root.get(self.URL)
+        self.assertContains(reponse, "Paramètres des retards")
+        self.assertContains(reponse, "Aperçu des niveaux")
+        self.assertContains(reponse, "1 à 14 jours")
+        self.assertContains(reponse, 'name="seuil_niveau_2"')
+        self.assertContains(reponse, 'name="seuil_niveau_3"')
+        self.assertContains(reponse, 'name="couleur_niveau_1"')
+        self.assertContains(reponse, 'name="couleur_niveau_2"')
+        self.assertContains(reponse, 'name="couleur_niveau_3"')
+        self.assertContains(reponse, 'name="code_couleur_actif"')
+        self.assertContains(reponse, 'name="afficher_legende"')
+        self.assertContains(reponse, "Violet")
+        self.assertContains(reponse, "Gris")
+
+        reponse = self.root.post(
+            self.URL,
+            self._donnees(code_couleur_actif="on", afficher_legende="on"),
+            follow=True,
+        )
+        self.assertRedirects(reponse, self.URL)
+        self.assertContains(reponse, "Paramètres des retards enregistrés.")
+        self.parametres.refresh_from_db()
+        self.assertTrue(self.parametres.code_couleur_actif)
+        self.assertTrue(self.parametres.afficher_legende)
+        self.assertEqual(self.parametres.seuil_niveau_2, 10)
+        self.assertEqual(self.parametres.seuil_niveau_3, 20)
+        self.assertEqual(self.parametres.couleur_niveau_1, "violet")
+        self.assertEqual(self.parametres.couleur_niveau_2, "rose")
+        self.assertEqual(self.parametres.couleur_niveau_3, "jaune")
+        self.assertContains(reponse, "1 à 9 jours")
+        self.assertContains(reponse, "20 jours et plus")
+
+    def test_desactivation_des_options(self):
+        reponse = self.root.post(
+            self.URL, self._donnees(), follow=True
+        )
+        self.assertRedirects(reponse, self.URL)
+        self.parametres.refresh_from_db()
+        self.assertFalse(self.parametres.code_couleur_actif)
+        self.assertFalse(self.parametres.afficher_legende)
+
+    def test_seuils_invalides_conservent_les_valeurs(self):
+        reponse = self.root.post(
+            self.URL,
+            self._donnees(seuil_niveau_2=20, seuil_niveau_3=20),
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn("seuil_niveau_3", reponse.context["form"].errors)
+        self.assertContains(
+            reponse,
+            "Le seuil du niveau 3 doit être strictement supérieur au seuil du niveau 2.",
+        )
+        self.parametres.refresh_from_db()
+        self.assertEqual(self.parametres.seuil_niveau_2, 15)
+        self.assertEqual(self.parametres.seuil_niveau_3, 30)
+        self.assertEqual(self.parametres.couleur_niveau_1, "jaune")
+
+        reponse = self.root.post(
+            self.URL, self._donnees(seuil_niveau_2=1)
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIn("seuil_niveau_2", reponse.context["form"].errors)
+        self.parametres.refresh_from_db()
+        self.assertEqual(self.parametres.seuil_niveau_2, 15)
+
+    def test_navigation_et_carte_du_tableau_de_bord(self):
+        reponse = self.root.get("/administration/")
+        self.assertContains(reponse, 'href="/administration/retards/"')
+        self.assertContains(reponse, "Paramètres des retards")
+        reponse = self.root.get(self.URL)
+        navigation = reponse.context["navigation"]
+        self.assertEqual(navigation["module_actif"], "administration")
+        lien = next(
+            lien
+            for groupe in navigation["sidebar_groupes"]
+            for lien in groupe["liens"]
+            if lien["url"] == self.URL
+        )
+        self.assertTrue(lien["actif"])

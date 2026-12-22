@@ -16,3 +16,15 @@ def stats_retards(compte=None):
 def localisation_restreinte(compte):
     """Vrai si les retards du compte sont limités à sa localisation."""
     return site_impose_pour(compte) is not None
+
+
+@register.filter
+def couleur_retard(jours, parametres):
+    """Couleur accessible du badge de retard pour ce nombre de jours."""
+    if parametres is None or not hasattr(parametres, "couleur_pour"):
+        return "rouge"
+    try:
+        jours = int(jours)
+    except (TypeError, ValueError):
+        return "rouge"
+    return parametres.couleur_pour(jours)

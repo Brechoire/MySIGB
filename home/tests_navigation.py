@@ -262,6 +262,7 @@ class AdministrationNavigationTest(TestCase):
                 "Comptes structures",
                 "Groupes et permissions",
                 "Localisations des comptes",
+                "Paramètres des retards",
                 "Personnalisation",
             ],
         )
@@ -269,10 +270,12 @@ class AdministrationNavigationTest(TestCase):
         self.assertIn("Comptes structures", labels)
         self.assertIn("Groupes et permissions", labels)
         self.assertIn("Localisations des comptes", labels)
+        self.assertIn("Paramètres des retards", labels)
         self.assertIn("Personnalisation", labels)
         self.assertEqual(navigation["module_actif"], "administration")
         self.assertContains(reponse, 'href="/administration/groupes/"')
         self.assertContains(reponse, 'href="/administration/localisations-comptes/"')
+        self.assertContains(reponse, 'href="/administration/retards/"')
         self.assertContains(reponse, 'href="/administration/personnalisation/"')
         self.assertContains(reponse, 'href="/admin/accounts/compte/"')
         self.assertNotContains(reponse, "/admin/auth/group/")
@@ -284,6 +287,7 @@ class AdministrationNavigationTest(TestCase):
             "/administration/",
             "/administration/groupes/",
             "/administration/localisations-comptes/",
+            "/administration/retards/",
             "/administration/personnalisation/",
             "/admin/",
         ):
@@ -297,6 +301,7 @@ class AdministrationNavigationTest(TestCase):
         self.assertIn("Comptes structures", labels)
         self.assertIn("Groupes et permissions", labels)
         self.assertIn("Localisations des comptes", labels)
+        self.assertIn("Paramètres des retards", labels)
         self.assertIn("Personnalisation", labels)
         self.assertIn("Admin Django", labels)
 

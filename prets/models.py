@@ -11,8 +11,19 @@ et dates utiles à la consultation sont conservés ; les liens vers les
 adhérents, exemplaires, notices et bulletins sont rétablis par ces
 identifiants.
 """
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+
+COULEURS_RETARD = (
+    ("jaune", "Jaune"),
+    ("orange", "Orange"),
+    ("rouge", "Rouge"),
+    ("rose", "Rose"),
+    ("violet", "Violet"),
+    ("gris", "Gris"),
+)
 
 
 class Pret(models.Model):
@@ -202,3 +213,120 @@ class PretArchive(models.Model):
         if self.exemplaire_id and self.exemplaire.bulletin_id:
             return self.exemplaire.bulletin
         return None
+
+
+class ParametresRetards(models.Model):
+    """Réglages d'affichage des retards (singleton pk=1).
+
+    Les seuils sont exprimés en jours de retard et doivent rester ordonnés
+    (seuil du niveau 2 strictement inférieur au seuil du niveau 3). Les
+    couleurs sont limitées à une palette accessible AA : le badge conserve
+    toujours l'icône et le texte « En retard de N jours ».
+    """
+
+    code_couleur_actif = models.BooleanField(
+        "code couleur par ancienneté",
+        default=True,
+        help_text=(
+            "Colore le badge « En retard de N jours » selon les seuils "
+            "ci-dessous. Désactivé, tous les retards gardent le badge rouge "
+            "standard."
+        ),
+    )
+    afficher_legende = models.BooleanField(
+        "afficher la légende des couleurs",
+        default=True,
+        help_text=(
+            "Ajoute au-dessus des tableaux de prêts la légende des trois "
+            "niveaux de retard."
+        ),
+    )
+    seuil_niveau_2 = models.PositiveSmallIntegerField(
+        "début du niveau 2 (jours)",
+        default=15,
+        validators=[MinValueValidator(2), MaxValueValidator(3650)],
+        help_text=(
+            "Nombre de jours de retard à partir duquel le niveau 2 "
+            "s'applique (le niveau 1 couvre les jours précédents)."
+        ),
+    )
+    seuil_niveau_3 = models.PositiveSmallIntegerField(
+        "début du niveau 3 (jours)",
+        default=30,
+        validators=[MinValueValidator(3), MaxValueValidator(3650)],
+        help_text=(
+            "Nombre de jours de retard à partir duquel le niveau 3 "
+            "s'applique. Doit être strictement supérieur au seuil du niveau 2."
+        ),
+    )
+    couleur_niveau_1 = models.CharField(
+        "couleur du niveau 1",
+        max_length=20,
+        choices=COULEURS_RETARD,
+        default="jaune",
+        help_text="Retard modéré, sous le seuil du niveau 2.",
+    )
+    couleur_niveau_2 = models.CharField(
+        "couleur du niveau 2",
+        max_length=20,
+        choices=COULEURS_RETARD,
+        default="orange",
+        help_text="Retard à surveiller, entre les seuils des niveaux 2 et 3.",
+    )
+    couleur_niveau_3 = models.CharField(
+        "couleur du niveau 3",
+        max_length=20,
+        choices=COULEURS_RETARD,
+        default="rouge",
+        help_text="Retard critique, à partir du seuil du niveau 3.",
+    )
+    modifie_le = models.DateTimeField("modifié le", auto_now=True)
+
+    class Meta:
+        verbose_name = "paramètres des retards"
+        verbose_name_plural = "paramètres des retards"
+
+    def __str__(self) -> str:
+        return "Paramètres des retards"
+
+    def clean(self):
+        super().clean()
+        if (
+            self.seuil_niveau_2 is not None
+            and self.seuil_niveau_3 is not None
+            and self.seuil_niveau_3 <= self.seuil_niveau_2
+        ):
+            raise ValidationError(
+                {
+                    "seuil_niveau_3": (
+                        "Le seuil du niveau 3 doit être strictement "
+                        "supérieur au seuil du niveau 2."
+                    )
+                }
+            )
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def charger(cls) -> "ParametresRetards":
+        return cls.objects.get_or_create(pk=1)[0]
+
+    def niveau_pour(self, jours: int) -> int:
+        """Niveau de retard (1 modéré, 2 à surveiller, 3 critique)."""
+        if jours >= self.seuil_niveau_3:
+            return 3
+        if jours >= self.seuil_niveau_2:
+            return 2
+        return 1
+
+    def couleur_pour(self, jours: int) -> str:
+        """Couleur accessible du badge pour ce nombre de jours de retard."""
+        if not self.code_couleur_actif:
+            return "rouge"
+        return (
+            self.couleur_niveau_3,
+            self.couleur_niveau_2,
+            self.couleur_niveau_1,
+        )[3 - self.niveau_pour(jours)]

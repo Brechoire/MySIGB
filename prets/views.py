@@ -1,12 +1,17 @@
 """Vues des prêts : encours, retards et historique par adhérent (lecture seule)."""
+from django.contrib import messages
 from django.core.paginator import Paginator
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
 
+from acces.decorateurs import superuser_requis
 from acces.regles import utilisateur_peut_voir_vue
 from adherents.models import Adherent
 
+from .forms import ParametresRetardsForm
+from .models import ParametresRetards
 from .services import (
     PAR_PAGE,
     STATUTS,
@@ -57,6 +62,7 @@ def _liste_prets(request, *, retard_impose: bool):
             "stats_retards": stats_retards,
             "site_impose": site_impose,
             "mode_retard": retard_impose,
+            "parametres_retards": ParametresRetards.charger(),
         },
     )
 
@@ -104,5 +110,27 @@ def adherent_detail(request, empr_id: int):
                 if peut_voir_fiche
                 else reverse("prets:index")
             ),
+            "parametres_retards": ParametresRetards.charger(),
         },
+    )
+
+
+@superuser_requis
+@require_http_methods(["GET", "POST"])
+def parametres_retards(request):
+    """Configurer les seuils et couleurs d'affichage des retards."""
+    parametres = ParametresRetards.charger()
+    if request.method == "POST":
+        form = ParametresRetardsForm(request.POST, instance=parametres)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Paramètres des retards enregistrés.")
+            return redirect("prets_admin:parametres")
+        parametres.refresh_from_db()
+    else:
+        form = ParametresRetardsForm(instance=parametres)
+    return render(
+        request,
+        "prets/administration_parametres.html",
+        {"form": form, "parametres_retards": parametres},
     )
