@@ -14,6 +14,7 @@ from adherents.models import Adherent, CategorieAdherent, StatutAdherent
 from catalogue.models import Bulletin, Exemplaire, Notice, Site
 from prets.admin import PretAdmin, PretArchiveAdmin
 from prets.models import Pret, PretArchive
+from prets.services import statistiques_retards
 
 
 def _client(acces=("prets_consultation",), username="agent-prets", **extra):
@@ -208,6 +209,8 @@ class PretsVuesTest(TestCase):
         self.assertContains(reponse, "À jour")
         self.assertContains(reponse, "Échéance inconnue")
         self.assertContains(reponse, "En retard de 1 jour", count=0)
+        self.assertContains(reponse, "Échéance la plus proche")
+        self.assertContains(reponse, '<th scope="col">Statut</th>')
         # Le bulletin est rattaché à sa notice (titre du périodique).
         self.assertContains(reponse, "Physique quantique")
 
@@ -216,10 +219,227 @@ class PretsVuesTest(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(self._ids(reponse), [101])
         self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1})
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3},
+        )
         self.assertTrue(reponse.context["mode_retard"])
         self.assertContains(reponse, "En retard de 3 jours")
+        self.assertContains(reponse, "Prêts en retard")
+        self.assertContains(reponse, "Adhérents concernés")
+        self.assertContains(reponse, "Retard le plus long")
+        self.assertContains(reponse, "Chiffres globaux")
+        self.assertContains(reponse, "Retard le plus long</option>")
+        self.assertContains(reponse, '<th scope="col">Retard</th>')
+        self.assertContains(reponse, 'aria-label="Liste des prêts en retard"')
         self.assertNotContains(reponse, "Physique quantique")
         self.assertNotContains(reponse, "Échéance inconnue")
+
+    def test_statistiques_retards(self):
+        self.assertEqual(
+            statistiques_retards(),
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3},
+        )
+        for idexpl, jours in ((106, 10), (107, 5)):
+            Pret.objects.create(
+                legacy_idexpl=idexpl,
+                legacy_idempr=11,
+                adherent=self.paul,
+                date_pret=self.maintenant - timedelta(days=20),
+                date_retour_prevue=self.aujourdhui - timedelta(days=jours),
+            )
+        self.assertEqual(
+            statistiques_retards(),
+            {"nb_retards": 3, "nb_adherents": 2, "retard_max_jours": 10},
+        )
+        Pret.objects.filter(date_retour_prevue__lt=self.aujourdhui).delete()
+        self.assertEqual(
+            statistiques_retards(),
+            {"nb_retards": 0, "nb_adherents": 0, "retard_max_jours": 0},
+        )
+
+    def test_statistiques_retards_par_site(self):
+        exemplaire_b = Exemplaire.objects.create(
+            legacy_expl_id=106,
+            code_barres="EX106",
+            notice=self.notice_science,
+            cote="PHY-F",
+            site=self.site_b,
+        )
+        Pret.objects.create(
+            legacy_idexpl=106,
+            legacy_idempr=11,
+            adherent=self.paul,
+            exemplaire=exemplaire_b,
+            date_pret=self.maintenant - timedelta(days=15),
+            date_retour_prevue=self.aujourdhui - timedelta(days=8),
+        )
+        # Un prêt sans exemplaire localisé n'est rattaché à aucun site.
+        Pret.objects.create(
+            legacy_idexpl=107,
+            legacy_idempr=10,
+            adherent=self.marie,
+            date_pret=self.maintenant - timedelta(days=30),
+            date_retour_prevue=self.aujourdhui - timedelta(days=20),
+        )
+        self.assertEqual(
+            statistiques_retards(site_id=self.site_a.pk),
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3},
+        )
+        self.assertEqual(
+            statistiques_retards(site_id=self.site_b.pk),
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 8},
+        )
+        self.assertEqual(
+            statistiques_retards(),
+            {"nb_retards": 3, "nb_adherents": 2, "retard_max_jours": 20},
+        )
+
+    def _creer_retard_site_b(self):
+        exemplaire_b = Exemplaire.objects.create(
+            legacy_expl_id=106,
+            code_barres="EX106",
+            notice=self.notice_science,
+            cote="PHY-F",
+            site=self.site_b,
+        )
+        Pret.objects.create(
+            legacy_idexpl=106,
+            legacy_idempr=11,
+            adherent=self.paul,
+            exemplaire=exemplaire_b,
+            date_pret=self.maintenant - timedelta(days=15),
+            date_retour_prevue=self.aujourdhui - timedelta(days=8),
+        )
+
+    def test_retards_restreints_a_la_localisation_du_compte(self):
+        self._creer_retard_site_b()
+        client = _client(
+            acces=("prets_consultation", "adherents_lecteurs"),
+            username="agent-site-a",
+            site=self.site_a,
+        )
+        reponse = client.get("/prets/retards/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(self._ids(reponse), [101])
+        self.assertEqual(reponse.context["site_filtre"], self.site_a.pk)
+        self.assertEqual(reponse.context["site_impose"], self.site_a)
+        self.assertEqual(reponse.context["nb_filtres_actifs"], 0)
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3},
+        )
+        self.assertContains(reponse, "Localisation du compte")
+        self.assertContains(reponse, f"Localisation : {self.site_a}")
+        self.assertContains(reponse, "limités à cette localisation")
+        self.assertNotContains(reponse, f'<option value="{self.site_b.pk}"')
+        self.assertNotContains(reponse, "Physique quantique")
+
+        # Une autre localisation ou une recherche ne contourne pas le filtre.
+        reponse = client.get("/prets/retards/", {"site": self.site_b.pk})
+        self.assertEqual(self._ids(reponse), [101])
+        self.assertEqual(reponse.context["site_filtre"], self.site_a.pk)
+        reponse = client.get("/prets/retards/", {"q": "Martin"})
+        self.assertEqual(self._ids(reponse), [])
+        self.assertEqual(reponse.context["stats_retards"]["nb_retards"], 1)
+
+        # Le widget des autres pages du module est limité au site du compte.
+        reponse = client.get("/prets/")
+        self.assertEqual(reponse.context["stats_retards"]["nb_retards"], 1)
+        self.assertContains(reponse, "Localisation du compte", count=2)
+        self.assertNotContains(reponse, "Tous sites")
+        reponse = client.get("/adherents/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["stats_retards"]["nb_retards"], 1)
+        self.assertContains(reponse, "Localisation du compte", count=2)
+
+    def test_retards_tous_sites_sans_localisation_ou_superuser(self):
+        self._creer_retard_site_b()
+        client = _client(
+            acces=("prets_consultation",), username="agent-sans-site"
+        )
+        reponse = client.get("/prets/retards/")
+        self.assertEqual(self._ids(reponse), [106, 101])
+        self.assertIsNone(reponse.context["site_impose"])
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 2, "nb_adherents": 2, "retard_max_jours": 8},
+        )
+        self.assertContains(reponse, "Chiffres globaux")
+        self.assertContains(reponse, "Tous sites", count=2)
+        self.assertContains(reponse, "Toutes les localisations")
+
+        root = _client(
+            acces=(),
+            username="root-site-a",
+            is_superuser=True,
+            is_staff=True,
+            site=self.site_a,
+        )
+        reponse = root.get("/prets/retards/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(self._ids(reponse), [106, 101])
+        self.assertIsNone(reponse.context["site_impose"])
+        self.assertContains(reponse, "Chiffres globaux")
+        self.assertContains(reponse, "Tous sites", count=2)
+
+    def test_widget_retards_visible_dans_circulation(self):
+        attendu = {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3}
+        reponse = self.client_autorise.get("/prets/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["stats_retards"], attendu)
+        self.assertContains(reponse, 'aria-label="Retards en cours"', count=2)
+        self.assertContains(reponse, "Adhérents concernés")
+        self.assertContains(reponse, "Retard le plus long")
+        self.assertContains(reponse, "prêt en retard")
+        self.assertContains(reponse, "3 jours")
+        self.assertContains(reponse, "Tous sites", count=2)
+        self.assertContains(reponse, "Voir les retards", count=2)
+        self.assertContains(reponse, 'href="/prets/retards/"')
+
+        client = _client(
+            acces=("prets_consultation", "adherents_lecteurs"),
+            username="agent-widget-circulation",
+        )
+        for url in ("/prets/retards/", "/adherents/", "/adherents/10/"):
+            with self.subTest(url=url):
+                reponse = client.get(url)
+                self.assertEqual(reponse.status_code, 200)
+                self.assertEqual(reponse.context["stats_retards"], attendu)
+                self.assertContains(
+                    reponse, 'aria-label="Retards en cours"', count=2
+                )
+                self.assertContains(reponse, "Voir les retards", count=2)
+
+    def test_widget_retards_absent_sans_droit_prets(self):
+        client = _client(
+            acces=("adherents_lecteurs",),
+            username="agent-widget-sans-prets",
+        )
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = client.get("/adherents/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotContains(reponse, 'aria-label="Retards en cours"')
+        self.assertNotContains(reponse, 'href="/prets/retards/"')
+        self.assertNotIn("stats_retards", reponse.context)
+        self.assertFalse(
+            any("prets_pret" in requete["sql"].lower() for requete in requetes)
+        )
+
+    def test_widget_retards_absent_hors_circulation(self):
+        client = _client(
+            acces=("prets_consultation", "catalogue_notices"),
+            username="agent-widget-catalogue",
+        )
+        with CaptureQueriesContext(connection) as requetes:
+            reponse = client.get("/catalogue/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotContains(reponse, 'aria-label="Retards en cours"')
+        self.assertNotContains(reponse, 'href="/prets/retards/"')
+        self.assertNotIn("stats_retards", reponse.context)
+        self.assertFalse(
+            any("prets_pret" in requete["sql"].lower() for requete in requetes)
+        )
 
     def test_filtres_statut_et_site(self):
         reponse = self.client_autorise.get("/prets/", {"statut": "en_retard"})
@@ -416,8 +636,18 @@ class PretsVuesTest(TestCase):
     def test_pages_vides(self):
         Pret.objects.all().delete()
         reponse = self.client_autorise.get("/prets/")
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 0, "nb_adherents": 0, "retard_max_jours": 0},
+        )
         self.assertContains(reponse, "Aucun prêt en cours")
+        self.assertContains(reponse, "Aucun prêt en retard")
+        self.assertContains(reponse, "Tous les prêts en cours sont dans les délais.")
         reponse = self.client_autorise.get("/prets/retards/")
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 0, "nb_adherents": 0, "retard_max_jours": 0},
+        )
         self.assertContains(reponse, "Aucun prêt en retard")
 
     def test_navigation_avec_prets_seul(self):

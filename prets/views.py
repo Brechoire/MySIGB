@@ -15,14 +15,32 @@ from .services import (
     historique_adherent,
     lire_recherche,
     prets_en_cours_adherent,
+    site_impose_pour,
+    statistiques_retards,
 )
 
 
 def _liste_prets(request, *, retard_impose: bool):
-    recherche = lire_recherche(request)
+    site_impose_id = (
+        site_impose_pour(request.user) if retard_impose else None
+    )
+    recherche = lire_recherche(request, site_impose=site_impose_id)
     page = Paginator(
         filtrer_prets(recherche, retard_impose=retard_impose), PAR_PAGE
     ).get_page(request.GET.get("page"))
+    stats_retards = (
+        statistiques_retards(site_id=site_impose_id)
+        if retard_impose
+        else None
+    )
+    site_impose = next(
+        (
+            site
+            for site in recherche.sites
+            if site.pk == site_impose_id
+        ),
+        None,
+    )
     return render(
         request,
         "prets/liste.html",
@@ -38,6 +56,8 @@ def _liste_prets(request, *, retard_impose: bool):
                 retard_impose=retard_impose
             ),
             "compteurs": compteurs_prets(),
+            "stats_retards": stats_retards,
+            "site_impose": site_impose,
             "mode_retard": retard_impose,
         },
     )

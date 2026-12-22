@@ -5,6 +5,7 @@
 @source "../../acces/templates";
 @source "../../accounts/templates";
 @source "../../adherents/templates";
+@source "../../prets/templates";
 @source "../../catalogue/templates";
 @source "../../changelog/templates";
 @source "../../home/templates";
