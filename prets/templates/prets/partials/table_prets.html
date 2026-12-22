@@ -4,13 +4,17 @@
         <thead>
             <tr>
                 {% if not masquer_adherent %}
-                <th scope="col">Adhérent</th>
+                {% include "prets/partials/entete_colonne.html" with libelle="Adhérent" lien=liens_tri.adherent %}
                 {% endif %}
-                <th scope="col">Document</th>
-                <th scope="col">Exemplaire</th>
-                <th scope="col">Prêté le</th>
-                <th scope="col">Retour prévu</th>
-                <th scope="col">{% if mode_retard %}Retard{% else %}Statut{% endif %}</th>
+                {% include "prets/partials/entete_colonne.html" with libelle="Document" lien=liens_tri.titre %}
+                {% include "prets/partials/entete_colonne.html" with libelle="Exemplaire" lien=liens_tri.exemplaire %}
+                {% include "prets/partials/entete_colonne.html" with libelle="Prêté le" lien=liens_tri.date_pret %}
+                {% include "prets/partials/entete_colonne.html" with libelle="Retour prévu" lien=liens_tri.echeance %}
+                {% if mode_retard %}
+                {% include "prets/partials/entete_colonne.html" with libelle="Retard" lien=liens_tri.retard %}
+                {% else %}
+                {% include "prets/partials/entete_colonne.html" with libelle="Statut" %}
+                {% endif %}
             </tr>
         </thead>
         <tbody>

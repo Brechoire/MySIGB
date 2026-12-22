@@ -32,8 +32,8 @@
             </div>
         </dl>
         <p class="mt-3 max-w-prose text-sm text-gray-700">
-            {% if site_impose %}
-            Chiffres sur les prêts en cours importés depuis PMB pour la localisation {{ site_impose }}, indépendamment des critères de recherche.
+            {% if q or site_filtre or site_impose %}
+            Chiffres pour les critères actuels : ils portent sur les prêts correspondant à la recherche et à la localisation affichées ci-dessous.
             {% else %}
             Chiffres globaux sur l’ensemble des prêts en cours importés depuis PMB (tous sites), indépendamment des critères de recherche.
             {% endif %}
@@ -52,7 +52,7 @@
         {% endif %}
 
         <form method="get" action="{% if mode_retard %}{% url 'prets:retards' %}{% else %}{% url 'prets:index' %}{% endif %}" role="search" aria-label="Rechercher et filtrer les prêts" class="mt-5 rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-6">
-            <div class="grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-4">
+            <div class="grid gap-x-5 gap-y-4 {% if mode_retard %}md:grid-cols-3{% else %}md:grid-cols-2 xl:grid-cols-4{% endif %}">
                 <div class="min-w-0 md:col-span-2">
                     <label for="q">Rechercher</label>
                     <input type="search" id="q" name="q" value="{{ q }}" placeholder="Adhérent, titre, code-barres ou cote…" aria-describedby="recherche-aide" class="mt-2 min-h-12">
@@ -85,15 +85,6 @@
                     </select>
                 </div>
                 {% endif %}
-                <div class="min-w-0">
-                    <label for="tri">Trier par</label>
-                    <select id="tri" name="tri" class="mt-2 min-h-12 rounded-lg">
-                        <option value="echeance"{% if tri == "echeance" %} selected{% endif %}>{% if mode_retard %}Retard le plus long{% else %}Échéance la plus proche{% endif %}</option>
-                        <option value="adherent"{% if tri == "adherent" %} selected{% endif %}>Adhérent</option>
-                        <option value="titre"{% if tri == "titre" %} selected{% endif %}>Titre du document</option>
-                        <option value="date_pret"{% if tri == "date_pret" %} selected{% endif %}>Date du prêt (récent d’abord)</option>
-                    </select>
-                </div>
             </div>
             <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <button type="submit" class="min-h-12 w-full justify-center gap-2 px-5 sm:w-auto">
@@ -102,8 +93,8 @@
                     </svg>
                     Rechercher
                 </button>
-                {% if q or nb_filtres_actifs or tri != "echeance" %}
-                <a href="{% querystring q=None site=None statut=None tri=None page=None %}" class="inline-flex min-h-11 items-center text-base font-medium">Réinitialiser les critères</a>
+                {% if q or nb_filtres_actifs or tri != "echeance" or sens != "asc" %}
+                <a href="{% querystring q=None site=None statut=None tri=None sens=None page=None %}" class="inline-flex min-h-11 items-center text-base font-medium">Réinitialiser les critères</a>
                 {% endif %}
             </div>
         </form>
@@ -116,9 +107,9 @@
             </h2>
             <p class="mt-1 text-base text-gray-700">
                 {% if mode_retard %}
-                Classés par retard le plus long en premier (échéance la plus ancienne), avec les critères actifs.
+                Prêts en retard correspondant aux critères actifs. Cliquez sur un en-tête de colonne pour trier par ordre croissant ou décroissant.
                 {% else %}
-                Recherche et filtres dans les prêts en cours importés depuis PMB.
+                Recherche et filtres dans les prêts en cours importés depuis PMB. Cliquez sur un en-tête de colonne pour trier par ordre croissant ou décroissant.
                 {% endif %}
             </p>
         </div>
@@ -136,7 +127,7 @@
             <p class="px-4 py-2 text-sm text-gray-600 xl:hidden">
                 Faites défiler le tableau horizontalement pour voir toutes les colonnes.
             </p>
-            {% include "prets/partials/table_prets.html" with prets=page.object_list %}
+            {% include "prets/partials/table_prets.html" with prets=page.object_list triable=True %}
         </div>
 
         {% include "partials/pagination.html" %}
@@ -154,7 +145,7 @@
                 Les prêts en cours importés depuis PMB apparaîtront ici.
                 {% endif %}
             </p>
-            {% if q or nb_filtres_actifs or tri != "echeance" %}
+            {% if q or nb_filtres_actifs or tri != "echeance" or sens != "asc" %}
             <a href="{% if mode_retard %}{% url 'prets:retards' %}{% else %}{% url 'prets:index' %}{% endif %}" class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-xs transition hover:bg-blue-800">
                 Réinitialiser tous les critères
             </a>
