@@ -39,7 +39,7 @@
             {% endif %}
         </p>
         {% else %}
-        <dl class="mt-5 grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+        <dl class="mt-5 grid max-w-4xl grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="rounded-xl border border-blue-200 bg-white px-4 py-3">
                 <dt class="text-sm font-medium text-gray-600">Prêts en cours</dt>
                 <dd class="mt-1 text-2xl font-bold text-gray-950">{{ compteurs.total }}</dd>
@@ -47,6 +47,10 @@
             <div class="rounded-xl border border-blue-200 bg-white px-4 py-3">
                 <dt class="text-sm font-medium text-gray-600">Dont en retard</dt>
                 <dd class="mt-1 text-2xl font-bold {% if compteurs.en_retard %}text-red-800{% else %}text-gray-950{% endif %}">{{ compteurs.en_retard }}</dd>
+            </div>
+            <div class="rounded-xl border border-blue-200 bg-white px-4 py-3">
+                <dt class="text-sm font-medium text-gray-600">Taux de retard</dt>
+                <dd class="mt-1 text-2xl font-bold {% if compteurs.en_retard %}text-red-800{% else %}text-gray-950{% endif %}">{{ compteurs.taux_retard|floatformat:"-1" }} %</dd>
             </div>
         </dl>
         {% endif %}

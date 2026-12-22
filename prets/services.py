@@ -247,14 +247,17 @@ def filtrer_prets(
     return prets.order_by(*TRIS[recherche.tri][recherche.sens])
 
 
-def compteurs_prets(aujourdhui=None) -> dict[str, int]:
+def compteurs_prets(aujourdhui=None) -> dict[str, int | float]:
     """Compteurs globaux affichés en tête des pages de prêts."""
     aujourdhui = aujourdhui or timezone.localdate()
+    total = Pret.objects.count()
+    en_retard = Pret.objects.filter(
+        date_retour_prevue__lt=aujourdhui
+    ).count()
     return {
-        "total": Pret.objects.count(),
-        "en_retard": Pret.objects.filter(
-            date_retour_prevue__lt=aujourdhui
-        ).count(),
+        "total": total,
+        "en_retard": en_retard,
+        "taux_retard": round(en_retard * 100 / total, 1) if total else 0.0,
     }
 
 

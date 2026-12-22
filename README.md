@@ -112,7 +112,9 @@ se fait avec `import_pmb_adherents` (simulation par défaut, `--apply` pour
 ## Prêts
 
 `/prets/` présente les prêts en cours (recherche, filtres par statut et site,
-tri, pagination), `/prets/retards/` les retards et
+tri, pagination) ainsi que trois compteurs globaux : prêts en cours, dont en
+retard, et taux de retard (pourcentage de prêts en retard parmi les prêts en
+cours). `/prets/retards/` présente les retards et
 `/prets/adherents/<empr_id>/` les prêts en cours et l'historique paginé d'un
 adhérent. L'ensemble est accordé par la page « Prêts (encours, retards et
 historique) » dans les groupes ; sans ce droit, la liste des adhérents masque

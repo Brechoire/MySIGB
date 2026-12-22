@@ -204,7 +204,7 @@ class PretsVuesTest(TestCase):
         self.assertIsNone(reponse.context["page"])
         self.assertFalse(reponse.context["recherche_effectuee"])
         self.assertEqual(
-            reponse.context["compteurs"], {"total": 4, "en_retard": 1}
+            reponse.context["compteurs"], {"total": 4, "en_retard": 1, "taux_retard": 25.0}
         )
         self.assertContains(reponse, "Commencez par une recherche")
         self.assertContains(
@@ -233,7 +233,7 @@ class PretsVuesTest(TestCase):
     def test_index_liste_les_prets_en_cours_et_compteurs(self):
         reponse = self.client_autorise.get("/prets/", {"q": ""})
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1})
+        self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1, "taux_retard": 25.0})
         self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
         self.assertContains(reponse, "Prêts en cours")
         self.assertContains(reponse, "Marie")
@@ -253,6 +253,16 @@ class PretsVuesTest(TestCase):
         self.assertContains(reponse, '<th scope="col">Statut</th>')
         # Le bulletin est rattaché à sa notice (titre du périodique).
         self.assertContains(reponse, "Physique quantique")
+
+    def test_taux_retard_affiche_dans_les_compteurs(self):
+        reponse = self.client_autorise.get("/prets/")
+        self.assertEqual(reponse.context["compteurs"]["taux_retard"], 25.0)
+        self.assertContains(reponse, "Taux de retard")
+        self.assertContains(reponse, "25 %")
+        self.pret_jour.delete()
+        reponse = self.client_autorise.get("/prets/")
+        self.assertEqual(reponse.context["compteurs"]["taux_retard"], 33.3)
+        self.assertContains(reponse, "33,3 %")
 
     def test_retards_sans_recherche_liste_masquee(self):
         reponse = self.client_autorise.get("/prets/retards/")
@@ -285,7 +295,7 @@ class PretsVuesTest(TestCase):
         reponse = self.client_autorise.get("/prets/retards/", {"q": ""})
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(self._ids(reponse), [101])
-        self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1})
+        self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1, "taux_retard": 25.0})
         self.assertEqual(
             reponse.context["stats_retards"],
             {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3},
@@ -832,6 +842,11 @@ class PretsVuesTest(TestCase):
         reponse = self.client_autorise.get("/prets/")
         self.assertIsNone(reponse.context["page"])
         self.assertContains(reponse, "Commencez par une recherche")
+        self.assertEqual(
+            reponse.context["compteurs"],
+            {"total": 0, "en_retard": 0, "taux_retard": 0.0},
+        )
+        self.assertContains(reponse, "0 %")
         self.assertEqual(
             reponse.context["widget_retards"],
             {"nb_retards": 0, "nb_adherents": 0, "retard_max_jours": 0},
