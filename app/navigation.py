@@ -218,6 +218,7 @@ MODULES = (
             "home:administration",
             "identite:personnalisation",
             "accounts_admin:localisations",
+            "prets_admin:parametres",
         ),
         "apps": ("admin", "identite", "acces"),
         "superuser_only": True,
@@ -252,6 +253,12 @@ MODULES = (
                         "label": "Localisations des comptes",
                         "url_name": "accounts_admin:localisations",
                         "views": ("accounts_admin:localisations",),
+                        "superuser_only": True,
+                    },
+                    {
+                        "label": "Paramètres des retards",
+                        "url_name": "prets_admin:parametres",
+                        "views": ("prets_admin:parametres",),
                         "superuser_only": True,
                     },
                     {

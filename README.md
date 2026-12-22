@@ -129,7 +129,12 @@ de cette localisation ; les superusers et les comptes sans localisation voient
 tous les sites. Sur `/prets/retards/`, les trois indicateurs en tête suivent la
 recherche et la localisation sélectionnées ; dans le tableau, chaque en-tête
 (Adhérent, Document, Exemplaire, Prêté le, Retour prévu, Retard) est cliquable
-pour trier par ordre croissant ou décroissant (`aria-sort`).
+pour trier par ordre croissant ou décroissant (`aria-sort`). Un code couleur
+par ancienneté du retard colore les badges (seuils et palette accessibles AA
+configurables par le superadministrateur dans `/administration/retards/`) ; le
+nombre de jours, l'icône et une légende optionnelle restent toujours affichés,
+la couleur n'étant jamais le seul indicateur. Le code couleur peut être
+désactivé pour revenir au badge rouge standard.
 
 La consultation est en lecture seule : aucun prêt, retour, prolongation,
 réservation ni relance n'est saisi dans MySIGB. Les données proviennent de

@@ -14,4 +14,4 @@ PAGES = (
     },
 )
 
-VUES_EXCLUES = ()
+VUES_EXCLUES = ("prets_admin:parametres",)

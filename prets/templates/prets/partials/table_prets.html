@@ -1,3 +1,7 @@
+{% load prets_ui %}
+{% if parametres_retards and parametres_retards.code_couleur_actif and parametres_retards.afficher_legende %}
+{% include "prets/partials/legende_retards.html" %}
+{% endif %}
 <div class="overflow-x-auto" role="region" aria-label="{% if masquer_adherent %}Prêts en cours de l’adhérent{% elif mode_retard %}Liste des prêts en retard{% else %}Liste des prêts en cours{% endif %}" tabindex="0">
     <table>
         <caption class="sr-only">{% if masquer_adherent %}Prêts en cours de {{ adherent.nom_complet }}{% elif mode_retard %}Liste des prêts en retard{% else %}Liste des prêts en cours{% endif %}</caption>
@@ -63,7 +67,7 @@
                 <td class="whitespace-nowrap align-top">
                     {% if pret.est_en_retard %}
                     {% with jours=pret.jours_retard %}
-                    <span class="badge-pret" data-variante="retard">
+                    <span class="badge-pret" data-variante="retard" data-couleur="{{ jours|couleur_retard:parametres_retards }}">
                         {% include "partials/icone.html" with nom="alerte" classe="size-4 shrink-0" %}
                         <span>En retard de {{ jours }} jour{{ jours|pluralize }}</span>
                     </span>

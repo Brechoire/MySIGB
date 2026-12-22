@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET
 
 from acces.regles import utilisateur_peut_voir_vue
 from catalogue.models import Site
+from prets.models import ParametresRetards
 from prets.services import historique_adherent, prets_en_cours_adherent
 
 from .forms import ModifierAdherentForm
@@ -154,6 +155,7 @@ def detail(request, empr_id: int):
                 ),
                 "derniers_prets": list(historique[:5]),
                 "nb_historique": historique.count(),
+                "parametres_retards": ParametresRetards.charger(),
             }
         )
     else:

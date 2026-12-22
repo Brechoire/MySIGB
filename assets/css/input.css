@@ -667,6 +667,30 @@
     @apply bg-red-50 text-red-800 ring-red-200;
   }
 
+  .badge-pret[data-variante="retard"][data-couleur="jaune"] {
+    @apply bg-amber-50 text-amber-900 ring-amber-300;
+  }
+
+  .badge-pret[data-variante="retard"][data-couleur="orange"] {
+    @apply bg-orange-50 text-orange-900 ring-orange-300;
+  }
+
+  .badge-pret[data-variante="retard"][data-couleur="rouge"] {
+    @apply bg-red-50 text-red-800 ring-red-200;
+  }
+
+  .badge-pret[data-variante="retard"][data-couleur="rose"] {
+    @apply bg-rose-50 text-rose-800 ring-rose-200;
+  }
+
+  .badge-pret[data-variante="retard"][data-couleur="violet"] {
+    @apply bg-violet-50 text-violet-800 ring-violet-200;
+  }
+
+  .badge-pret[data-variante="retard"][data-couleur="gris"] {
+    @apply bg-gray-100 text-gray-800 ring-gray-300;
+  }
+
   .badge-pret[data-variante="a_jour"] {
     @apply bg-emerald-50 text-emerald-800 ring-emerald-200;
   }
