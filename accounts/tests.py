@@ -215,6 +215,38 @@ class ImportPmbUsersTest(TestCase):
         )
         compte.refresh_from_db()
         self.assertEqual(compte.site, site)
+        self.assertFalse(compte.site_defini_manuellement)
+        self.assertIn("existants=1", sortie.getvalue())
+
+    def test_import_ne_remplace_pas_une_localisation_definie_manuellement(self):
+        from accounts.models import Compte
+        from catalogue.models import Site
+
+        site_pmb = Site.objects.create(
+            legacy_idlocation=5, libelle="Médiathèque test"
+        )
+        site_manuel = Site.objects.create(
+            legacy_idlocation=6, libelle="Autre médiathèque"
+        )
+        compte = Compte.objects.create_user(
+            username="existant",
+            legacy_userid=7,
+            site=site_manuel,
+        )
+        self.assertFalse(compte.site_defini_manuellement)
+        # Le compte est marqué manuellement avant l'import.
+        Compte.objects.filter(pk=compte.pk).update(
+            site_defini_manuellement=True
+        )
+        chemin = _ecrire_dump_localisations()
+        sortie = io.StringIO()
+        call_command(
+            "import_pmb_users", f"--source={chemin}", "--apply", stdout=sortie
+        )
+        compte.refresh_from_db()
+        self.assertEqual(compte.site, site_manuel)
+        self.assertTrue(compte.site_defini_manuellement)
+        self.assertNotEqual(compte.site, site_pmb)
         self.assertIn("existants=1", sortie.getvalue())
 
     def test_import_localisations_dry_run_necrit_rien(self):
@@ -580,6 +612,37 @@ class CompteAdminTest(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertContains(reponse, 'name="site"')
         self.assertContains(reponse, site.libelle)
+
+    def test_admin_modification_site_marque_localisation_manuelle(self):
+        from types import SimpleNamespace
+
+        from django.test import RequestFactory
+
+        from accounts.models import Compte
+        from catalogue.models import Site
+
+        site = Site.objects.create(legacy_idlocation=5, libelle="Médiathèque test")
+        admin_user = Compte.objects.create_superuser(
+            username="admin-localisation", password="Admin-Secret123!"
+        )
+        admin_modele = admin.site._registry[Compte]
+        request = RequestFactory().post("/admin/accounts/compte/")
+        request.user = admin_user
+
+        cible = Compte.objects.create_user(username="jdupont", site=site)
+        admin_modele.save_model(
+            request, cible, SimpleNamespace(changed_data=["site"]), change=True
+        )
+        cible.refresh_from_db()
+        self.assertEqual(cible.site, site)
+        self.assertTrue(cible.site_defini_manuellement)
+
+        autre = Compte.objects.create_user(username="jautre", site=site)
+        admin_modele.save_model(
+            request, autre, SimpleNamespace(changed_data=[]), change=True
+        )
+        autre.refresh_from_db()
+        self.assertFalse(autre.site_defini_manuellement)
 
     def test_reinitialisation_admin_force_le_changement(self):
         from accounts.models import Compte

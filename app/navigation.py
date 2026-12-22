@@ -214,7 +214,11 @@ MODULES = (
         "id": "administration",
         "label": "Administration",
         "url_name": "home:administration",
-        "views": ("home:administration", "identite:personnalisation"),
+        "views": (
+            "home:administration",
+            "identite:personnalisation",
+            "accounts_admin:localisations",
+        ),
         "apps": ("admin", "identite", "acces"),
         "superuser_only": True,
         "groupes": (
@@ -242,6 +246,12 @@ MODULES = (
                             "acces:groupe_modifier",
                             "acces:groupe_supprimer",
                         ),
+                        "superuser_only": True,
+                    },
+                    {
+                        "label": "Localisations des comptes",
+                        "url_name": "accounts_admin:localisations",
+                        "views": ("accounts_admin:localisations",),
                         "superuser_only": True,
                     },
                     {

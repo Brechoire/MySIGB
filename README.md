@@ -148,6 +148,18 @@ Pour une release, mettre à jour `VERSION` et aligner la version de
 les URL `http(s)` sont affichées. Le fichier `VERSION` doit être déployé avec
 le code.
 
+## Administration des localisations de comptes
+
+`/administration/localisations-comptes/`, réservé aux superusers, permet de
+relier chaque compte agent (hors superusers, qui voient toujours tous les
+sites) à une localisation ou à « Toutes les localisations (aucune) ». Le
+formulaire liste les comptes avec leurs groupes en lecture seule, un choix de
+localisation par compte et un enregistrement global atomique ; seuls les
+comptes modifiés sont mis à jour et marqués comme définis manuellement, ce qui
+empêche `import_pmb_users` de réécrire ensuite leur localisation. La page est
+accessible RGAA/WCAG AA et responsive (une ligne par compte, empilée sur
+mobile).
+
 ## Personnalisation du réseau
 
 L'identité du réseau (nom, accroche, description, logo) est modifiable depuis
@@ -179,7 +191,7 @@ réglages GitHub.
 - `app/` : configuration Django (settings, urls, navigation)
 - `acces/` : groupes, permissions de pages et page superuser `/administration/groupes/`
 - `home/` : page d'accueil (`/`) et accueil administration (`/administration/`)
-- `accounts/` : connexion et comptes agents
+- `accounts/` : connexion, comptes agents et localisations (`/administration/localisations-comptes/`)
 - `catalogue/` : consultation du catalogue
 - `adherents/` : consultation des adhérents (données personnelles, accès par groupe)
 - `prets/` : prêts en cours, retards et historique par adhérent (lecture seule, accès par groupe)

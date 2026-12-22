@@ -24,15 +24,20 @@ class CompteAdmin(UserAdmin):
     """Gestion des comptes de connexion (création, réinitialisation)."""
 
     fieldsets = UserAdmin.fieldsets + (
-        ("Localisation", {"fields": ("site",)}),
+        ("Localisation", {"fields": ("site", "site_defini_manuellement")}),
         (
             "Reprise PMB",
             {"fields": ("legacy_userid", "legacy_rights", "langue", "force_password_change")},
         ),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("Localisation", {"fields": ("site",)}),
+        ("Localisation", {"fields": ("site", "site_defini_manuellement")}),
     )
-    list_display = UserAdmin.list_display + ("site",)
+    list_display = UserAdmin.list_display + ("site", "site_defini_manuellement")
     list_select_related = ("site",)
     inlines = [PreferencesInline]
+
+    def save_model(self, request, obj, form, change):
+        if "site" in form.changed_data:
+            obj.site_defini_manuellement = True
+        super().save_model(request, obj, form, change)

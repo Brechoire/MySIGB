@@ -62,6 +62,14 @@ class Compte(AbstractUser):
             "Vide : toutes les localisations."
         ),
     )
+    site_defini_manuellement = models.BooleanField(
+        "localisation définie manuellement",
+        default=False,
+        help_text=(
+            "Coché lorsque la localisation est choisie dans l'administration : "
+            "l'import PMB ne la remplace plus."
+        ),
+    )
     legacy_userid = models.PositiveIntegerField(
         "référence PMB",
         null=True,
