@@ -126,7 +126,10 @@ n'est affiché qu'aux comptes autorisés à consulter les prêts. Pour un compte
 non-superuser rattaché à une localisation (`Compte.site`), le widget et la page
 des retards ne comptent et n'affichent que les prêts dont l'exemplaire relève
 de cette localisation ; les superusers et les comptes sans localisation voient
-tous les sites.
+tous les sites. Sur `/prets/retards/`, les trois indicateurs en tête suivent la
+recherche et la localisation sélectionnées ; dans le tableau, chaque en-tête
+(Adhérent, Document, Exemplaire, Prêté le, Retour prévu, Retard) est cliquable
+pour trier par ordre croissant ou décroissant (`aria-sort`).
 
 La consultation est en lecture seule : aucun prêt, retour, prolongation,
 réservation ni relance n'est saisi dans MySIGB. Les données proviennent de

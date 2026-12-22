@@ -10,13 +10,14 @@ from adherents.models import Adherent
 from .services import (
     PAR_PAGE,
     STATUTS,
+    chiffres_retards,
     compteurs_prets,
     filtrer_prets,
     historique_adherent,
+    liens_tri,
     lire_recherche,
     prets_en_cours_adherent,
     site_impose_pour,
-    statistiques_retards,
 )
 
 
@@ -25,14 +26,9 @@ def _liste_prets(request, *, retard_impose: bool):
         site_impose_pour(request.user) if retard_impose else None
     )
     recherche = lire_recherche(request, site_impose=site_impose_id)
-    page = Paginator(
-        filtrer_prets(recherche, retard_impose=retard_impose), PAR_PAGE
-    ).get_page(request.GET.get("page"))
-    stats_retards = (
-        statistiques_retards(site_id=site_impose_id)
-        if retard_impose
-        else None
-    )
+    prets = filtrer_prets(recherche, retard_impose=retard_impose)
+    page = Paginator(prets, PAR_PAGE).get_page(request.GET.get("page"))
+    stats_retards = chiffres_retards(prets) if retard_impose else None
     site_impose = next(
         (
             site
@@ -51,6 +47,8 @@ def _liste_prets(request, *, retard_impose: bool):
             "site_filtre": recherche.site,
             "sites": recherche.sites,
             "tri": recherche.tri,
+            "sens": recherche.sens,
+            "liens_tri": liens_tri(recherche),
             "statuts": STATUTS,
             "nb_filtres_actifs": recherche.nb_filtres_actifs(
                 retard_impose=retard_impose

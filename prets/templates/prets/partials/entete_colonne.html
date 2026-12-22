@@ -1,0 +1,26 @@
+{# En-tête de colonne triable : lien croissant/décroissant avec aria-sort. #}
+{% if triable and lien %}
+<th scope="col" class="relative" aria-sort="{{ lien.aria_sort }}">
+    <a href="{% querystring tri=lien.cle sens=lien.sens_suivant page=None %}" class="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-gray-900 no-underline hover:underline">
+        {{ libelle }}
+        {% if lien.actif %}
+        <svg class="size-4 shrink-0 text-blue-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="{% if lien.sens == 'asc' %}M12 19.5v-15m0 0-6 6m6-6 6 6{% else %}M12 4.5v15m0 0 6-6m-6 6-6-6{% endif %}" />
+        </svg>
+        {% else %}
+        <svg class="size-4 shrink-0 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" />
+        </svg>
+        {% endif %}
+        <span class="sr-only">
+            {% if lien.actif %}
+            , trié par ordre {% if lien.sens == "asc" %}croissant{% else %}décroissant{% endif %}. Cliquer pour inverser l’ordre.
+            {% else %}
+            , trier par ordre {% if lien.sens_suivant == "asc" %}croissant{% else %}décroissant{% endif %}.
+            {% endif %}
+        </span>
+    </a>
+</th>
+{% else %}
+<th scope="col">{{ libelle }}</th>
+{% endif %}

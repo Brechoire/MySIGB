@@ -1,5 +1,8 @@
 """Tests des prêts : modèles, vues, droits, navigation et admin."""
+import re
 from datetime import date, timedelta
+from html import unescape
+from urllib.parse import parse_qs, urlparse
 
 from django.contrib import admin as django_admin
 from django.db import connection
@@ -209,7 +212,11 @@ class PretsVuesTest(TestCase):
         self.assertContains(reponse, "À jour")
         self.assertContains(reponse, "Échéance inconnue")
         self.assertContains(reponse, "En retard de 1 jour", count=0)
-        self.assertContains(reponse, "Échéance la plus proche")
+        self.assertEqual(reponse.context["tri"], "echeance")
+        self.assertEqual(reponse.context["sens"], "asc")
+        self.assertContains(reponse, "Cliquez sur un en-tête de colonne")
+        self.assertContains(reponse, 'aria-sort="ascending"', count=1)
+        self.assertContains(reponse, "trier par ordre croissant")
         self.assertContains(reponse, '<th scope="col">Statut</th>')
         # Le bulletin est rattaché à sa notice (titre du périodique).
         self.assertContains(reponse, "Physique quantique")
@@ -229,8 +236,9 @@ class PretsVuesTest(TestCase):
         self.assertContains(reponse, "Adhérents concernés")
         self.assertContains(reponse, "Retard le plus long")
         self.assertContains(reponse, "Chiffres globaux")
-        self.assertContains(reponse, "Retard le plus long</option>")
-        self.assertContains(reponse, '<th scope="col">Retard</th>')
+        self.assertContains(reponse, 'aria-sort="ascending"', count=1)
+        self.assertContains(reponse, "tri=retard")
+        self.assertContains(reponse, "trier par ordre croissant")
         self.assertContains(reponse, 'aria-label="Liste des prêts en retard"')
         self.assertNotContains(reponse, "Physique quantique")
         self.assertNotContains(reponse, "Échéance inconnue")
@@ -341,16 +349,21 @@ class PretsVuesTest(TestCase):
         self.assertEqual(reponse.context["site_filtre"], self.site_a.pk)
         reponse = client.get("/prets/retards/", {"q": "Martin"})
         self.assertEqual(self._ids(reponse), [])
-        self.assertEqual(reponse.context["stats_retards"]["nb_retards"], 1)
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 0, "nb_adherents": 0, "retard_max_jours": 0},
+        )
+        self.assertContains(reponse, "Chiffres pour les critères actuels")
+        self.assertEqual(reponse.context["widget_retards"]["nb_retards"], 1)
 
         # Le widget des autres pages du module est limité au site du compte.
         reponse = client.get("/prets/")
-        self.assertEqual(reponse.context["stats_retards"]["nb_retards"], 1)
+        self.assertEqual(reponse.context["widget_retards"]["nb_retards"], 1)
         self.assertContains(reponse, "Localisation du compte", count=2)
         self.assertNotContains(reponse, "Tous sites")
         reponse = client.get("/adherents/")
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual(reponse.context["stats_retards"]["nb_retards"], 1)
+        self.assertEqual(reponse.context["widget_retards"]["nb_retards"], 1)
         self.assertContains(reponse, "Localisation du compte", count=2)
 
     def test_retards_tous_sites_sans_localisation_ou_superuser(self):
@@ -369,6 +382,26 @@ class PretsVuesTest(TestCase):
         self.assertContains(reponse, "Tous sites", count=2)
         self.assertContains(reponse, "Toutes les localisations")
 
+        # Superadmin : les statistiques suivent la localisation choisie.
+        reponse = client.get(
+            "/prets/retards/", {"site": self.site_a.pk}
+        )
+        self.assertEqual(self._ids(reponse), [101])
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3},
+        )
+        self.assertContains(reponse, "Chiffres pour les critères actuels")
+        self.assertEqual(
+            reponse.context["widget_retards"]["nb_retards"], 2
+        )
+        reponse = client.get("/prets/retards/", {"q": "Paul"})
+        self.assertEqual(self._ids(reponse), [106])
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 8},
+        )
+
         root = _client(
             acces=(),
             username="root-site-a",
@@ -382,12 +415,20 @@ class PretsVuesTest(TestCase):
         self.assertIsNone(reponse.context["site_impose"])
         self.assertContains(reponse, "Chiffres globaux")
         self.assertContains(reponse, "Tous sites", count=2)
+        reponse = root.get(
+            "/prets/retards/", {"site": self.site_a.pk}
+        )
+        self.assertEqual(self._ids(reponse), [101])
+        self.assertEqual(
+            reponse.context["stats_retards"],
+            {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3},
+        )
 
     def test_widget_retards_visible_dans_circulation(self):
         attendu = {"nb_retards": 1, "nb_adherents": 1, "retard_max_jours": 3}
         reponse = self.client_autorise.get("/prets/")
         self.assertEqual(reponse.status_code, 200)
-        self.assertEqual(reponse.context["stats_retards"], attendu)
+        self.assertEqual(reponse.context["widget_retards"], attendu)
         self.assertContains(reponse, 'aria-label="Retards en cours"', count=2)
         self.assertContains(reponse, "Adhérents concernés")
         self.assertContains(reponse, "Retard le plus long")
@@ -405,7 +446,9 @@ class PretsVuesTest(TestCase):
             with self.subTest(url=url):
                 reponse = client.get(url)
                 self.assertEqual(reponse.status_code, 200)
-                self.assertEqual(reponse.context["stats_retards"], attendu)
+                self.assertEqual(reponse.context["widget_retards"], attendu)
+                if url == "/prets/retards/":
+                    self.assertEqual(reponse.context["stats_retards"], attendu)
                 self.assertContains(
                     reponse, 'aria-label="Retards en cours"', count=2
                 )
@@ -421,7 +464,7 @@ class PretsVuesTest(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertNotContains(reponse, 'aria-label="Retards en cours"')
         self.assertNotContains(reponse, 'href="/prets/retards/"')
-        self.assertNotIn("stats_retards", reponse.context)
+        self.assertNotIn("widget_retards", reponse.context)
         self.assertFalse(
             any("prets_pret" in requete["sql"].lower() for requete in requetes)
         )
@@ -436,7 +479,7 @@ class PretsVuesTest(TestCase):
         self.assertEqual(reponse.status_code, 200)
         self.assertNotContains(reponse, 'aria-label="Retards en cours"')
         self.assertNotContains(reponse, 'href="/prets/retards/"')
-        self.assertNotIn("stats_retards", reponse.context)
+        self.assertNotIn("widget_retards", reponse.context)
         self.assertFalse(
             any("prets_pret" in requete["sql"].lower() for requete in requetes)
         )
@@ -485,13 +528,104 @@ class PretsVuesTest(TestCase):
     def test_tris(self):
         reponse = self.client_autorise.get("/prets/", {"tri": "adherent"})
         self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
+        reponse = self.client_autorise.get(
+            "/prets/", {"tri": "adherent", "sens": "desc"}
+        )
+        self.assertEqual(self._ids(reponse), [104, 102, 103, 101])
         reponse = self.client_autorise.get("/prets/", {"tri": "date_pret"})
+        self.assertEqual(reponse.context["sens"], "desc")
         self.assertEqual(self._ids(reponse), [102, 104, 103, 101])
+        reponse = self.client_autorise.get(
+            "/prets/", {"tri": "date_pret", "sens": "asc"}
+        )
+        self.assertEqual(self._ids(reponse), [101, 103, 104, 102])
         reponse = self.client_autorise.get("/prets/", {"tri": "titre"})
         self.assertEqual(self._ids(reponse), [101, 104, 102, 103])
+        reponse = self.client_autorise.get(
+            "/prets/", {"tri": "titre", "sens": "desc"}
+        )
+        self.assertEqual(self._ids(reponse), [103, 102, 104, 101])
+        reponse = self.client_autorise.get("/prets/", {"tri": "exemplaire"})
+        self.assertEqual(self._ids(reponse), [103, 102, 101, 104])
+        reponse = self.client_autorise.get(
+            "/prets/", {"tri": "exemplaire", "sens": "desc"}
+        )
+        self.assertEqual(self._ids(reponse), [104, 101, 102, 103])
+        reponse = self.client_autorise.get(
+            "/prets/", {"tri": "echeance", "sens": "desc"}
+        )
+        self.assertEqual(self._ids(reponse), [102, 103, 101, 104])
         reponse = self.client_autorise.get("/prets/", {"tri": "inconnu"})
         self.assertEqual(reponse.context["tri"], "echeance")
+        self.assertEqual(reponse.context["sens"], "asc")
         self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
+        reponse = self.client_autorise.get(
+            "/prets/", {"tri": "adherent", "sens": "invalide"}
+        )
+        self.assertEqual(reponse.context["sens"], "asc")
+
+    def test_tri_retard_croissant_decroissant(self):
+        for idexpl, jours in ((106, 1), (107, 10)):
+            Pret.objects.create(
+                legacy_idexpl=idexpl,
+                legacy_idempr=11,
+                adherent=self.paul,
+                date_pret=self.maintenant - timedelta(days=20),
+                date_retour_prevue=self.aujourdhui - timedelta(days=jours),
+            )
+        reponse = self.client_autorise.get(
+            "/prets/retards/", {"tri": "retard", "sens": "asc"}
+        )
+        self.assertEqual(self._ids(reponse), [106, 101, 107])
+        self.assertEqual(reponse.context["tri"], "retard")
+        self.assertEqual(reponse.context["sens"], "asc")
+        self.assertContains(reponse, 'aria-sort="ascending"', count=1)
+        reponse = self.client_autorise.get(
+            "/prets/retards/", {"tri": "retard", "sens": "desc"}
+        )
+        self.assertEqual(self._ids(reponse), [107, 101, 106])
+        self.assertContains(reponse, 'aria-sort="descending"', count=1)
+
+    def test_entetes_triables_et_liens(self):
+        reponse = self.client_autorise.get(
+            "/prets/",
+            {"q": "Martin", "site": self.site_b.pk, "tri": "adherent", "sens": "asc"},
+        )
+        self.assertEqual(reponse.status_code, 200)
+        html = reponse.content.decode()
+        liens = [
+            unescape(href)
+            for href in re.findall(r'href="([^"]*tri=adherent[^"]*)"', html)
+        ]
+        self.assertTrue(liens)
+        lien = urlparse(liens[0])
+        params = parse_qs(lien.query)
+        self.assertEqual(params["q"], ["Martin"])
+        self.assertEqual(params["site"], [str(self.site_b.pk)])
+        self.assertEqual(params["tri"], ["adherent"])
+        self.assertEqual(params["sens"], ["desc"])
+        self.assertNotIn("page", params)
+        self.assertEqual(len(liens), 1)
+        self.assertContains(reponse, 'aria-sort="ascending"', count=1)
+        self.assertContains(reponse, 'aria-sort="none"', count=4)
+        self.assertContains(reponse, "trié par ordre croissant")
+        reponse = self.client_autorise.get(
+            "/prets/retards/", {"tri": "retard", "sens": "desc"}
+        )
+        html = reponse.content.decode()
+        liens = [
+            unescape(href)
+            for href in re.findall(r'href="([^"]*tri=retard[^"]*)"', html)
+        ]
+        self.assertEqual(len(liens), 1)
+        params = parse_qs(urlparse(liens[0]).query)
+        self.assertEqual(params["sens"], ["asc"])
+        self.assertContains(reponse, 'aria-sort="descending"', count=1)
+        self.assertContains(reponse, 'aria-sort="none"', count=5)
+        # Les en-têtes ne sont pas triables sur l'historique d'un adhérent.
+        reponse = self.client_autorise.get("/prets/adherents/10/")
+        self.assertNotContains(reponse, "tri=adherent")
+        self.assertNotContains(reponse, 'aria-sort=')
 
     def test_pagination(self):
         for index in range(20):
@@ -637,9 +771,10 @@ class PretsVuesTest(TestCase):
         Pret.objects.all().delete()
         reponse = self.client_autorise.get("/prets/")
         self.assertEqual(
-            reponse.context["stats_retards"],
+            reponse.context["widget_retards"],
             {"nb_retards": 0, "nb_adherents": 0, "retard_max_jours": 0},
         )
+        self.assertIsNone(reponse.context["stats_retards"])
         self.assertContains(reponse, "Aucun prêt en cours")
         self.assertContains(reponse, "Aucun prêt en retard")
         self.assertContains(reponse, "Tous les prêts en cours sont dans les délais.")

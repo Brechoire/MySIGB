@@ -20,23 +20,85 @@ STATUTS = {
 }
 
 TRIS = {
-    "echeance": (
-        F("date_retour_prevue").asc(nulls_last=True),
-        "date_pret",
-        "legacy_idexpl",
-    ),
-    "adherent": ("adherent__nom", "adherent__prenom", "legacy_idexpl"),
-    "titre": (
-        Coalesce(
-            "exemplaire__notice__titre",
-            "exemplaire__bulletin__notice__titre",
-            "exemplaire__bulletin__titre",
-            Value(""),
+    "echeance": {
+        "asc": (
+            F("date_retour_prevue").asc(nulls_last=True),
+            "date_pret",
+            "legacy_idexpl",
         ),
-        "legacy_idexpl",
-    ),
-    "date_pret": (F("date_pret").desc(nulls_last=True), "legacy_idexpl"),
+        "desc": (
+            F("date_retour_prevue").desc(nulls_last=True),
+            "-date_pret",
+            "-legacy_idexpl",
+        ),
+    },
+    "adherent": {
+        "asc": ("adherent__nom", "adherent__prenom", "legacy_idexpl"),
+        "desc": ("-adherent__nom", "-adherent__prenom", "-legacy_idexpl"),
+    },
+    "titre": {
+        "asc": (
+            Coalesce(
+                "exemplaire__notice__titre",
+                "exemplaire__bulletin__notice__titre",
+                "exemplaire__bulletin__titre",
+                Value(""),
+            ),
+            "legacy_idexpl",
+        ),
+        "desc": (
+            Coalesce(
+                "exemplaire__notice__titre",
+                "exemplaire__bulletin__notice__titre",
+                "exemplaire__bulletin__titre",
+                Value(""),
+            ).desc(),
+            "-legacy_idexpl",
+        ),
+    },
+    "exemplaire": {
+        "asc": (
+            F("exemplaire__cote").asc(nulls_last=True),
+            F("exemplaire__code_barres").asc(nulls_last=True),
+            "legacy_idexpl",
+        ),
+        "desc": (
+            F("exemplaire__cote").desc(nulls_last=True),
+            F("exemplaire__code_barres").desc(nulls_last=True),
+            "-legacy_idexpl",
+        ),
+    },
+    "date_pret": {
+        "asc": (F("date_pret").asc(nulls_last=True), "legacy_idexpl"),
+        "desc": (F("date_pret").desc(nulls_last=True), "-legacy_idexpl"),
+    },
+    # Le retard croît quand la date de retour prévue diminue.
+    "retard": {
+        "asc": (F("date_retour_prevue").desc(nulls_last=True), "legacy_idexpl"),
+        "desc": (
+            F("date_retour_prevue").asc(nulls_last=True),
+            "-legacy_idexpl",
+        ),
+    },
 }
+
+SENS_DEFAUT = {
+    "echeance": "asc",
+    "adherent": "asc",
+    "titre": "asc",
+    "exemplaire": "asc",
+    "date_pret": "desc",
+    "retard": "asc",
+}
+
+COLONNES_TRI = (
+    "adherent",
+    "titre",
+    "exemplaire",
+    "date_pret",
+    "echeance",
+    "retard",
+)
 
 
 def _identifiant_valide(valeur, identifiants):
@@ -55,6 +117,7 @@ class RecherchePrets:
     statut: str
     site: int | None
     tri: str
+    sens: str
     sites: list[Site]
     site_impose: int | None = None
 
@@ -98,14 +161,42 @@ def lire_recherche(
     tri = request.GET.get("tri", "echeance")
     if tri not in TRIS:
         tri = "echeance"
+    sens = request.GET.get("sens", SENS_DEFAUT[tri])
+    if sens not in ("asc", "desc"):
+        sens = SENS_DEFAUT[tri]
     return RecherchePrets(
         q=q,
         statut=statut,
         site=site,
         tri=tri,
+        sens=sens,
         sites=sites,
         site_impose=site_impose,
     )
+
+
+def liens_tri(recherche: RecherchePrets) -> dict[str, dict]:
+    """État et cible de chaque en-tête de colonne triable."""
+    liens = {}
+    for cle in COLONNES_TRI:
+        actif = recherche.tri == cle
+        sens_suivant = (
+            ("desc" if recherche.sens == "asc" else "asc")
+            if actif
+            else SENS_DEFAUT[cle]
+        )
+        liens[cle] = {
+            "cle": cle,
+            "actif": actif,
+            "sens": recherche.sens if actif else "",
+            "sens_suivant": sens_suivant,
+            "aria_sort": (
+                ("ascending" if recherche.sens == "asc" else "descending")
+                if actif
+                else "none"
+            ),
+        }
+    return liens
 
 
 def filtrer_prets(
@@ -140,7 +231,7 @@ def filtrer_prets(
         )
     if recherche.site is not None:
         prets = prets.filter(exemplaire__site_id=recherche.site)
-    return prets.order_by(*TRIS[recherche.tri])
+    return prets.order_by(*TRIS[recherche.tri][recherche.sens])
 
 
 def compteurs_prets(aujourdhui=None) -> dict[str, int]:
@@ -154,17 +245,13 @@ def compteurs_prets(aujourdhui=None) -> dict[str, int]:
     }
 
 
-def statistiques_retards(
-    aujourdhui=None, site_id: int | None = None
-) -> dict[str, int]:
-    """Chiffres des prêts en retard, sur tous sites ou pour une localisation.
+def chiffres_retards(prets: QuerySet[Pret], aujourdhui=None) -> dict[str, int]:
+    """Agrège les retards d'un ensemble de prêts déjà filtré.
 
-    Une échéance inconnue ou arrivant aujourd'hui n'est jamais un retard.
+    Une échéance inconnue ou arrivant aujourd'hui n'est jamais un retard :
+    l'appelant fournit les prêts en retard à compter.
     """
     aujourdhui = aujourdhui or timezone.localdate()
-    prets = Pret.objects.filter(date_retour_prevue__lt=aujourdhui)
-    if site_id is not None:
-        prets = prets.filter(exemplaire__site_id=site_id)
     resultats = prets.aggregate(
         nb_retards=Count("id"),
         nb_adherents=Count("legacy_idempr", distinct=True),
@@ -178,6 +265,17 @@ def statistiques_retards(
             (aujourdhui - plus_ancienne).days if plus_ancienne else 0
         ),
     }
+
+
+def statistiques_retards(
+    aujourdhui=None, site_id: int | None = None
+) -> dict[str, int]:
+    """Chiffres des prêts en retard, sur tous sites ou pour une localisation."""
+    aujourdhui = aujourdhui or timezone.localdate()
+    prets = Pret.objects.filter(date_retour_prevue__lt=aujourdhui)
+    if site_id is not None:
+        prets = prets.filter(exemplaire__site_id=site_id)
+    return chiffres_retards(prets, aujourdhui=aujourdhui)
 
 
 def prets_en_cours_adherent(adherent) -> QuerySet[Pret]:
