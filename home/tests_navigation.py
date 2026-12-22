@@ -9,6 +9,7 @@ TOUTES_LES_PAGES = (
     "catalogue_exemplaires",
     "adherents_lecteurs",
     "prets_consultation",
+    "periodiques_circulation",
     "suivi_travaux",
 )
 
@@ -216,6 +217,14 @@ class NavigationModulesTest(TestCase):
         self.assertTrue(groupe["liens"][0]["actif"])
         self.assertEqual(groupe["liens"][1]["url"], "/prets/")
         self.assertEqual(groupe["liens"][2]["url"], "/prets/retards/")
+        periodiques = navigation["sidebar_groupes"][1]
+        self.assertEqual(periodiques["titre"], "Périodiques")
+        self.assertEqual(
+            [lien["label"] for lien in periodiques["liens"]],
+            ["Circulation des périodiques"],
+        )
+        self.assertEqual(periodiques["liens"][0]["url"], "/periodiques/circulation/")
+        self.assertFalse(periodiques["liens"][0]["actif"])
 
     def test_suivi_module_actif_et_sidebar(self):
         reponse = _client(acces=("suivi_travaux",)).get("/suivi/")

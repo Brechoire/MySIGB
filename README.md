@@ -144,6 +144,45 @@ dénormalisées de l'historique ne sont pas importées), après le catalogue et
 les adhérents. Les données affichées sont un instantané du dump importé : à la
 date du jour, un prêt dont l'échéance est passée apparaît en retard.
 
+## Circulation des périodiques
+
+`/periodiques/circulation/` gère la circulation des bulletins de périodiques.
+La page accordable « Circulation des périodiques » (groupe « Périodiques » dans
+les groupes et permissions) ajoute un groupe « Périodiques » dans la sidebar
+du module Circulation. Elle permet de scanner le code-barres d'un exemplaire de
+bulletin, de filtrer par localisation, abonnement actif et périodique, de
+consulter les documents groupés par statut (« À faire circuler », « En cours de
+circulation » avec badge de retard, « Sans retour »), puis d'imprimer les listes
+de circulation, de retourner les bulletins sélectionnés et de supprimer les
+circulations sans retour. Les actions sont validées côté serveur sur la
+sélection complète et s'exécutent dans une transaction : une sélection vide,
+invalide ou hors périmètre est refusée sans écriture. L'impression est une page
+HTML autonome optimisée pour le navigateur (`@media print`), sans dépendance
+PDF.
+
+Comme pour les retards, un superuser ou un compte sans `Compte.site` voit
+toutes les localisations avec le filtre « Localisation » ; un compte
+non-superuser rattaché à un site a cette localisation imposée pour la liste, le
+scan, les filtres, les actions et l'impression (paramètre `site` de l'URL
+ignoré, sélecteur remplacé par « Localisation du compte »). Les destinataires
+affichés sont limités au nom et au prénom, sans coordonnées.
+
+Le socle (`Abonnement`, `ListeCirculation`, `DestinataireCirculation`,
+`ExemplaireCirculation`, `EtapeCirculation`) est inspiré des tables PMB
+`abts_abts`, `serialcirc`, `serialcirc_diff`, `serialcirc_expl` et
+`serialcirc_circ`. En attendant les écrans dédiés de gestion des abonnements et
+du bulletinage, la saisie des abonnements, listes, destinataires et inscriptions
+d'exemplaires se fait dans l'admin Django réservé aux superusers.
+`import_pmb_periodiques` (simulation par défaut, `--apply` pour écrire,
+`--limite`, `--rejets`) importe ces tables de façon idempotente et compte les
+listes virtuelles, groupes et états clôturés ignorés ; seule la purge des
+lignes portant un identifiant PMB disparu de la source est effectuée. Sur le
+dump local du 22/12/2026, ces tables sont vides (aucun abonnement ni suivi) ;
+la page reste vide tant qu'aucun abonnement, destinataire et exemplaire n'est
+enregistré. Hors périmètre : listes virtuelles et alertes e-mail/OPAC, groupes
+de destinataires (« marguerite »), demandes de reproduction ou de réservation,
+modification des statuts d'exemplaires PMB et synchronisation temps réel.
+
 ## Version et dépôt
 
 La version affichée dans le pied de page est lue depuis le fichier `VERSION`
@@ -203,6 +242,7 @@ réglages GitHub.
 - `catalogue/` : consultation du catalogue
 - `adherents/` : consultation des adhérents (données personnelles, accès par groupe)
 - `prets/` : prêts en cours, retards et historique par adhérent (lecture seule, accès par groupe)
+- `periodiques/` : circulation des périodiques (abonnements, listes, destinataires et suivi des bulletins ; accès par groupe)
 - `changelog/` : suivi des travaux (`/suivi/`)
 - `identite/` : identité du réseau et page de personnalisation superuser
 - `.github/` : workflows CI, Dependabot et modèle de PR

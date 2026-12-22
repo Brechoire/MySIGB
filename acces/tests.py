@@ -39,6 +39,7 @@ class RegistreTest(SimpleTestCase):
                 "catalogue_notices",
                 "catalogue_exemplaires",
                 "prets_consultation",
+                "periodiques_circulation",
                 "suivi_travaux",
             ],
         )
@@ -82,6 +83,10 @@ class RegistreTest(SimpleTestCase):
         self.assertEqual(
             prets.vues, ("prets:index", "prets:retards", "prets:adherent")
         )
+        periodiques = par_cle["periodiques_circulation"]
+        self.assertEqual(periodiques.groupe, "Périodiques")
+        self.assertEqual(periodiques.libelle, "Circulation des périodiques")
+        self.assertEqual(periodiques.vues, ("periodiques:circulation",))
         suivi = par_cle["suivi_travaux"]
         self.assertEqual(suivi.groupe, "Suivi")
         self.assertEqual(suivi.vues, ("changelog:index", "changelog:detail"))
@@ -101,6 +106,10 @@ class RegistreTest(SimpleTestCase):
             page_pour_vue("catalogue:exemplaires").cle, "catalogue_exemplaires"
         )
         self.assertEqual(page_pour_vue("prets:index").cle, "prets_consultation")
+        self.assertEqual(
+            page_pour_vue("periodiques:circulation").cle,
+            "periodiques_circulation",
+        )
         self.assertEqual(page_pour_vue("prets:retards").cle, "prets_consultation")
         self.assertEqual(
             page_pour_vue("prets:adherent").cle, "prets_consultation"
@@ -253,6 +262,7 @@ class SynchronisationTest(TestCase):
                 "catalogue_notices",
                 "catalogue_exemplaires",
                 "prets_consultation",
+                "periodiques_circulation",
                 "suivi_travaux",
             ],
         )
@@ -272,6 +282,7 @@ class SynchronisationTest(TestCase):
                 "page_catalogue_notices",
                 "page_catalogue_exemplaires",
                 "page_prets_consultation",
+                "page_periodiques_circulation",
                 "page_suivi_travaux",
             },
         )
@@ -350,7 +361,7 @@ class SynchronisationTest(TestCase):
         sections = charger_sections_pages()
         self.assertEqual(
             [section["groupe"] for section in sections],
-            ["Adhérents", "Catalogue", "Prêts", "Suivi"],
+            ["Adhérents", "Catalogue", "Prêts", "Périodiques", "Suivi"],
         )
         self.assertEqual(
             [entree["page"].libelle for entree in sections[0]["pages"]],
@@ -373,7 +384,15 @@ class SynchronisationTest(TestCase):
             "page_prets_consultation",
         )
         self.assertEqual(
-            sections[3]["pages"][0]["permission"].codename, "page_suivi_travaux"
+            [entree["page"].libelle for entree in sections[3]["pages"]],
+            ["Circulation des périodiques"],
+        )
+        self.assertEqual(
+            sections[3]["pages"][0]["permission"].codename,
+            "page_periodiques_circulation",
+        )
+        self.assertEqual(
+            sections[4]["pages"][0]["permission"].codename, "page_suivi_travaux"
         )
 
     def test_comptes_membres_excluent_les_superusers(self):

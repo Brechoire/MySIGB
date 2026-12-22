@@ -37,8 +37,14 @@ Perimetre du clone : catalogue, adherents (dont ~10 comptes pro type collectivit
 - `transferts` : Transferts d'exemplaires entre sites (constats). (INSERT: 5)
 - `transferts_demande` : Demandes de transfert / navette entre sites. (INSERT: 4)
 - `quotas` : Quotas de pret par categorie/type. (INSERT: 1)
-- `serialcirc` : Domaine probable : circulation des periodiques (infere du prefixe, a confirmer). (INSERT: 0)
-- `serialcirc_copy` : Domaine probable : circulation des periodiques (infere du prefixe, a confirmer). (INSERT: 0)
+- `serialcirc` : Liste de circulation d'un abonnement (type rotative/étoile, virtuelle, durée, pointage, statut exemplaire, options). Domaine confirmé (guide PMB : « circulation des périodiques »). (INSERT: 0)
+- `serialcirc_diff` : Destinataires d'une liste (individus ou groupes, ordre, durée). Domaine confirmé. (INSERT: 0)
+- `serialcirc_group` : Membres des groupes de destinataires (« marguerite »). Domaine confirmé. (INSERT: 0)
+- `serialcirc_expl` : Suivi actif d'un exemplaire de bulletin dans une liste (état, dates, destinataire courant). Domaine confirmé. (INSERT: 0)
+- `serialcirc_circ` : Étapes ordonnées et échéances d'un exemplaire en circulation. Domaine confirmé. (INSERT: 0)
+- `serialcirc_copy` : Demandes de reproduction de bulletins (hors périmètre actuel). Domaine confirmé. (INSERT: 0)
+- `serialcirc_ask` : Demandes d'inscription/abonnement à une liste de circulation (hors périmètre actuel). Domaine confirmé. (INSERT: 0)
+- `abts_abts` et `abts_status` : Abonnements aux périodiques et statuts de bulletinage (statut actif/inactif). Domaine confirmé. (INSERT: 0)
 
 ## Retards
 - `pret` : Prets en cours (cle = exemplaire). Retard si pret_retour < aujourd'hui. (INSERT: 1)

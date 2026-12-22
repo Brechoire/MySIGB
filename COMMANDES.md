@@ -240,6 +240,11 @@ Prérequis :
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --limite=50 --apply
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --apply
+
+# 6.7 Périodiques PMB : abonnements et circulation (après catalogue et adhérents)
+./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql --limite=50
+./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql
+./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql --apply
 ```
 
 Options utiles :
@@ -247,7 +252,8 @@ Options utiles :
 - `--rejets=sql/rejets-<lot>.json` : journal local des rejets (ignoré par git).
 - `--garder-extraction` (catalogue, adhérents, prêts) : conserve le dossier temporaire
   pour diagnostic.
-- `--limite=N` (catalogue, adhérents, prêts) : borne le nombre de lignes par table.
+- `--limite=N` (catalogue, adhérents, prêts, périodiques) : borne le nombre de lignes par table.
+- `import_pmb_periodiques` : la simulation s'exécute dans une transaction annulée ; les listes virtuelles, groupes de destinataires et états clôturés sont ignorés et comptés ; la purge des lignes PMB disparues de la source est désactivée avec `--limite` ou table absente ; aucune donnée nominative dans la sortie ni dans `--rejets`.
 
 > Le rattachement des comptes à une localisation (`users.deflt_docs_location`)
 > nécessite que les sites du catalogue existent déjà : après `import_pmb_catalogue`,
@@ -262,13 +268,12 @@ Aide intégrée :
 ./env/bin/python manage.py import_pmb_catalogue --help
 ./env/bin/python manage.py import_pmb_adherents --help
 ./env/bin/python manage.py import_pmb_prets --help
+./env/bin/python manage.py import_pmb_periodiques --help
 ```
 
 Remarques :
 
-- Les imports sont indépendants ; l’ordre comptes → catalogue → adhérents → prêts
-  est conseillé (les sites des adhérents viennent du catalogue ; les prêts
-  relient adhérents, exemplaires, notices et bulletins). `import_pmb_prets`
+- Les imports sont indépendants ; l’ordre comptes → catalogue → adhérents → prêts → périodiques est conseillé (les sites des adhérents viennent du catalogue ; les prêts et la circulation des périodiques relient adhérents, exemplaires, notices et bulletins). `import_pmb_prets`
   remplace les prêts en cours par l’instantané du dump (purge des prêts rendus)
   sauf avec `--limite` ou si la table `pret` est absente du dump. L’historique
   `pret_archive` (~622 000 lignes sur le dump local, import de plusieurs
