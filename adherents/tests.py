@@ -340,6 +340,41 @@ class AdherentsVuesTest(TestCase):
             reponse, "Les cinq prêts archivés les plus récents."
         )
 
+    def test_fiche_historique_affiche_cote_localisation_et_duree(self):
+        self._creer_prets()
+        maintenant = timezone.now()
+        exemplaire_archive = Exemplaire.objects.create(
+            legacy_expl_id=903,
+            code_barres="E903",
+            notice=self.notice_prets,
+            cote="ARCH-7",
+            site=self.site_b,
+        )
+        PretArchive.objects.create(
+            legacy_arc_id=801,
+            date_debut=maintenant - timedelta(days=10),
+            date_fin=maintenant - timedelta(days=3),
+            legacy_idempr=10,
+            legacy_idexpl=903,
+            legacy_idnotice=901,
+            adherent=self.marie,
+            notice=self.notice_prets,
+            exemplaire=exemplaire_archive,
+            nb_prolongations=2,
+        )
+        client = _client(
+            acces=("adherents_lecteurs", "prets_consultation"),
+            username="agent-adherents-historique",
+        )
+        reponse = client.get("/adherents/10/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "ARCH-7")
+        self.assertContains(reponse, "Site B")
+        self.assertContains(reponse, "E903")
+        self.assertContains(reponse, "7 jours")
+        self.assertContains(reponse, "2 prolongations")
+        self.assertContains(reponse, "Cote et localisation de l’exemplaire emprunté")
+
     def test_couleurs_categories_collectivite_hebergement_et_autre(self):
         categories = (
             ("Collectivité", "collectivite"),

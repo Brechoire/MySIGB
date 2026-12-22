@@ -316,6 +316,7 @@ def historique_adherent(adherent) -> QuerySet[PretArchive]:
             "bulletin__notice",
             "exemplaire__notice",
             "exemplaire__bulletin__notice",
+            "exemplaire__site",
         )
         .order_by(F("date_debut").desc(nulls_last=True), "-legacy_arc_id")
     )

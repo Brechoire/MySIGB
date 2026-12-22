@@ -225,18 +225,60 @@
                 <span class="text-base font-normal text-gray-600">({% if nb_historique == 1 %}1 prêt archivé{% else %}{{ nb_historique }} prêts archivés{% endif %})</span>
             </h3>
             {% if derniers_prets %}
-            <ul class="mt-2 list-none space-y-0 p-0">
+            <ul class="mt-3 list-none space-y-2 p-0">
                 {% for pret in derniers_prets %}
-                <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-100 py-2 text-base last:border-b-0">
-                    <span class="min-w-0 break-words">{% include "prets/partials/document.html" with pret=pret %}</span>
-                    <span class="whitespace-nowrap text-sm text-gray-600">
-                        {% if pret.date_debut %}du {{ pret.date_debut|date:"d/m/Y" }}{% endif %}
-                        {% if pret.date_fin %}au {{ pret.date_fin|date:"d/m/Y" }}{% endif %}
-                    </span>
+                <li class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 @sm:px-4">
+                    <div class="flex flex-col gap-3 @md:flex-row @md:items-start @md:justify-between">
+                        <div class="min-w-0">
+                            <div class="flex items-start gap-2.5">
+                                <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-blue-700 ring-1 ring-inset ring-blue-100">
+                                    {% include "partials/icone.html" with nom="livre" classe="size-5" %}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="break-words text-base">{% include "prets/partials/document.html" with pret=pret %}</div>
+                                    <dl class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 space-y-0 text-sm">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <dt class="font-medium text-gray-600">Cote</dt>
+                                            <dd class="font-mono font-semibold text-gray-950">{{ pret.exemplaire.cote|default:"—" }}</dd>
+                                        </div>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <dt class="font-medium text-gray-600">Localisation</dt>
+                                            <dd class="font-medium text-gray-900">{{ pret.exemplaire.site|default:"Non renseignée" }}</dd>
+                                        </div>
+                                        {% if pret.exemplaire.code_barres %}
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <dt class="font-medium text-gray-600">Exemplaire</dt>
+                                            <dd class="select-all font-mono text-gray-700">{{ pret.exemplaire.code_barres }}</dd>
+                                        </div>
+                                        {% endif %}
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex shrink-0 flex-col gap-1 border-t border-gray-200 pt-2 text-sm text-gray-600 @md:items-end @md:border-l @md:border-t-0 @md:pl-4 @md:pt-0">
+                            <p class="flex items-center gap-1.5 whitespace-nowrap font-medium text-gray-800">
+                                {% include "partials/icone.html" with nom="horloge" classe="size-4 shrink-0 text-gray-500" %}
+                                <span>
+                                    {% if pret.date_debut and pret.date_fin %}du {{ pret.date_debut|date:"d/m/Y" }} au {{ pret.date_fin|date:"d/m/Y" }}
+                                    {% elif pret.date_debut %}depuis le {{ pret.date_debut|date:"d/m/Y" }}
+                                    {% elif pret.date_fin %}jusqu’au {{ pret.date_fin|date:"d/m/Y" }}
+                                    {% else %}Dates inconnues{% endif %}
+                                </span>
+                            </p>
+                            {% with duree=pret.duree_jours %}
+                            {% if duree is not None or pret.nb_prolongations %}
+                            <p class="flex flex-wrap items-center gap-x-2 @md:justify-end">
+                                {% if duree is not None %}<span>{{ duree }} jour{{ duree|pluralize }}</span>{% endif %}
+                                {% if pret.nb_prolongations %}<span>{{ pret.nb_prolongations }} prolongation{{ pret.nb_prolongations|pluralize }}</span>{% endif %}
+                            </p>
+                            {% endif %}
+                            {% endwith %}
+                        </div>
+                    </div>
                 </li>
                 {% endfor %}
             </ul>
-            <p class="mt-2 text-sm text-gray-600">Les cinq prêts archivés les plus récents.</p>
+            <p class="mt-3 text-sm text-gray-600">Cote et localisation de l’exemplaire emprunté. Les cinq prêts archivés les plus récents.</p>
             {% else %}
             <p class="mt-2 text-base text-gray-700">Aucun prêt archivé.</p>
             {% endif %}
