@@ -33,9 +33,7 @@ def _liste_prets(request, *, retard_impose: bool):
         site_impose_pour(request.user) if retard_impose else None
     )
     recherche = lire_recherche(request, site_impose=site_impose_id)
-    recherche_effectuee = (
-        recherche_demandee(request) if retard_impose else True
-    )
+    recherche_effectuee = recherche_demandee(request)
     page = None
     stats_retards = None
     if recherche_effectuee:

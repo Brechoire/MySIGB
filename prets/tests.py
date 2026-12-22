@@ -198,8 +198,40 @@ class PretsVuesTest(TestCase):
             with self.subTest(url=url):
                 self.assertEqual(client.get(url).status_code, 403)
 
-    def test_index_liste_les_prets_en_cours_et_compteurs(self):
+    def test_index_sans_recherche_liste_masquee(self):
         reponse = self.client_autorise.get("/prets/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertIsNone(reponse.context["page"])
+        self.assertFalse(reponse.context["recherche_effectuee"])
+        self.assertEqual(
+            reponse.context["compteurs"], {"total": 4, "en_retard": 1}
+        )
+        self.assertContains(reponse, "Commencez par une recherche")
+        self.assertContains(
+            reponse,
+            "Validez avec Entrée ou « Rechercher » pour afficher la liste "
+            "des prêts en cours",
+        )
+        self.assertNotContains(reponse, 'aria-label="Liste des prêts en cours"')
+        self.assertNotContains(reponse, "Le roman secret")
+        self.assertNotContains(reponse, "EX101")
+        self.assertNotContains(reponse, "tri=adherent")
+
+        reponse = self.client_autorise.get("/prets/", {"q": ""})
+        self.assertTrue(reponse.context["recherche_effectuee"])
+        self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
+        self.assertNotContains(reponse, "Commencez par une recherche")
+        liens = re.findall(
+            r'href="([^"]*tri=adherent[^"]*)"', reponse.content.decode()
+        )
+        self.assertEqual(len(liens), 1)
+        params = parse_qs(
+            urlparse(unescape(liens[0])).query, keep_blank_values=True
+        )
+        self.assertIn("q", params)
+
+    def test_index_liste_les_prets_en_cours_et_compteurs(self):
+        reponse = self.client_autorise.get("/prets/", {"q": ""})
         self.assertEqual(reponse.status_code, 200)
         self.assertEqual(reponse.context["compteurs"], {"total": 4, "en_retard": 1})
         self.assertEqual(self._ids(reponse), [101, 103, 102, 104])
@@ -671,16 +703,16 @@ class PretsVuesTest(TestCase):
                 date_pret=self.maintenant,
                 date_retour_prevue=self.aujourdhui + timedelta(days=30),
             )
-        reponse = self.client_autorise.get("/prets/")
+        reponse = self.client_autorise.get("/prets/", {"q": ""})
         self.assertEqual(len(reponse.context["page"].object_list), 20)
         self.assertTrue(reponse.context["page"].has_next())
-        reponse = self.client_autorise.get("/prets/", {"page": 2})
+        reponse = self.client_autorise.get("/prets/", {"q": "", "page": 2})
         self.assertEqual(len(reponse.context["page"].object_list), 4)
         self.assertFalse(reponse.context["page"].has_next())
 
     def test_aucun_n_plus_un_sur_la_liste(self):
         with CaptureQueriesContext(connection) as premieres:
-            self.client_autorise.get("/prets/")
+            self.client_autorise.get("/prets/", {"q": ""})
         for index in range(3):
             exemplaire = Exemplaire.objects.create(
                 legacy_expl_id=300 + index,
@@ -697,7 +729,7 @@ class PretsVuesTest(TestCase):
                 date_retour_prevue=self.aujourdhui + timedelta(days=2),
             )
         with CaptureQueriesContext(connection) as secondes:
-            self.client_autorise.get("/prets/")
+            self.client_autorise.get("/prets/", {"q": ""})
         self.assertLessEqual(len(secondes), len(premieres) + 1)
 
     def test_modele_retard_et_duree(self):
@@ -785,27 +817,31 @@ class PretsVuesTest(TestCase):
         self.assertContains(reponse, "PMB 888")
 
     def test_lien_notice_seulement_avec_droit_catalogue(self):
-        reponse = self.client_autorise.get("/prets/")
+        reponse = self.client_autorise.get("/prets/", {"q": ""})
         self.assertNotContains(reponse, 'href="/catalogue/501/')
         client = _client(
             acces=("prets_consultation", "catalogue_notices"),
             username="agent-prets-catalogue",
         )
-        reponse = client.get("/prets/")
+        reponse = client.get("/prets/", {"q": ""})
         self.assertContains(reponse, 'href="/catalogue/501/?next=')
         self.assertContains(reponse, 'href="/catalogue/502/?next=')
 
     def test_pages_vides(self):
         Pret.objects.all().delete()
         reponse = self.client_autorise.get("/prets/")
+        self.assertIsNone(reponse.context["page"])
+        self.assertContains(reponse, "Commencez par une recherche")
         self.assertEqual(
             reponse.context["widget_retards"],
             {"nb_retards": 0, "nb_adherents": 0, "retard_max_jours": 0},
         )
         self.assertIsNone(reponse.context["stats_retards"])
-        self.assertContains(reponse, "Aucun prêt en cours")
         self.assertContains(reponse, "Aucun prêt en retard")
         self.assertContains(reponse, "Tous les prêts en cours sont dans les délais.")
+        reponse = self.client_autorise.get("/prets/", {"q": ""})
+        self.assertEqual(list(reponse.context["page"].object_list), [])
+        self.assertContains(reponse, "Aucun prêt en cours")
         reponse = self.client_autorise.get("/prets/retards/")
         self.assertEqual(
             reponse.context["stats_retards"],

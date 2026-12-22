@@ -127,17 +127,17 @@ class RecherchePrets:
         ) + int(bool(self.statut) and not retard_impose)
 
 
-PARAMS_RECHERCHE_RETARDS = ("q", "site", "statut", "tri", "sens")
+PARAMS_RECHERCHE_PRETS = ("q", "site", "statut", "tri", "sens")
 
 
 def recherche_demandee(request) -> bool:
-    """Indique si la liste des retards a été demandée explicitement.
+    """Indique si une liste de prêts a été demandée explicitement.
 
-    La simple ouverture de ``/prets/retards/`` n'affiche pas la liste : il faut
-    valider le formulaire de recherche (même sans critère, ce qui envoie au
-    moins ``q=``) ou fournir un critère ou un tri dans l'URL.
+    La simple ouverture de ``/prets/`` ou de ``/prets/retards/`` n'affiche pas
+    la liste : il faut valider le formulaire de recherche (même sans critère,
+    ce qui envoie au moins ``q=``) ou fournir un critère ou un tri dans l'URL.
     """
-    return any(param in request.GET for param in PARAMS_RECHERCHE_RETARDS)
+    return any(param in request.GET for param in PARAMS_RECHERCHE_PRETS)
 
 
 def site_impose_pour(compte) -> int | None:

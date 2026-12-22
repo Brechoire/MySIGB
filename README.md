@@ -126,11 +126,11 @@ n'est affiché qu'aux comptes autorisés à consulter les prêts. Pour un compte
 non-superuser rattaché à une localisation (`Compte.site`), le widget et la page
 des retards ne comptent et n'affichent que les prêts dont l'exemplaire relève
 de cette localisation ; les superusers et les comptes sans localisation voient
-tous les sites. Sur `/prets/retards/`, la liste n'est pas chargée à la simple
-ouverture de la page : elle s'affiche après validation du formulaire de
-recherche (même sans critère) ou lorsqu'un critère ou un tri figure dans
-l'URL ; les trois indicateurs en tête suivent la recherche et la localisation
-sélectionnées. Dans le tableau, chaque en-tête
+tous les sites. Sur `/prets/` comme sur `/prets/retards/`, la liste n'est pas
+chargée à la simple ouverture de la page : elle s'affiche après validation du
+formulaire de recherche (même sans critère) ou lorsqu'un critère ou un tri
+figure dans l'URL ; sur les retards, les trois indicateurs en tête suivent la
+recherche et la localisation sélectionnées. Dans le tableau, chaque en-tête
 (Adhérent, Document, Exemplaire, Prêté le, Retour prévu, Retard) est cliquable
 pour trier par ordre croissant ou décroissant (`aria-sort`). Un code couleur
 par ancienneté du retard colore les badges (seuils et palette accessibles AA
