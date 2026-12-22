@@ -795,6 +795,21 @@ class PretsVuesTest(TestCase):
         self.assertEqual(len(reponse.context["page"].object_list), 2)
         self.assertFalse(reponse.context["page"].has_next())
 
+    def test_page_adherent_historique_en_cartes_enrichies(self):
+        reponse = self.client_autorise.get("/prets/adherents/10/")
+        self.assertContains(reponse, "Cote")
+        self.assertContains(reponse, "Localisation")
+        self.assertContains(reponse, "ROM-A")
+        self.assertContains(reponse, "Site A")
+        self.assertContains(reponse, "EX101")
+        self.assertContains(reponse, "5 jours")
+        self.assertContains(reponse, "1 prolongation")
+        self.assertContains(
+            reponse,
+            'aria-label="Historique des prêts de Marie Dupont, '
+            'du plus récent au plus ancien"',
+        )
+
     def test_page_adherent_avec_droit_adherents(self):
         client = _client(
             acces=("prets_consultation", "adherents_lecteurs"),

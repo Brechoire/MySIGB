@@ -121,7 +121,9 @@ historique) » dans les groupes ; sans ce droit, la liste des adhérents masque
 les compteurs de prêts et la fiche n'affiche pas la section Prêts. Sur la fiche
 d'un adhérent, les cinq derniers prêts archivés sont présentés en fiches
 synthétiques avec le titre du document, la cote, la localisation et le
-code-barres de l'exemplaire, les dates, la durée et les prolongations. Un prêt est
+code-barres de l'exemplaire, les dates, la durée et les prolongations ; la page
+`/prets/adherents/<empr_id>/` reprend les mêmes fiches pour l'historique complet
+paginé. Un prêt est
 en retard lorsque sa date de retour prévue est non nulle et antérieure au jour
 de consultation (pas de jours de grâce ; échéance inconnue jamais en retard).
 Dans le module Circulation, un widget sous la sidebar résume les retards en
