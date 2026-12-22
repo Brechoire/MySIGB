@@ -127,6 +127,19 @@ class RecherchePrets:
         ) + int(bool(self.statut) and not retard_impose)
 
 
+PARAMS_RECHERCHE_RETARDS = ("q", "site", "statut", "tri", "sens")
+
+
+def recherche_demandee(request) -> bool:
+    """Indique si la liste des retards a été demandée explicitement.
+
+    La simple ouverture de ``/prets/retards/`` n'affiche pas la liste : il faut
+    valider le formulaire de recherche (même sans critère, ce qui envoie au
+    moins ``q=``) ou fournir un critère ou un tri dans l'URL.
+    """
+    return any(param in request.GET for param in PARAMS_RECHERCHE_RETARDS)
+
+
 def site_impose_pour(compte) -> int | None:
     """Localisation imposée aux retards : celle du compte, sinon toutes.
 
