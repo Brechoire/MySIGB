@@ -119,6 +119,14 @@ historique) » dans les groupes ; sans ce droit, la liste des adhérents masque
 les compteurs de prêts et la fiche n'affiche pas la section Prêts. Un prêt est
 en retard lorsque sa date de retour prévue est non nulle et antérieure au jour
 de consultation (pas de jours de grâce ; échéance inconnue jamais en retard).
+Dans le module Circulation, un widget sous la sidebar résume les retards en
+cours (nombre de prêts, adhérents concernés, retard le plus long) et renvoie
+vers `/prets/retards/`, qui détaille chaque prêt avec ses jours de retard. Il
+n'est affiché qu'aux comptes autorisés à consulter les prêts. Pour un compte
+non-superuser rattaché à une localisation (`Compte.site`), le widget et la page
+des retards ne comptent et n'affichent que les prêts dont l'exemplaire relève
+de cette localisation ; les superusers et les comptes sans localisation voient
+tous les sites.
 
 La consultation est en lecture seule : aucun prêt, retour, prolongation,
 réservation ni relance n'est saisi dans MySIGB. Les données proviennent de

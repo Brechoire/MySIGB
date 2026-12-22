@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from django.db.models import F, Q, QuerySet, Value
+from django.db.models import Count, F, Min, Q, QuerySet, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -56,20 +56,42 @@ class RecherchePrets:
     site: int | None
     tri: str
     sites: list[Site]
+    site_impose: int | None = None
 
     def nb_filtres_actifs(self, *, retard_impose: bool = False) -> int:
-        return int(self.site is not None) + int(
-            bool(self.statut) and not retard_impose
-        )
+        return int(
+            self.site is not None and self.site_impose is None
+        ) + int(bool(self.statut) and not retard_impose)
 
 
-def lire_recherche(request) -> RecherchePrets:
-    """Lit et valide les paramètres GET de la liste des prêts."""
+def site_impose_pour(compte) -> int | None:
+    """Localisation imposée aux retards : celle du compte, sinon toutes.
+
+    Les superusers et les comptes sans localisation voient tous les sites.
+    """
+    if compte is None or not getattr(compte, "is_authenticated", False):
+        return None
+    if getattr(compte, "is_superuser", False):
+        return None
+    return getattr(compte, "site_id", None)
+
+
+def lire_recherche(
+    request, *, site_impose: int | None = None
+) -> RecherchePrets:
+    """Lit et valide les paramètres GET de la liste des prêts.
+
+    Lorsque ``site_impose`` est fourni, il remplace toute localisation
+    demandée dans l'URL (compte non-superuser lié à une localisation).
+    """
     q = request.GET.get("q", "").strip()[:100]
     sites = list(Site.objects.only("pk", "libelle"))
-    site = _identifiant_valide(
-        request.GET.get("site"), {site.pk for site in sites}
-    )
+    if site_impose is None:
+        site = _identifiant_valide(
+            request.GET.get("site"), {site.pk for site in sites}
+        )
+    else:
+        site = site_impose
     statut = request.GET.get("statut", "")
     if statut not in STATUTS:
         statut = ""
@@ -77,7 +99,12 @@ def lire_recherche(request) -> RecherchePrets:
     if tri not in TRIS:
         tri = "echeance"
     return RecherchePrets(
-        q=q, statut=statut, site=site, tri=tri, sites=sites
+        q=q,
+        statut=statut,
+        site=site,
+        tri=tri,
+        sites=sites,
+        site_impose=site_impose,
     )
 
 
@@ -124,6 +151,32 @@ def compteurs_prets(aujourdhui=None) -> dict[str, int]:
         "en_retard": Pret.objects.filter(
             date_retour_prevue__lt=aujourdhui
         ).count(),
+    }
+
+
+def statistiques_retards(
+    aujourdhui=None, site_id: int | None = None
+) -> dict[str, int]:
+    """Chiffres des prêts en retard, sur tous sites ou pour une localisation.
+
+    Une échéance inconnue ou arrivant aujourd'hui n'est jamais un retard.
+    """
+    aujourdhui = aujourdhui or timezone.localdate()
+    prets = Pret.objects.filter(date_retour_prevue__lt=aujourdhui)
+    if site_id is not None:
+        prets = prets.filter(exemplaire__site_id=site_id)
+    resultats = prets.aggregate(
+        nb_retards=Count("id"),
+        nb_adherents=Count("legacy_idempr", distinct=True),
+        plus_ancienne=Min("date_retour_prevue"),
+    )
+    plus_ancienne = resultats["plus_ancienne"]
+    return {
+        "nb_retards": resultats["nb_retards"],
+        "nb_adherents": resultats["nb_adherents"],
+        "retard_max_jours": (
+            (aujourdhui - plus_ancienne).days if plus_ancienne else 0
+        ),
     }
 
 

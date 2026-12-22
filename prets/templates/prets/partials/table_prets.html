@@ -1,6 +1,6 @@
-<div class="overflow-x-auto" role="region" aria-label="{% if masquer_adherent %}Prêts en cours de l’adhérent{% else %}Liste des prêts en cours{% endif %}" tabindex="0">
+<div class="overflow-x-auto" role="region" aria-label="{% if masquer_adherent %}Prêts en cours de l’adhérent{% elif mode_retard %}Liste des prêts en retard{% else %}Liste des prêts en cours{% endif %}" tabindex="0">
     <table>
-        <caption class="sr-only">{% if masquer_adherent %}Prêts en cours de {{ adherent.nom_complet }}{% else %}Liste des prêts en cours{% endif %}</caption>
+        <caption class="sr-only">{% if masquer_adherent %}Prêts en cours de {{ adherent.nom_complet }}{% elif mode_retard %}Liste des prêts en retard{% else %}Liste des prêts en cours{% endif %}</caption>
         <thead>
             <tr>
                 {% if not masquer_adherent %}
@@ -10,7 +10,7 @@
                 <th scope="col">Exemplaire</th>
                 <th scope="col">Prêté le</th>
                 <th scope="col">Retour prévu</th>
-                <th scope="col">Statut</th>
+                <th scope="col">{% if mode_retard %}Retard{% else %}Statut{% endif %}</th>
             </tr>
         </thead>
         <tbody>
