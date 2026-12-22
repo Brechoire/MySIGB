@@ -245,7 +245,11 @@ class Command(BaseCommand):
             return "rejets"
         existant = Compte.objects.filter(legacy_userid=legacy).first()
         if existant is not None:
-            if site is not None and existant.site_id != site.pk:
+            if (
+                site is not None
+                and not existant.site_defini_manuellement
+                and existant.site_id != site.pk
+            ):
                 existant.site = site
                 existant.save(update_fields=["site"])
             return "existants"

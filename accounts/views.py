@@ -1,15 +1,17 @@
 """Vues de connexion (habillage FR des vues d'authentification Django)."""
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordChangeView
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from acces.decorateurs import superuser_requis
-from accounts.forms import MotDePasseChangeForm
+from accounts.forms import LocalisationsComptesForm, MotDePasseChangeForm
 from accounts.models import Compte, Preferences
+from catalogue.models import Site
 
 
 @login_required
@@ -30,7 +32,7 @@ def couleurs(request):
 # expliquent ce que la valeur change concrètement pour l'agent.
 AIDES_COMPTE = {
     "langue": "Langue d'interface de l'agent, reprise de PMB (par exemple « fr_FR » devient « fr »).",
-    "site": "Localisation proposée par défaut dans la recherche emprunteur. L'agent peut ensuite choisir une autre localisation ou toutes les localisations ; sans localisation liée, la recherche démarre sur toutes les localisations.",
+    "site": "Localisation de rattachement : limite les retards du compte à cette localisation et la propose par défaut dans la recherche emprunteur ; vide, toutes les localisations.",
     "est_actif": "Un compte inactif ne peut plus se connecter, mais reste conservé pour l'historique.",
     "est_staff": "Compte d'une structure (médiathèque, portage à domicile, …) : signale l'appartenance à une structure. N'accorde aucun droit d'administration ; les pages accessibles dépendent des groupes.",
     "est_superuser": "Administrateur principal : tous les droits, y compris la zone Administration, la gestion des comptes et des groupes, et la personnalisation du réseau.",
@@ -161,5 +163,48 @@ def detail(request, username):
             "role": role,
             "aides_compte": AIDES_COMPTE,
             "groupes_compte": groupes_compte,
+        },
+    )
+
+
+@superuser_requis
+@require_http_methods(["GET", "POST"])
+def localisations_comptes(request):
+    """Associer les comptes agents à une localisation (superusers uniquement)."""
+    sites = list(Site.objects.only("pk", "libelle").order_by("libelle"))
+    comptes = list(
+        Compte.objects.filter(is_superuser=False)
+        .select_related("site")
+        .prefetch_related("groups")
+        .order_by("username")
+    )
+    if request.method == "POST":
+        form = LocalisationsComptesForm(
+            request.POST, comptes=comptes, sites=sites
+        )
+        if form.is_valid():
+            modifies = form.enregistrer()
+            if modifies == 1:
+                messages.success(
+                    request, "La localisation de 1 compte a été mise à jour."
+                )
+            elif modifies > 1:
+                messages.success(
+                    request,
+                    f"La localisation de {modifies} comptes a été mise à jour.",
+                )
+            else:
+                messages.info(request, "Aucune localisation n’a été modifiée.")
+            return redirect("accounts_admin:localisations")
+    else:
+        form = LocalisationsComptesForm(comptes=comptes, sites=sites)
+    return render(
+        request,
+        "accounts/administration_localisations.html",
+        {
+            "form": form,
+            "lignes": form.lignes_pour_gabarit(),
+            "nb_comptes": len(comptes),
+            "nb_sites": len(sites),
         },
     )

@@ -249,6 +249,12 @@ Options utiles :
   pour diagnostic.
 - `--limite=N` (catalogue, adhérents, prêts) : borne le nombre de lignes par table.
 
+> Le rattachement des comptes à une localisation (`users.deflt_docs_location`)
+> nécessite que les sites du catalogue existent déjà : après `import_pmb_catalogue`,
+> relancer `import_pmb_users --apply`, ou renseigner les localisations depuis
+> `/administration/localisations-comptes/` (les comptes modifiés manuellement ne
+> sont plus écrasés par les imports suivants).
+
 Aide intégrée :
 
 ```bash

@@ -11,7 +11,7 @@
         </p>
     </header>
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <a href="{% url 'admin:accounts_compte_changelist' %}" class="group rounded-xl border border-gray-200 bg-white p-6 no-underline shadow-xs transition hover:border-blue-300 hover:shadow-sm">
             <span class="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
                 <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
@@ -38,6 +38,22 @@
             <p class="mt-1 text-base text-gray-700">Créer des groupes, choisir les pages autorisées et affecter les comptes.</p>
             <span class="mt-4 inline-flex min-h-11 items-center gap-1 text-base font-semibold text-blue-800">
                 Gérer les groupes et permissions
+                <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                </svg>
+            </span>
+        </a>
+        <a href="{% url 'accounts_admin:localisations' %}" class="group rounded-xl border border-gray-200 bg-white p-6 no-underline shadow-xs transition hover:border-blue-300 hover:shadow-sm">
+            <span class="flex size-11 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                </svg>
+            </span>
+            <h2 class="mt-4 text-lg font-semibold text-gray-900 group-hover:text-blue-700">Localisations des comptes</h2>
+            <p class="mt-1 text-base text-gray-700">Relier les comptes agents à une localisation et limiter leurs retards à ce site.</p>
+            <span class="mt-4 inline-flex min-h-11 items-center gap-1 text-base font-semibold text-blue-800">
+                Gérer les localisations
                 <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
                 </svg>

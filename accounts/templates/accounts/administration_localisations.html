@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Localisations des comptes — {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-6">
+    <header>
+        <p class="text-sm font-semibold uppercase tracking-wide text-blue-800">Administration</p>
+        <h1 class="mt-1">Localisations des comptes</h1>
+        <p class="mt-2 max-w-prose text-base text-gray-700">
+            Associez chaque compte agent à une localisation. Les comptes superadministrateurs ne figurent pas dans cette liste : ils voient toujours toutes les localisations.
+        </p>
+    </header>
+
+    <section aria-labelledby="localisations-aide-titre" class="rounded-xl border border-blue-200 bg-blue-50 p-5 sm:p-6">
+        <h2 id="localisations-aide-titre" class="text-lg">Comment fonctionne la localisation ?</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5 text-base text-gray-700">
+            <li>Un compte lié à une localisation ne voit dans le widget des retards et sur la page <a href="{% url 'prets:retards' %}">Prêts en retard</a> que les prêts de cette localisation ; la localisation est aussi proposée par défaut dans la recherche emprunteur.</li>
+            <li>Choisir « Toutes les localisations (aucune) » retire la restriction : le compte voit toutes les localisations.</li>
+            <li>Une localisation enregistrée ici est définie manuellement : le prochain import PMB ne la remplace plus.</li>
+        </ul>
+    </section>
+
+    {% if lignes %}
+    <form method="post" action="{% url 'accounts_admin:localisations' %}" class="space-y-4">
+        {% csrf_token %}
+        <section aria-labelledby="comptes-titre" class="space-y-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="comptes-titre" class="text-xl">Comptes agents</h2>
+                <p class="text-sm text-gray-600">{{ nb_comptes }} compte{{ nb_comptes|pluralize }} · {{ nb_sites }} localisation{{ nb_sites|pluralize }}</p>
+            </div>
+
+            {% if form.errors %}
+            <div role="alert" class="rounded-lg border border-red-300 bg-red-50 p-4 text-base text-red-800">
+                Certaines localisations n’ont pas été enregistrées. Corrigez les champs signalés ci-dessous.
+            </div>
+            {% endif %}
+
+            <div class="space-y-3">
+                {% for ligne in lignes %}
+                <fieldset class="min-w-0 rounded-xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
+                    <legend class="sr-only">Compte {{ ligne.nom_affiche }} (@{{ ligne.compte.username }})</legend>
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="flex min-w-0 items-start gap-3">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-800 ring-1 ring-inset ring-blue-200" aria-hidden="true">{{ ligne.compte.initiales }}</span>
+                            <div class="min-w-0">
+                                <p class="break-words text-base font-semibold text-gray-950">{{ ligne.nom_affiche }}</p>
+                                <p class="break-words text-sm text-gray-600">@{{ ligne.compte.username }} · {% if ligne.compte.is_active %}Actif{% else %}Inactif{% endif %}</p>
+                                <p class="mt-0.5 break-words text-sm text-gray-600">
+                                    {% if ligne.groupes %}Groupes : {{ ligne.groupes|join:", " }}{% else %}Aucun groupe{% endif %}
+                                </p>
+                                {% if ligne.compte.site_defini_manuellement %}
+                                <p class="mt-1 inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-sm font-medium text-violet-800 ring-1 ring-inset ring-violet-200">Localisation définie manuellement</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="w-full min-w-0 sm:w-72 sm:shrink-0">
+                            <label for="{{ ligne.champ.id_for_label }}" class="text-base font-medium text-gray-700">Localisation<span class="sr-only"> pour {{ ligne.nom_affiche }} (@{{ ligne.compte.username }})</span></label>
+                            {{ ligne.champ }}
+                            {% if ligne.champ.errors %}
+                            <div role="alert" class="mt-1">{{ ligne.champ.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </fieldset>
+                {% endfor %}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
+                <button type="submit">Enregistrer les localisations</button>
+                <p class="text-sm text-gray-600">Seuls les comptes dont la localisation change sont mis à jour.</p>
+            </div>
+        </section>
+    </form>
+    {% else %}
+    <section class="rounded-xl border border-dashed border-gray-400 bg-white p-8 text-center sm:p-10" aria-labelledby="aucun-compte-titre">
+        <h2 id="aucun-compte-titre">Aucun compte agent à paramétrer</h2>
+        <p class="mx-auto mt-2 max-w-prose text-base text-gray-700">
+            Créez les comptes agents depuis « Comptes structures », puis revenez définir leur localisation.
+        </p>
+        <a href="{% url 'admin:accounts_compte_changelist' %}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-700">
+            Ouvrir les comptes structures
+        </a>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/focus-erreur.js' %}" defer></script>
+{% endblock %}

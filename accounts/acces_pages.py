@@ -7,4 +7,5 @@ VUES_EXCLUES = (
     "accounts:password_change_done",
     "accounts:detail",
     "accounts:couleurs",
+    "accounts_admin:localisations",
 )
