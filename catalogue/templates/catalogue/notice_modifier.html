@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Modifier {{ notice.titre|default:"la notice" }} - Catalogue - {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="@container space-y-6">
+    <nav aria-label="Fil d'Ariane">
+        <a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}?next={{ retour_url|urlencode }}" class="inline-flex min-h-11 items-center gap-2 text-base font-medium">
+            {% include "partials/icone.html" with nom="fleche-gauche" classe="size-5" %}
+            Retour à la notice
+        </a>
+    </nav>
+
+    <section class="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-6 sm:px-8 sm:py-8" aria-labelledby="modifier-notice-titre">
+        <p class="text-sm font-semibold uppercase tracking-wide text-blue-800">Modification de la notice</p>
+        <h1 id="modifier-notice-titre" class="mt-1 text-3xl sm:text-4xl">{{ notice.titre|default:"(sans titre)" }}</h1>
+        <p class="mt-2 text-sm font-medium text-blue-900">Notice PMB n° {{ notice.legacy_notice_id }}</p>
+        <p class="mt-3 max-w-prose text-base leading-relaxed text-gray-700">
+            Modifiez les informations de la notice et sa couverture. Les changements sont enregistrés
+            localement dans MySIGB et protégés des réimports PMB ultérieurs.
+        </p>
+    </section>
+
+    <form method="post" action="" enctype="multipart/form-data" class="space-y-6">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ retour_url }}">
+
+        {% if form.errors %}
+        <div role="alert" class="rounded-xl border border-red-300 bg-red-50 p-4 text-base text-red-900">
+            <p class="font-semibold">Certaines informations sont invalides.</p>
+            <ul class="mt-1 list-disc pl-5">
+                {% for field in form %}
+                {% if field.errors %}
+                <li><a href="#{{ field.id_for_label }}">{{ field.label }}</a> : {{ field.errors|join:" " }}</li>
+                {% endif %}
+                {% endfor %}
+                {% for error in form.non_field_errors %}
+                <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="identification-titre">
+            <h2 id="identification-titre" class="text-2xl">Identification</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div class="sm:col-span-2">{% include "partials/champ_formulaire.html" with field=form.titre %}</div>
+                {% include "partials/champ_formulaire.html" with field=form.titre_complement %}
+                {% include "partials/champ_formulaire.html" with field=form.titre_complement_2 %}
+                <div class="sm:col-span-2">{% include "partials/champ_formulaire.html" with field=form.titre_complement_3 %}</div>
+                {% include "partials/champ_formulaire.html" with field=form.typdoc %}
+                {% include "partials/champ_formulaire.html" with field=form.code %}
+                {% include "partials/champ_formulaire.html" with field=form.serie %}
+                {% include "partials/champ_formulaire.html" with field=form.numero_volume %}
+                {% include "partials/champ_formulaire.html" with field=form.date_parution %}
+                {% include "partials/champ_formulaire.html" with field=form.langue_indexation %}
+            </div>
+        </section>
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="edition-titre">
+            <h2 id="edition-titre" class="text-2xl">Édition et collection</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                {% include "partials/champ_formulaire.html" with field=form.editeur_1 %}
+                {% include "partials/champ_formulaire.html" with field=form.editeur_2 %}
+                {% include "partials/champ_formulaire.html" with field=form.collection %}
+                {% include "partials/champ_formulaire.html" with field=form.sous_collection %}
+                {% include "partials/champ_formulaire.html" with field=form.annee %}
+                {% include "partials/champ_formulaire.html" with field=form.prix %}
+                {% include "partials/champ_formulaire.html" with field=form.mention_collection %}
+                {% include "partials/champ_formulaire.html" with field=form.mention_edition %}
+            </div>
+        </section>
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="description-titre">
+            <h2 id="description-titre" class="text-2xl">Description matérielle</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                {% include "partials/champ_formulaire.html" with field=form.nb_pages %}
+                {% include "partials/champ_formulaire.html" with field=form.illustration %}
+                {% include "partials/champ_formulaire.html" with field=form.dimensions %}
+                {% include "partials/champ_formulaire.html" with field=form.accompagnement %}
+                {% include "partials/champ_formulaire.html" with field=form.format_electronique %}
+            </div>
+        </section>
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="contenu-titre">
+            <h2 id="contenu-titre" class="text-2xl">Contenu</h2>
+            <div class="mt-4 grid gap-4">
+                {% include "partials/champ_formulaire.html" with field=form.resume %}
+                {% include "partials/champ_formulaire.html" with field=form.notes_generales %}
+                {% include "partials/champ_formulaire.html" with field=form.notes_contenu %}
+                {% include "partials/champ_formulaire.html" with field=form.lien %}
+            </div>
+        </section>
+
+        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6" aria-labelledby="couverture-titre">
+            <h2 id="couverture-titre" class="text-2xl">Couverture</h2>
+            <div class="mt-4 grid gap-5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-gray-700">Aperçu</p>
+                    <div class="mt-2 w-40" data-apercu-couverture>
+                        <div class="aspect-[2/3] w-full overflow-hidden rounded-lg border border-dashed border-gray-300 bg-gray-100" data-apercu-cadre>
+                            <img data-apercu-image
+                                 src="{% if notice.couverture %}{{ notice.couverture.url }}{% elif notice.couverture_url %}{{ notice.couverture_url }}{% endif %}"
+                                 alt="Aperçu de la couverture de {{ notice.titre|default:'la notice' }}"
+                                 class="h-full w-full object-contain{% if not notice.couverture and not notice.couverture_url %} hidden{% endif %}">
+                            <span data-apercu-repli class="h-full w-full flex-col items-center justify-center gap-1.5 p-2 text-center text-xs font-medium text-gray-600{% if notice.couverture or notice.couverture_url %} hidden{% else %} flex{% endif %}" role="img" aria-label="Pas de couverture">
+                                {% include "partials/icone.html" with nom="livre" classe="size-6 shrink-0 text-gray-400" %}
+                                <span>Pas de couverture</span>
+                            </span>
+                        </div>
+                    </div>
+                    <p class="mt-2 min-h-5 text-sm text-gray-600" data-apercu-statut aria-live="polite"></p>
+                </div>
+                <div class="min-w-0 space-y-4">
+                    {% include "partials/champ_formulaire.html" with field=form.couverture_url %}
+                    {% include "partials/champ_formulaire.html" with field=form.couverture_fichier %}
+                    {% include "partials/champ_formulaire.html" with field=form.supprimer_couverture %}
+                    <p class="max-w-prose text-sm text-gray-600">
+                        L’aperçu se met à jour dès que vous choisissez un fichier ou saisissez une URL.
+                        À l’enregistrement, un fichier envoyé est converti en WebP optimisé et remplace la couverture actuelle.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <details class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6">
+            <summary class="min-h-11 cursor-pointer text-lg font-semibold text-gray-900">Données techniques et gestion</summary>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                {% include "partials/champ_formulaire.html" with field=form.niveau_biblio %}
+                {% include "partials/champ_formulaire.html" with field=form.niveau_hierar %}
+                {% include "partials/champ_formulaire.html" with field=form.statut %}
+                {% include "partials/champ_formulaire.html" with field=form.signature %}
+                <div class="sm:col-span-2">{% include "partials/champ_formulaire.html" with field=form.commentaire_gestion %}</div>
+            </div>
+        </details>
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <button type="submit">Enregistrer les modifications</button>
+            <a href="{% url 'catalogue:notice_detail' notice.legacy_notice_id %}?next={{ retour_url|urlencode }}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-500 bg-white px-5 py-2.5 text-base font-semibold text-gray-800 no-underline shadow-xs transition hover:bg-gray-50">Annuler</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/apercu-couverture.js' %}" defer></script>
+{% endblock %}

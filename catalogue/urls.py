@@ -15,5 +15,10 @@ urlpatterns = [
         name="periodiques_suggestions",
     ),
     path("auteurs/<int:auteur_id>/", views.auteur_detail, name="auteur_detail"),
+    path(
+        "<int:notice_id>/modifier/",
+        views.notice_modifier,
+        name="notice_modifier",
+    ),
     path("<int:notice_id>/", views.notice_detail, name="notice_detail"),
 ]

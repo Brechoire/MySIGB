@@ -102,6 +102,12 @@ sur le serveur), les URL d'images externes (Amazon, Decitre, etc.) sont
 conservées dans `Notice.couverture_url`, et les URL servies par PMB sont
 différées pour une récupération ultérieure.
 
+Depuis la fiche d'une notice, le bouton « Modifier la notice » ouvre un
+formulaire prérempli pour les champs éditables et la couverture (page
+`catalogue_modification`, à accorder dans les groupes). Une couverture ajoutée
+par fichier est convertie et optimisée en WebP avec aperçu avant enregistrement ;
+les modifications locales sont protégées des réimports PMB ultérieurs.
+
 ## Adhérents
 
 La page `/adherents/` est un miroir en lecture seule des lecteurs PMB (liste,

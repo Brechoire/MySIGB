@@ -367,6 +367,7 @@ class Chargeur:
             )
         )
         self.stockage_couvertures = Notice._meta.get_field("couverture").storage
+        self.notices_protegees = set()
 
     def _mettre_a_jour(self, modele, lot, champs):
         if not lot:
@@ -381,9 +382,19 @@ class Chargeur:
         with transaction.atomic():
             modele.objects.bulk_update(lot, noms, batch_size=taille_lot)
 
-    def _charger(self, modele, table, cle_modele, cle_source, construire):
+    def _charger(
+        self, modele, table, cle_modele, cle_source, construire,
+        preserver_si=None,
+    ):
         compteur = self.compteurs[table]
         existants = dict(modele.objects.values_list(cle_modele, "pk"))
+        protegees = set()
+        if preserver_si:
+            protegees = set(
+                modele.objects.filter(**{preserver_si: True}).values_list(
+                    cle_modele, flat=True
+                )
+            )
         lot = []
         lot_maj = []
         champs_maj = None
@@ -394,11 +405,15 @@ class Chargeur:
                 compteur["rejets"] += 1
                 self.motifs.append({"table": table, "motif": "identifiant invalide"})
                 continue
-            donnees = construire(ligne)
             if legacy in existants:
                 compteur["existants"] += 1
+                if legacy in protegees:
+                    self.notices_protegees.add(existants[legacy])
+                    continue
                 if existants[legacy] is None:
                     continue
+            donnees = construire(ligne)
+            if legacy in existants:
                 if champs_maj is None:
                     champs_maj = list(donnees)
                 lot_maj.append(
@@ -487,10 +502,12 @@ class Chargeur:
             compteur["mis_a_jour"] += len(lot_maj)
 
     def _maj_auto_reference(
-        self, modele, table, cle_source, cle_propre, cle_modele, champ, cible, cle_cible
+        self, modele, table, cle_source, cle_propre, cle_modele, champ, cible, cle_cible,
+        exclure=None,
     ):
         ids_cible = dict(cible.objects.values_list(cle_cible, "pk"))
         ids_propres = dict(modele.objects.values_list(cle_modele, "pk"))
+        exclure = exclure or set()
         lot = []
         for ligne in _lignes(self.dossier, table):
             parent = _int(ligne.get(cle_source))
@@ -498,6 +515,8 @@ class Chargeur:
                 continue
             propre = _int(ligne.get(cle_propre), None)
             if propre not in ids_propres:
+                continue
+            if ids_propres[propre] in exclure:
                 continue
             if parent not in ids_cible:
                 self.references_manquantes += 1
@@ -693,11 +712,15 @@ class Chargeur:
                 SousCollection.objects.values_list("legacy_sub_coll_id", "pk")
             ),
         }
-        self._charger(Notice, "notices", "legacy_notice_id", "notice_id", self._notice)
+        self._charger(
+            Notice, "notices", "legacy_notice_id", "notice_id", self._notice,
+            preserver_si="modifie_manuellement",
+        )
 
         self._maj_auto_reference(
             Notice, "notices", "tparent_id", "notice_id",
             "legacy_notice_id", "serie", Serie, "legacy_serie_id",
+            exclure=self.notices_protegees,
         )
 
         self.maps["notice"] = dict(Notice.objects.values_list("legacy_notice_id", "pk"))
@@ -894,6 +917,9 @@ class Chargeur:
         lignes.append(
             f"couvertures: fichiers={c['fichiers']} urls={c['urls']} "
             f"ignorees={c['ignorees']} pmb_differees={c['pmb_differees']}"
+        )
+        lignes.append(
+            f"notices_protegees={len(self.notices_protegees)}"
         )
         return "\n".join(lignes)
 

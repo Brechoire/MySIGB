@@ -1,9 +1,11 @@
-"""Modèles du catalogue : miroirs des tables PMB (lecture seule).
+"""Modèles du catalogue : miroirs des tables PMB, avec modification locale.
 
 Chaque modèle conserve l'identifiant PMB d'origine (``legacy_*``) pour rendre
-l'import idempotent et traçable. Les libellés et ``help_text`` citent la
-colonne source. Aucune contrainte FK n'existe dans PMB (MyISAM) : les liens
-ci-dessous sont les hypothèses documentées dans ``docs/sql/RELATIONS_SQL.md``.
+l'import idempotent et traçable. Notice et sa couverture peuvent être modifiées
+localement via la page dédiée ; ``modifie_manuellement`` les protège alors des
+réimports PMB. Les libellés et ``help_text`` citent la colonne source. Aucune
+contrainte FK n'existe dans PMB (MyISAM) : les liens ci-dessous sont les
+hypothèses documentées dans ``docs/sql/RELATIONS_SQL.md``.
 
 Exclusions assumées (aucun usage de consultation) : colonnes ``index_*``
 (caches de recherche PMB), ``map_*`` (cartographie) et ``opac_*``.
@@ -311,6 +313,14 @@ class Notice(models.Model):
         help_text=(
             "URL directe d'une image hébergée sur un site externe "
             "(Amazon, Decitre, etc.)."
+        ),
+    )
+    modifie_manuellement = models.BooleanField(
+        "modifiée manuellement",
+        default=False,
+        help_text=(
+            "Vrai après une modification dans MySIGB : l'import PMB ne "
+            "remplace plus cette notice."
         ),
     )
     categories = models.ManyToManyField(
