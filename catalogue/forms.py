@@ -1,8 +1,16 @@
 """Formulaire de recherche avancée du catalogue."""
 from __future__ import annotations
 
-from django import forms
+from urllib.parse import urlsplit
 
+from django import forms
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
+from django.db import transaction
+from django.utils import timezone
+
+from .couvertures import ErreurCouverture, convertir_couverture_webp
+from .models import Notice
 from .recherche_avancee import (
     bornes_date_souple,
     facettes_notices,
@@ -382,3 +390,242 @@ class RechercheAvanceeForm(forms.Form):
                     }
                 )
         return criteres
+
+
+CHAMPS_MODIFIABLES_NOTICE = (
+    "titre",
+    "titre_complement",
+    "titre_complement_2",
+    "titre_complement_3",
+    "typdoc",
+    "serie",
+    "numero_volume",
+    "editeur_1",
+    "editeur_2",
+    "collection",
+    "sous_collection",
+    "annee",
+    "mention_collection",
+    "mention_edition",
+    "code",
+    "prix",
+    "date_parution",
+    "langue_indexation",
+    "nb_pages",
+    "illustration",
+    "dimensions",
+    "accompagnement",
+    "format_electronique",
+    "resume",
+    "notes_generales",
+    "notes_contenu",
+    "lien",
+    "niveau_biblio",
+    "niveau_hierar",
+    "statut",
+    "commentaire_gestion",
+    "signature",
+    "couverture_url",
+)
+
+
+class ModifierNoticeForm(forms.ModelForm):
+    """Modification locale des champs éditables d'une notice."""
+
+    required_css_class = "required"
+
+    couverture_fichier = forms.FileField(
+        label="Nouveau fichier de couverture",
+        required=False,
+        widget=forms.FileInput(
+            attrs={
+                "accept": "image/*",
+                "aria-describedby": "couverture-fichier-aide",
+            }
+        ),
+        help_text=(
+            "PNG, JPEG, WebP, GIF et autres images : le fichier est converti "
+            "automatiquement en WebP optimisé (10 Mo maximum)."
+        ),
+    )
+    supprimer_couverture = forms.BooleanField(
+        label="Supprimer la couverture actuelle",
+        required=False,
+        initial=False,
+        help_text="Retire l'URL et/ou le fichier de couverture actuel.",
+    )
+
+    class Meta:
+        model = Notice
+        fields = CHAMPS_MODIFIABLES_NOTICE
+        labels = {
+            "titre": "Titre",
+            "titre_complement": "Complément de titre",
+            "titre_complement_2": "Complément de titre 2",
+            "titre_complement_3": "Complément de titre 3",
+            "typdoc": "Code type PMB",
+            "numero_volume": "Numéro de volume",
+            "mention_collection": "Mention de collection",
+            "mention_edition": "Mention d'édition",
+            "code": "ISBN / ISSN",
+            "prix": "Prix",
+            "date_parution": "Date de parution",
+            "langue_indexation": "Langue d'indexation",
+            "nb_pages": "Nombre de pages",
+            "illustration": "Illustration",
+            "dimensions": "Dimensions",
+            "accompagnement": "Accompagnement",
+            "format_electronique": "Format électronique",
+            "resume": "Résumé",
+            "notes_generales": "Notes générales",
+            "notes_contenu": "Notes de contenu",
+            "lien": "Lien",
+            "niveau_biblio": "Niveau bibliographique",
+            "niveau_hierar": "Niveau hiérarchique",
+            "statut": "Statut PMB",
+            "commentaire_gestion": "Commentaire de gestion",
+            "signature": "Signature",
+            "couverture_url": "URL de la couverture",
+        }
+        help_texts = {
+            "typdoc": "Code PMB à deux caractères (a, g, j…), distinct du type d'exemplaire.",
+            "serie": "Série PMB d'origine (notices.tparent_id).",
+            "niveau_biblio": "Code PMB à un caractère (m par défaut).",
+            "niveau_hierar": "Code PMB à un caractère (0 par défaut).",
+            "statut": "Statut PMB brut de la notice.",
+            "langue_indexation": "Code langue court, par exemple fr.",
+            "lien": "URL ou lien externe associé à la notice.",
+            "couverture_url": (
+                "URL directe d'une image externe (http:// ou https://). "
+                "Elle est remplacée si vous envoyez un fichier."
+            ),
+        }
+        widgets = {
+            "titre": forms.TextInput(attrs={"maxlength": 500}),
+            "titre_complement": forms.TextInput(),
+            "titre_complement_2": forms.TextInput(),
+            "titre_complement_3": forms.TextInput(),
+            "typdoc": forms.TextInput(attrs={"maxlength": 2}),
+            "annee": forms.TextInput(attrs={"maxlength": 50}),
+            "code": forms.TextInput(attrs={"maxlength": 50}),
+            "date_parution": forms.DateInput(
+                format="%Y-%m-%d", attrs={"type": "date"}
+            ),
+            "resume": forms.Textarea(attrs={"rows": 5}),
+            "notes_generales": forms.Textarea(attrs={"rows": 4}),
+            "notes_contenu": forms.Textarea(attrs={"rows": 4}),
+            "commentaire_gestion": forms.Textarea(attrs={"rows": 3}),
+            "lien": forms.Textarea(attrs={"rows": 2}),
+            "couverture_url": forms.URLInput(
+                attrs={"type": "url", "placeholder": "https://…"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._ancien_fichier = (
+            self.instance.couverture.name if self.instance.couverture else ""
+        )
+        self._url_initiale = (self.instance.couverture_url or "").strip()
+        self._couverture_convertie: tuple[str, object] | None = None
+        for nom in (
+            "serie",
+            "editeur_1",
+            "editeur_2",
+            "collection",
+            "sous_collection",
+        ):
+            if nom in self.fields:
+                self.fields[nom].empty_label = "Non renseigné"
+        self.fields["supprimer_couverture"].initial = False
+
+    def clean_couverture_url(self):
+        url = (self.cleaned_data.get("couverture_url") or "").strip()
+        if not url:
+            return ""
+        analyse = urlsplit(url)
+        if analyse.scheme.lower() not in ("http", "https") or not analyse.netloc:
+            raise ValidationError(
+                "L'URL de la couverture doit commencer par http:// ou https://."
+            )
+        return url
+
+    def clean_couverture_fichier(self):
+        fichier = self.cleaned_data.get("couverture_fichier")
+        if not isinstance(fichier, UploadedFile):
+            return None
+        try:
+            self._couverture_convertie = convertir_couverture_webp(
+                fichier, self.instance.legacy_notice_id
+            )
+        except ErreurCouverture as exc:
+            raise ValidationError(str(exc)) from exc
+        return fichier
+
+    def clean(self):
+        donnees = super().clean()
+        fichier = donnees.get("couverture_fichier")
+        supprimer = donnees.get("supprimer_couverture")
+        url = (donnees.get("couverture_url") or "").strip()
+        if fichier and supprimer:
+            self.add_error(
+                "supprimer_couverture",
+                "Impossible de supprimer et d'envoyer une nouvelle couverture "
+                "en même temps.",
+            )
+        elif supprimer and url and url != self._url_initiale:
+            self.add_error(
+                "supprimer_couverture",
+                "Choisissez soit une nouvelle URL, soit la suppression de la "
+                "couverture.",
+            )
+        return donnees
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        if not instance._state.adding and not self.has_changed():
+            return instance
+
+        stockage = instance._meta.get_field("couverture").storage
+        ancien_fichier = self._ancien_fichier
+        fichier = self.cleaned_data.get("couverture_fichier")
+        supprimer = self.cleaned_data.get("supprimer_couverture")
+        url = (self.cleaned_data.get("couverture_url") or "").strip()
+        fichier_a_supprimer = ""
+        if fichier and self._couverture_convertie is not None:
+            nom, contenu = self._couverture_convertie
+            if stockage.exists(nom):
+                nom_enregistre = nom
+            else:
+                nom_enregistre = stockage.save(nom, contenu)
+            instance.couverture.name = nom_enregistre
+            instance.couverture_url = ""
+            if ancien_fichier and ancien_fichier != nom_enregistre:
+                fichier_a_supprimer = ancien_fichier
+        elif supprimer:
+            if ancien_fichier:
+                fichier_a_supprimer = ancien_fichier
+            instance.couverture = ""
+            instance.couverture_url = ""
+        elif url and url != self._url_initiale:
+            if ancien_fichier:
+                fichier_a_supprimer = ancien_fichier
+            instance.couverture = ""
+            instance.couverture_url = url
+        else:
+            instance.couverture_url = url
+
+        instance.modifie_manuellement = True
+        instance.modifie_le = timezone.now()
+        if commit:
+            with transaction.atomic():
+                instance.save()
+                if (
+                    fichier_a_supprimer
+                    and fichier_a_supprimer != instance.couverture.name
+                    and fichier_a_supprimer.startswith("catalogue/couvertures/")
+                ):
+                    transaction.on_commit(
+                        lambda nom=fichier_a_supprimer: stockage.delete(nom)
+                    )
+        return instance

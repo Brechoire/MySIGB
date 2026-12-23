@@ -37,6 +37,7 @@ class RegistreTest(SimpleTestCase):
                 "adherents_modification",
                 "adherents_opac",
                 "catalogue_notices",
+                "catalogue_modification",
                 "catalogue_exemplaires",
                 "prets_consultation",
                 "periodiques_circulation",
@@ -74,6 +75,11 @@ class RegistreTest(SimpleTestCase):
                 "catalogue:periodiques_suggestions",
             ),
         )
+        modification_catalogue = par_cle["catalogue_modification"]
+        self.assertEqual(modification_catalogue.groupe, "Catalogue")
+        self.assertEqual(
+            modification_catalogue.vues, ("catalogue:notice_modifier",)
+        )
         self.assertEqual(
             par_cle["catalogue_exemplaires"].vues, ("catalogue:exemplaires",)
         )
@@ -101,6 +107,10 @@ class RegistreTest(SimpleTestCase):
         )
         self.assertEqual(
             page_pour_vue("catalogue:suggestions").cle, "catalogue_notices"
+        )
+        self.assertEqual(
+            page_pour_vue("catalogue:notice_modifier").cle,
+            "catalogue_modification",
         )
         self.assertEqual(
             page_pour_vue("catalogue:exemplaires").cle, "catalogue_exemplaires"
@@ -260,6 +270,7 @@ class SynchronisationTest(TestCase):
                 "adherents_modification",
                 "adherents_opac",
                 "catalogue_notices",
+                "catalogue_modification",
                 "catalogue_exemplaires",
                 "prets_consultation",
                 "periodiques_circulation",
@@ -280,6 +291,7 @@ class SynchronisationTest(TestCase):
                 "page_adherents_modification",
                 "page_adherents_opac",
                 "page_catalogue_notices",
+                "page_catalogue_modification",
                 "page_catalogue_exemplaires",
                 "page_prets_consultation",
                 "page_periodiques_circulation",
@@ -373,7 +385,7 @@ class SynchronisationTest(TestCase):
         )
         self.assertEqual(
             [entree["page"].libelle for entree in sections[1]["pages"]],
-            ["Notices", "Exemplaires"],
+            ["Notices", "Modification des notices", "Exemplaires"],
         )
         self.assertEqual(
             [entree["page"].libelle for entree in sections[2]["pages"]],

@@ -1,15 +1,25 @@
 {% extends "base.html" %}
-{% load catalogue_ui %}
+{% load acces catalogue_ui %}
 
 {% block title %}{{ notice.titre|default:"Notice" }} - Catalogue - {{ identite.nom }}{% endblock %}
 
 {% block content %}
 <div class="@container space-y-5 [overflow-wrap:anywhere]">
     <div class="space-y-2">
-        <a href="{{ retour_url }}" class="inline-flex min-h-11 items-center gap-2">
-            {% include "partials/icone.html" with nom="fleche-gauche" classe="size-5" %}
-            {{ retour_libelle }}
-        </a>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <a href="{{ retour_url }}" class="inline-flex min-h-11 items-center gap-2">
+                {% include "partials/icone.html" with nom="fleche-gauche" classe="size-5" %}
+                {{ retour_libelle }}
+            </a>
+            {% if user|peut_voir:"catalogue:notice_modifier" %}
+            <a href="{% url 'catalogue:notice_modifier' notice.legacy_notice_id %}?next={{ retour_url|urlencode }}" class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                </svg>
+                Modifier la notice
+            </a>
+            {% endif %}
+        </div>
         <header class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 @xl:px-5">
             <div class="flex flex-col gap-4 @sm:flex-row @sm:items-start">
                 <div class="w-28 shrink-0 @sm:w-32">

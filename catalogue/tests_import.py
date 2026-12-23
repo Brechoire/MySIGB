@@ -350,6 +350,36 @@ class ImportCatalogueCommandeTest(TestCase):
         )
         self.assertIn("mis_a_jour=", sortie.getvalue())
 
+    def test_notice_modifiee_manuellement_est_preservee_par_import(self):
+        self._commande("--apply")
+        notice = Notice.objects.get(legacy_notice_id=1000)
+        notice.titre = "Titre modifié manuellement"
+        notice.couverture_url = "https://manuel.test/couverture.webp"
+        notice.modifie_manuellement = True
+        notice.save()
+        chemin = Path(tempfile.mkdtemp()) / "catalogue_modifie.sql"
+        chemin.write_text(
+            DUMP.replace("'Les Misérables'", "'Titre PMB'").replace(
+                "https://exemple.test/couverture-1000.webp",
+                "https://pmb.test/nouvelle.webp",
+            ),
+            encoding="utf-8",
+        )
+        sortie = io.StringIO()
+        call_command(
+            "import_pmb_catalogue",
+            f"--source={chemin}",
+            "--apply",
+            stdout=sortie,
+        )
+        notice.refresh_from_db()
+        self.assertEqual(notice.titre, "Titre modifié manuellement")
+        self.assertEqual(
+            notice.couverture_url, "https://manuel.test/couverture.webp"
+        )
+        self.assertTrue(notice.modifie_manuellement)
+        self.assertIn("notices_protegees=1", sortie.getvalue())
+
     def test_reexecution_reetablit_les_relations_serie_editeur(self):
         self._commande("--apply")
         self.assertIsNone(

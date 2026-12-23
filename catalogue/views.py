@@ -1,7 +1,9 @@
-"""Vues de consultation du catalogue (lecture seule)."""
+"""Vues du catalogue : consultation, recherche et modification locale."""
 from collections import Counter
 from urllib.parse import urlencode
 
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import (
     CharField,
@@ -19,12 +21,17 @@ from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
 
+from acces.regles import utilisateur_peut_voir_vue
 from accounts.models import AffichageCatalogue, Preferences
 
 from .autocompletion import suggerer_champ
-from .forms import RechercheAvanceeForm, RecherchePeriodiquesForm
+from .forms import (
+    ModifierNoticeForm,
+    RechercheAvanceeForm,
+    RecherchePeriodiquesForm,
+)
 from .models import (
     Auteur,
     Exemplaire,
@@ -535,6 +542,48 @@ def notice_detail(request, notice_id: int):
             "a_contenu_editorial": a_contenu_editorial,
             "retour_url": retour_url,
             "retour_libelle": retour_libelle,
+        },
+    )
+
+
+def _url_notice(notice, retour_url: str) -> str:
+    url = reverse(
+        "catalogue:notice_detail", args=[notice.legacy_notice_id]
+    )
+    if retour_url:
+        return f"{url}?{urlencode({'next': retour_url})}"
+    return url
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def notice_modifier(request, notice_id: int):
+    """Formulaire de modification locale d'une notice."""
+    if not utilisateur_peut_voir_vue(request.user, "catalogue:notice_detail"):
+        raise PermissionDenied
+    notice = get_object_or_404(Notice, legacy_notice_id=notice_id)
+    retour_url = _url_retour_sure(request, reverse("catalogue:index"))
+    if request.method == "POST":
+        form = ModifierNoticeForm(
+            request.POST, request.FILES, instance=notice
+        )
+        if form.is_valid():
+            modifiee = form.has_changed()
+            notice = form.save()
+            if modifiee:
+                messages.success(request, "La notice a été mise à jour.")
+            else:
+                messages.info(request, "Aucune modification à enregistrer.")
+            return redirect(_url_notice(notice, retour_url))
+    else:
+        form = ModifierNoticeForm(instance=notice)
+    return render(
+        request,
+        "catalogue/notice_modifier.html",
+        {
+            "notice": notice,
+            "form": form,
+            "retour_url": retour_url,
         },
     )
 
