@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.http import HttpResponse
@@ -150,6 +152,14 @@ class LimitationTentativesTest(TestCase):
 
     def setUp(self):
         cache.clear()
+        # Fige la fenêtre du limiteur : sinon les 4 requêtes peuvent chevaucher
+        # un changement de minute et repartir sur un compteur neuf.
+        fenetre = patch(
+            "django_ratelimit.core._get_window",
+            return_value=1_700_000_060,
+        )
+        fenetre.start()
+        self.addCleanup(fenetre.stop)
         self.compte = Compte.objects.create_user(username="victime", password="Secret123!")
         self.compte.force_password_change = False
         self.compte.save()
