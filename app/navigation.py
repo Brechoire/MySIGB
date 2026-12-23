@@ -138,7 +138,7 @@ MODULES = (
         "label": "Circulation",
         "url_name": "adherents:index",
         "views": ("adherents:index", "adherents:detail"),
-        "apps": ("adherents", "prets"),
+        "apps": ("adherents", "prets", "periodiques"),
         "groupes": (
             {
                 "titre": "Prêt",
@@ -162,6 +162,16 @@ MODULES = (
                         "label": "Médiathèques",
                         "url_name": "adherents:mediatheques",
                         "views": ("adherents:mediatheques",),
+                    },
+                ),
+            },
+            {
+                "titre": "Périodiques",
+                "liens": (
+                    {
+                        "label": "Circulation des périodiques",
+                        "url_name": "periodiques:circulation",
+                        "views": ("periodiques:circulation",),
                     },
                 ),
             },

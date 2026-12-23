@@ -27,6 +27,7 @@ urlpatterns = [
     path('catalogue/', include('catalogue.urls')),
     path('adherents/', include('adherents.urls')),
     path('prets/', include('prets.urls')),
+    path('periodiques/', include('periodiques.urls')),
     path('suivi/', include('changelog.urls')),
     path('comptes/', include('accounts.urls')),
     path('administration/', include('identite.urls')),

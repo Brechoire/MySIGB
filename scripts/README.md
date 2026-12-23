@@ -4,7 +4,8 @@ Les imports PMB actuellement utilisés sont des **commandes Django**, pas des
 scripts de ce dossier :
 
 - `import_pmb_users` : comptes agents (table PMB `users`) ;
-- `import_pmb_catalogue` : notices, exemplaires et référentiels.
+- `import_pmb_catalogue` : notices, exemplaires, référentiels et couvertures
+  (`notices.thumbnail_url`).
 
 Voir `COMMANDES.md` (section « Imports PMB ») pour l'ordre d'exécution, les
 options et les vérifications.

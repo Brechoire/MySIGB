@@ -225,18 +225,12 @@
                 <span class="text-base font-normal text-gray-600">({% if nb_historique == 1 %}1 prêt archivé{% else %}{{ nb_historique }} prêts archivés{% endif %})</span>
             </h3>
             {% if derniers_prets %}
-            <ul class="mt-2 list-none space-y-0 p-0">
+            <ul class="mt-3 list-none space-y-2 p-0">
                 {% for pret in derniers_prets %}
-                <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-100 py-2 text-base last:border-b-0">
-                    <span class="min-w-0 break-words">{% include "prets/partials/document.html" with pret=pret %}</span>
-                    <span class="whitespace-nowrap text-sm text-gray-600">
-                        {% if pret.date_debut %}du {{ pret.date_debut|date:"d/m/Y" }}{% endif %}
-                        {% if pret.date_fin %}au {{ pret.date_fin|date:"d/m/Y" }}{% endif %}
-                    </span>
-                </li>
+                {% include "prets/partials/carte_pret_archive.html" %}
                 {% endfor %}
             </ul>
-            <p class="mt-2 text-sm text-gray-600">Les cinq prêts archivés les plus récents.</p>
+            <p class="mt-3 text-sm text-gray-600">Cote et localisation de l’exemplaire emprunté. Les cinq prêts archivés les plus récents.</p>
             {% else %}
             <p class="mt-2 text-base text-gray-700">Aucun prêt archivé.</p>
             {% endif %}

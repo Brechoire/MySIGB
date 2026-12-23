@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Circulation des périodiques - {{ identite.nom }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <section class="rounded-2xl border border-blue-200 bg-blue-50 px-5 py-6 sm:px-8 sm:py-8" aria-labelledby="periodiques-titre">
+        <div class="max-w-3xl">
+            <p class="text-sm font-semibold uppercase tracking-wide text-blue-800">Circulation</p>
+            <h1 id="periodiques-titre" class="mt-1 text-3xl sm:text-4xl">Circulation des périodiques</h1>
+            <p class="mt-1 text-lg font-medium text-blue-900">Gestion de la circulation</p>
+            <p class="mt-3 max-w-prose text-base leading-relaxed text-gray-700">
+                Scannez le code-barres d’un exemplaire de bulletin pour retrouver sa circulation, ou consultez la liste des documents en circulation et imprimez les listes des bulletins sélectionnés.
+            </p>
+        </div>
+
+        <form method="get" action="{% url 'periodiques:circulation' %}" role="search" aria-label="Scanner un code-barres de document" class="mt-5 max-w-xl">
+            {% if filtres.site and not site_impose %}<input type="hidden" name="site" value="{{ filtres.site }}">{% endif %}
+            {% for abonnement_id in filtres.abonnements %}<input type="hidden" name="abonnements" value="{{ abonnement_id }}">{% endfor %}
+            {% for periodique_id in filtres.periodiques %}<input type="hidden" name="periodiques" value="{{ periodique_id }}">{% endfor %}
+            <label for="cb">Code barre du document</label>
+            <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <input type="search" id="cb" name="cb" value="{{ scan_cb }}" maxlength="255" autocomplete="off" inputmode="text" aria-describedby="cb-aide" class="min-h-12 sm:flex-1">
+                <button type="submit" class="min-h-12 w-full justify-center px-5 sm:w-auto">Suivant</button>
+            </div>
+            <p id="cb-aide" class="mt-2 text-sm leading-relaxed text-gray-700">
+                Saisissez ou scannez le code-barres puis validez. Le scan respecte la localisation autorisée pour votre compte et ignore les filtres abonnement et périodique.
+            </p>
+        </form>
+
+        {% if scan_erreur %}
+        <p role="alert" class="mt-4 rounded-lg border border-red-300 bg-red-50 p-4 text-base text-red-800">{{ scan_erreur }}</p>
+        {% endif %}
+
+        {% if scan_document %}
+        {% with bulletin=scan_document.exemplaire.bulletin %}
+        <section aria-labelledby="document-scanne-titre" class="mt-5 rounded-xl border border-blue-200 bg-white p-4 shadow-xs sm:p-5">
+            <h2 id="document-scanne-titre" class="text-xl">Document scanné</h2>
+            <dl class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                    <dt>Code-barres</dt>
+                    <dd class="select-all font-mono">{{ scan_document.exemplaire.code_barres|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Périodique</dt>
+                    <dd>
+                        {% if peut_voir_notice and bulletin.notice %}
+                        <a href="{% url 'catalogue:notice_detail' bulletin.notice.legacy_notice_id %}">{{ bulletin.notice.titre|default:"(sans titre)" }}</a>
+                        {% else %}
+                        {{ bulletin.notice.titre|default:"—" }}
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Numéro</dt>
+                    <dd>{{ bulletin.numero|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Période</dt>
+                    <dd>{% if bulletin.mention_date %}{{ bulletin.mention_date }}{% elif bulletin.date %}{{ bulletin.date|date:"d/m/Y" }}{% else %}—{% endif %}</dd>
+                </div>
+                <div>
+                    <dt>Abonnement</dt>
+                    <dd>{{ scan_document.liste.abonnement.nom }}</dd>
+                </div>
+                <div>
+                    <dt>Localisation</dt>
+                    <dd>{{ scan_document.exemplaire.site|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Statut</dt>
+                    <dd>
+                        <span class="badge-periodique" data-statut="{{ scan_document.classement }}">{{ scan_document.classement_libelle }}</span>
+                        {% if scan_document.est_en_retard %}
+                        <span class="badge-periodique mt-1" data-statut="retard">En retard de {{ scan_document.jours_retard }} jour{{ scan_document.jours_retard|pluralize }}</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Destinataire</dt>
+                    <dd>
+                        {% for adherent in scan_document.destinataires_affiches %}
+                        <span class="block">{{ adherent.nom }} {{ adherent.prenom }}</span>
+                        {% empty %}
+                        —
+                        {% endfor %}
+                    </dd>
+                </div>
+            </dl>
+            <form method="post" action="{% url 'periodiques:circulation' %}" class="mt-4 flex flex-wrap gap-3">
+                {% csrf_token %}
+                <input type="hidden" name="selection" value="{{ scan_document.pk }}">
+                <button type="submit" name="action" value="imprimer">Imprimer la liste de circulation</button>
+                {% if scan_document.classement == "en_circulation" %}
+                <button type="submit" name="action" value="retourner">Retourner ce bulletin</button>
+                {% endif %}
+                {% if scan_document.classement == "sans_retour" %}
+                <button type="submit" name="action" value="supprimer" class="bouton-danger">Supprimer ce sans retour</button>
+                {% endif %}
+            </form>
+        </section>
+        {% endwith %}
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="filtres-titre" class="rounded-xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
+        <h2 id="filtres-titre" class="text-xl">Filtres</h2>
+        <form method="get" action="{% url 'periodiques:circulation' %}" aria-label="Filtrer les documents en circulation" class="mt-4">
+            <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+                <div class="min-w-0">
+                    {% if site_impose %}
+                    <p class="text-base font-medium text-gray-700">Localisation du compte</p>
+                    <p class="mt-2 flex min-h-12 items-center rounded-lg border border-gray-200 bg-gray-100 px-3 py-2.5 text-base text-gray-900">{{ site_impose }}</p>
+                    <p class="mt-2 text-sm leading-relaxed text-gray-700">Les documents affichés, le scan et les actions sont limités à cette localisation.</p>
+                    {% else %}
+                    <label for="site">Localisation</label>
+                    <select id="site" name="site" class="mt-2 min-h-12 rounded-lg">
+                        <option value=""{% if not filtres.site %} selected{% endif %}>Toutes les localisations</option>
+                        {% for site in filtres.sites %}
+                        <option value="{{ site.pk }}"{% if filtres.site == site.pk %} selected{% endif %}>{{ site.libelle }}</option>
+                        {% endfor %}
+                    </select>
+                    {% endif %}
+                </div>
+                <div class="min-w-0">
+                    <label for="abonnements">Abonnements</label>
+                    {% if filtres.abonnements_options %}
+                    <select id="abonnements" name="abonnements" multiple size="5" aria-describedby="abonnements-aide" class="mt-2 rounded-lg">
+                        {% for abonnement in filtres.abonnements_options %}
+                        <option value="{{ abonnement.pk }}"{% if abonnement.pk in filtres.abonnements %} selected{% endif %}>{{ abonnement.nom }}{% if abonnement.site %} — {{ abonnement.site.libelle }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                    <p id="abonnements-aide" class="mt-2 text-sm leading-relaxed text-gray-700">Sans sélection, tous les abonnements. Utilisez Ctrl ou Cmd + clic pour plusieurs choix.</p>
+                    {% else %}
+                    <p class="mt-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base text-gray-700">Aucun abonnement actif dans votre périmètre.</p>
+                    {% endif %}
+                </div>
+                <div class="min-w-0">
+                    <label for="periodiques">Périodiques</label>
+                    {% if filtres.periodiques_options %}
+                    <select id="periodiques" name="periodiques" multiple size="5" aria-describedby="periodiques-aide" class="mt-2 rounded-lg">
+                        {% for periodique in filtres.periodiques_options %}
+                        <option value="{{ periodique.pk }}"{% if periodique.pk in filtres.periodiques %} selected{% endif %}>{{ periodique.titre|default:"(sans titre)" }}</option>
+                        {% endfor %}
+                    </select>
+                    <p id="periodiques-aide" class="mt-2 text-sm leading-relaxed text-gray-700">Sans sélection, tous les périodiques. Utilisez Ctrl ou Cmd + clic pour plusieurs choix.</p>
+                    {% else %}
+                    <p class="mt-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-base text-gray-700">Aucun périodique avec abonnement actif dans votre périmètre.</p>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <button type="submit" class="min-h-12 w-full justify-center px-5 sm:w-auto">Appliquer</button>
+                <a href="{% url 'periodiques:circulation' %}" class="inline-flex min-h-11 items-center justify-center text-base font-medium no-underline">Réinitialiser</a>
+            </div>
+        </form>
+    </section>
+
+    <section aria-labelledby="resultats-periodiques-titre">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="max-w-2xl">
+                <h2 id="resultats-periodiques-titre" class="break-words text-2xl font-bold tracking-tight text-gray-950">Liste des documents</h2>
+                <p class="mt-1 text-base text-gray-700">
+                    {% if page.paginator.count == 1 %}1 document{% else %}{{ page.paginator.count }} documents{% endif %} dans votre périmètre.
+                </p>
+            </div>
+            <a href="{% url 'periodiques:circulation' %}" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-500 bg-white px-4 py-2 text-base font-semibold text-gray-800 no-underline shadow-sm transition hover:bg-gray-50">Actualiser</a>
+        </div>
+
+        {% if sections %}
+        <form method="post" action="{% url 'periodiques:circulation' %}" aria-label="Actions sur les bulletins sélectionnés" class="mt-4 space-y-4">
+            {% csrf_token %}
+            {% include "periodiques/partials/table_documents.html" with sections=sections peut_voir_notice=peut_voir_notice %}
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-xs sm:p-5">
+                <h3 class="text-lg">Pour la sélection</h3>
+                <p class="mt-1 text-sm leading-relaxed text-gray-700">Cochez les bulletins concernés puis choisissez une action. Une sélection vide ou contenant un bulletin non éligible est refusée sans aucune modification.</p>
+                <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                    <button type="submit" name="action" value="imprimer" class="min-h-11 justify-center px-4 text-sm sm:text-base">Imprimer les listes des bulletins cochés</button>
+                    <button type="submit" name="action" value="retourner" class="min-h-11 justify-center px-4 text-sm sm:text-base">Retourner les bulletins sélectionnés</button>
+                    <button type="submit" name="action" value="supprimer" class="bouton-danger min-h-11 justify-center px-4 text-sm sm:text-base">Supprimer les sans retour sélectionnés</button>
+                </div>
+            </div>
+        </form>
+        {% include "partials/pagination.html" %}
+        {% else %}
+        <div class="mt-4 rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-7">
+            <h3 class="text-xl">{% if filtres.nb_filtres_actifs %}Aucun document ne correspond à ces critères{% else %}Aucun document en circulation{% endif %}</h3>
+            <p class="mt-2 max-w-prose text-base text-gray-700">
+                {% if filtres.nb_filtres_actifs %}
+                Modifiez les filtres pour élargir les résultats.
+                {% else %}
+                Les exemplaires de bulletins inscrits à une liste de circulation apparaîtront ici.
+                {% endif %}
+            </p>
+            {% if filtres.nb_filtres_actifs %}
+            <a href="{% url 'periodiques:circulation' %}" class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-xs transition hover:bg-blue-800">Réinitialiser les filtres</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

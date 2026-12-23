@@ -6,6 +6,7 @@
 @source "../../accounts/templates";
 @source "../../adherents/templates";
 @source "../../prets/templates";
+@source "../../periodiques/templates";
 @source "../../catalogue/templates";
 @source "../../changelog/templates";
 @source "../../home/templates";
@@ -700,6 +701,30 @@
   }
 
   /*
+   * Badges de circulation des périodiques : le libellé texte reste toujours
+   * présent à côté de la couleur.
+   */
+  .badge-periodique {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold ring-1 ring-inset;
+  }
+
+  .badge-periodique[data-statut="a_faire_circuler"] {
+    @apply bg-amber-50 text-amber-900 ring-amber-200;
+  }
+
+  .badge-periodique[data-statut="en_circulation"] {
+    @apply bg-blue-50 text-blue-800 ring-blue-200;
+  }
+
+  .badge-periodique[data-statut="sans_retour"] {
+    @apply bg-violet-50 text-violet-800 ring-violet-200;
+  }
+
+  .badge-periodique[data-statut="retard"] {
+    @apply bg-red-50 text-red-800 ring-red-200;
+  }
+
+  /*
    * Rendu des plans du suivi (Markdown assaini, HTML généré en Python).
    * Classes émises par `changelog/services.py` : `section-plan`, `tache`,
    * `tache-faite`, `tache-a-faire`, `case`, `etat-tache`. Styles propres
@@ -772,7 +797,8 @@
 
     .badge-statut,
     .badge-categorie,
-    .badge-pret {
+    .badge-pret,
+    .badge-periodique {
       border: 1px solid ButtonText;
     }
 
@@ -806,5 +832,23 @@
     .contenu-markdown .tache-faite .case {
       background: Highlight;
     }
+  }
+}
+
+@media print {
+  .sans-impression {
+    display: none !important;
+  }
+
+  .fiche-circulation {
+    break-after: page;
+  }
+
+  .fiche-circulation:last-child {
+    break-after: auto;
+  }
+
+  body {
+    background: #fff;
   }
 }

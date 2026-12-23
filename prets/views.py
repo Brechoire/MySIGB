@@ -22,7 +22,9 @@ from .services import (
     liens_tri,
     lire_recherche,
     prets_en_cours_adherent,
+    recherche_demandee,
     site_impose_pour,
+    statistiques_retards,
 )
 
 
@@ -31,9 +33,15 @@ def _liste_prets(request, *, retard_impose: bool):
         site_impose_pour(request.user) if retard_impose else None
     )
     recherche = lire_recherche(request, site_impose=site_impose_id)
-    prets = filtrer_prets(recherche, retard_impose=retard_impose)
-    page = Paginator(prets, PAR_PAGE).get_page(request.GET.get("page"))
-    stats_retards = chiffres_retards(prets) if retard_impose else None
+    recherche_effectuee = recherche_demandee(request)
+    page = None
+    stats_retards = None
+    if recherche_effectuee:
+        prets = filtrer_prets(recherche, retard_impose=retard_impose)
+        page = Paginator(prets, PAR_PAGE).get_page(request.GET.get("page"))
+        stats_retards = chiffres_retards(prets) if retard_impose else None
+    elif retard_impose:
+        stats_retards = statistiques_retards(site_id=site_impose_id)
     site_impose = next(
         (
             site
@@ -62,6 +70,7 @@ def _liste_prets(request, *, retard_impose: bool):
             "stats_retards": stats_retards,
             "site_impose": site_impose,
             "mode_retard": retard_impose,
+            "recherche_effectuee": recherche_effectuee,
             "parametres_retards": ParametresRetards.charger(),
         },
     )

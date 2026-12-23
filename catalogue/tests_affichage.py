@@ -347,6 +347,18 @@ class AffichageCatalogueTest(TestCase):
             with self.subTest(libelle=libelle):
                 self.assertContains(reponse, libelle)
 
+    def test_cartes_affichent_couverture_ou_placeholder(self):
+        self._enregistrer_mode("cartes")
+        reponse = self._get()
+        self.assertContains(reponse, "Pas de couverture")
+        self.notice.couverture_url = "https://exemple.test/couverture.webp"
+        self.notice.save(update_fields=["couverture_url"])
+        reponse = self._get()
+        self.assertContains(
+            reponse, 'src="https://exemple.test/couverture.webp"'
+        )
+        self.assertContains(reponse, 'referrerpolicy="no-referrer"')
+
     def test_cartes_affichent_le_type_principal_par_bulletin(self):
         from catalogue.models import Bulletin
 

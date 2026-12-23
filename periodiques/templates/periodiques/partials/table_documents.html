@@ -1,0 +1,67 @@
+{% for section in sections %}
+<section aria-labelledby="section-periodiques-{{ section.cle }}" class="mt-4 first:mt-0">
+    <h3 id="section-periodiques-{{ section.cle }}" class="flex flex-wrap items-baseline gap-2 text-xl">
+        <span>{{ section.libelle }}</span>
+        <span class="text-base font-normal text-gray-600">({{ section.documents|length }})</span>
+    </h3>
+    <div class="mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+        <p class="px-4 py-2 text-sm text-gray-600 xl:hidden">Faites défiler le tableau horizontalement pour voir toutes les colonnes.</p>
+        <div class="overflow-x-auto" role="region" aria-label="{{ section.libelle }} — tableau des documents" tabindex="0">
+            <table>
+                <caption class="sr-only">{{ section.libelle }} — documents en circulation</caption>
+                <thead>
+                    <tr>
+                        <th scope="col"><span class="sr-only">Sélectionner</span></th>
+                        <th scope="col">Période</th>
+                        <th scope="col">Périodique</th>
+                        <th scope="col">Numéro</th>
+                        <th scope="col">Abonnement</th>
+                        <th scope="col">Code-barres</th>
+                        <th scope="col">Destinataire</th>
+                        <th scope="col">Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for document in section.documents %}
+                    {% with bulletin=document.exemplaire.bulletin %}
+                    <tr class="transition hover:bg-gray-50">
+                        <td class="align-top">
+                            <input type="checkbox" id="selection-{{ document.pk }}" name="selection" value="{{ document.pk }}" class="mt-1 size-5 shrink-0 rounded border-gray-500 text-blue-700 focus:ring-blue-600">
+                            <label for="selection-{{ document.pk }}" class="sr-only">Sélectionner {{ bulletin.notice.titre|default:"périodique" }} n° {{ bulletin.numero|default:"sans numéro" }} ({{ document.exemplaire.code_barres|default:"sans code-barres" }})</label>
+                        </td>
+                        <td class="whitespace-nowrap align-top">{% if bulletin.mention_date %}{{ bulletin.mention_date }}{% elif bulletin.date %}{{ bulletin.date|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+                        <td class="max-w-xs break-words align-top">
+                            {% if peut_voir_notice and bulletin.notice %}
+                            <a href="{% url 'catalogue:notice_detail' bulletin.notice.legacy_notice_id %}">{{ bulletin.notice.titre|default:"(sans titre)" }}</a>
+                            {% else %}
+                            {{ bulletin.notice.titre|default:"—" }}
+                            {% endif %}
+                        </td>
+                        <td class="whitespace-nowrap align-top">{{ bulletin.numero|default:"—" }}</td>
+                        <td class="max-w-xs break-words align-top">{{ document.liste.abonnement.nom }}</td>
+                        <td class="align-top">
+                            <span class="block select-all whitespace-nowrap font-mono text-sm text-gray-900">{{ document.exemplaire.code_barres|default:"—" }}</span>
+                            {% if document.exemplaire.site %}<span class="block text-sm text-gray-600">{{ document.exemplaire.site }}</span>{% endif %}
+                        </td>
+                        <td class="max-w-xs align-top">
+                            {% for adherent in document.destinataires_affiches %}
+                            <span class="block break-words">{{ adherent.nom }} {{ adherent.prenom }}</span>
+                            {% empty %}
+                            —
+                            {% endfor %}
+                        </td>
+                        <td class="align-top">
+                            <span class="badge-periodique" data-statut="{{ document.classement }}">{{ document.classement_libelle }}</span>
+                            {% if document.est_en_retard %}
+                            <span class="badge-periodique mt-1" data-statut="retard">En retard de {{ document.jours_retard }} jour{{ document.jours_retard|pluralize }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endfor %}

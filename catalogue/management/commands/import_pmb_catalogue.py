@@ -5,17 +5,25 @@ chargement par lots dans l'ordre des dépendances. Simulation par défaut
 (`--apply` pour écrire). La sortie ne contient que des compteurs : jamais de
 titre, nom, code-barres ni valeur personnelle.
 """
+import base64
+import binascii
+import hashlib
+import io
 import json
+import re
 import shutil
 import tempfile
 from collections import Counter
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import urlparse
 
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
+from PIL import Image, UnidentifiedImageError
 
 from catalogue import parsing
 from catalogue.models import (
@@ -40,6 +48,18 @@ from catalogue.models import (
 LOT = 1000
 TAILLE_MAX_INSTRUCTION = 16_000_000
 MAX_REJETS = 1000
+TAILLE_MAX_COUVERTURE = 2 * 1024 * 1024
+LONGUEUR_MAX_URL_COUVERTURE = 1000
+DATA_IMAGE_RE = re.compile(
+    r"^data:image/(?P<format>[a-zA-Z0-9.+-]+);base64,(?P<donnees>.+)$",
+    re.DOTALL,
+)
+FORMATS_COUVERTURE = {
+    "GIF": "gif",
+    "JPEG": "jpg",
+    "PNG": "png",
+    "WEBP": "webp",
+}
 
 COLONNES = {
     "docs_location": ["idlocation", "location_libelle", "location_visible_opac"],
@@ -75,7 +95,8 @@ COLONNES = {
         "mention_edition", "code", "npages", "ill", "size", "accomp", "n_gen",
         "n_contenu", "n_resume", "lien", "eformat", "niveau_biblio",
         "niveau_hierar", "statut", "commentaire_gestion", "prix", "create_date",
-        "update_date", "signature", "date_parution", "indexation_lang",
+        "update_date", "signature", "thumbnail_url", "date_parution",
+        "indexation_lang",
     ],
     "bulletins": [
         "bulletin_id", "bulletin_numero", "bulletin_notice", "mention_date",
@@ -150,6 +171,62 @@ def _decimal(valeur):
         return Decimal(_texte(valeur) or "0")
     except InvalidOperation:
         return Decimal("0")
+
+
+def _url_couverture_externe(valeur) -> str | None:
+    """Retourne une URL http(s) valide et de longueur raisonnable."""
+    texte = _texte(valeur).strip()
+    if not texte or len(texte) > LONGUEUR_MAX_URL_COUVERTURE:
+        return None
+    analyse = urlparse(texte)
+    if analyse.scheme.lower() not in ("http", "https") or not analyse.netloc:
+        return None
+    return texte
+
+
+def _url_pmb_couverture(url: str) -> bool:
+    """Vrai pour les images servies par PMB (cache ou getimage.php)."""
+    analyse = urlparse(url)
+    hote = analyse.netloc.lower()
+    chemin = analyse.path.lower()
+    return (
+        hote.endswith("reseaubibli.fr")
+        or hote.endswith("pmbpro.net")
+        or "/img_cache/" in chemin
+        or chemin.endswith("/getimage.php")
+    )
+
+
+def _decoder_couverture_data_uri(valeur) -> tuple[bytes, str] | None:
+    """Décode et valide une image embarquée ``data:image/...;base64``."""
+    texte = _texte(valeur).strip()
+    correspondance = DATA_IMAGE_RE.match(texte)
+    if correspondance is None:
+        return None
+    type_mime = correspondance.group("format").lower()
+    if type_mime not in ("gif", "jpeg", "jpg", "png", "webp"):
+        return None
+    donnees = "".join(correspondance.group("donnees").split())
+    if len(donnees) > TAILLE_MAX_COUVERTURE * 2:
+        return None
+    try:
+        brut = base64.b64decode(donnees, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if not brut or len(brut) > TAILLE_MAX_COUVERTURE:
+        return None
+    try:
+        with Image.open(io.BytesIO(brut)) as image:
+            image.load()
+            format_image = (image.format or "").upper()
+            if image.width <= 0 or image.height <= 0:
+                return None
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None
+    extension = FORMATS_COUVERTURE.get(format_image)
+    if extension is None:
+        return None
+    return brut, extension
 
 
 def extraire(
@@ -281,6 +358,15 @@ class Chargeur:
         self.references_par_table = Counter()
         self.motifs = []
         self.maps = {}
+        self.couvertures = Counter(
+            fichiers=0, urls=0, ignorees=0, pmb_differees=0
+        )
+        self.couvertures_existantes = dict(
+            Notice.objects.exclude(couverture__in=["", None]).values_list(
+                "legacy_notice_id", "couverture"
+            )
+        )
+        self.stockage_couvertures = Notice._meta.get_field("couverture").storage
 
     def _mettre_a_jour(self, modele, lot, champs):
         if not lot:
@@ -632,9 +718,61 @@ class Chargeur:
         self._charger_responsabilites()
         self._charger_notices_categories()
 
+    def _couverture_notice(self, ligne) -> tuple[str, str]:
+        """Classe ``thumbnail_url`` : fichier local, URL externe ou ignoré."""
+        legacy = _int(ligne.get("notice_id"), None)
+        valeur = _texte(ligne.get("thumbnail_url")).strip()
+        nouveau_fichier = ""
+        nouvelle_url = ""
+        ancien_fichier = (
+            self.couvertures_existantes.get(legacy, "") if legacy is not None else ""
+        )
+        if valeur:
+            if valeur.lower().startswith("data:"):
+                decode = _decoder_couverture_data_uri(valeur)
+                if decode is None:
+                    self.couvertures["ignorees"] += 1
+                else:
+                    brut, extension = decode
+                    empreinte = hashlib.sha1(brut).hexdigest()[:12]
+                    nom = f"catalogue/couvertures/{legacy}-{empreinte}.{extension}"
+                    if self.stockage_couvertures.exists(nom):
+                        nouveau_fichier = nom
+                    else:
+                        try:
+                            nouveau_fichier = self.stockage_couvertures.save(
+                                nom, ContentFile(brut)
+                            )
+                        except OSError:
+                            self.couvertures["ignorees"] += 1
+                    if nouveau_fichier:
+                        self.couvertures["fichiers"] += 1
+            else:
+                url = _url_couverture_externe(valeur)
+                if url is None:
+                    self.couvertures["ignorees"] += 1
+                elif _url_pmb_couverture(url):
+                    self.couvertures["pmb_differees"] += 1
+                else:
+                    nouvelle_url = url
+                    self.couvertures["urls"] += 1
+        if (
+            ancien_fichier
+            and ancien_fichier != nouveau_fichier
+            and ancien_fichier.startswith("catalogue/couvertures/")
+        ):
+            try:
+                self.stockage_couvertures.delete(ancien_fichier)
+            except OSError:
+                pass
+        if legacy is not None:
+            self.couvertures_existantes[legacy] = nouveau_fichier
+        return nouveau_fichier, nouvelle_url
+
     def _notice(self, ligne):
         editeurs, collections = self.maps["editeur"], self.maps["collection"]
         sous_collections = self.maps["sous_collection"]
+        couverture, couverture_url = self._couverture_notice(ligne)
 
         def fk(carte, valeur):
             identifiant = _int(valeur)
@@ -678,6 +816,8 @@ class Chargeur:
             "modifie_le": _horodatage(ligne.get("update_date")),
             "signature": _texte(ligne.get("signature")),
             "langue_indexation": _texte(ligne.get("indexation_lang")),
+            "couverture": couverture,
+            "couverture_url": couverture_url,
         }
 
     def _bulletin(self, ligne):
@@ -750,6 +890,11 @@ class Chargeur:
                 f"existants={c['existants']} mis_a_jour={c['mis_a_jour']} "
                 f"rejets={c['rejets']}"
             )
+        c = self.couvertures
+        lignes.append(
+            f"couvertures: fichiers={c['fichiers']} urls={c['urls']} "
+            f"ignorees={c['ignorees']} pmb_differees={c['pmb_differees']}"
+        )
         return "\n".join(lignes)
 
 

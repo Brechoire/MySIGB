@@ -6,8 +6,9 @@ colonne source. Aucune contrainte FK n'existe dans PMB (MyISAM) : les liens
 ci-dessous sont les hypothèses documentées dans ``docs/sql/RELATIONS_SQL.md``.
 
 Exclusions assumées (aucun usage de consultation) : colonnes ``index_*``
-(caches de recherche PMB), ``map_*`` (cartographie), ``opac_*`` et
-``thumbnail_url`` (BLOB).
+(caches de recherche PMB), ``map_*`` (cartographie) et ``opac_*``.
+``notices.thumbnail_url`` alimente les champs de couverture : images ``data:``
+extraites en fichiers locaux, URL externes conservées, URL PMB différées.
 """
 from django.db import models
 
@@ -289,6 +290,29 @@ class Notice(models.Model):
     modifie_le = models.DateTimeField("modifiée le", null=True, blank=True)
     signature = models.CharField("signature", max_length=255, blank=True, default="")
     langue_indexation = models.CharField("langue d'indexation", max_length=20, blank=True, default="")
+    couverture = models.ImageField(
+        "couverture",
+        upload_to="catalogue/couvertures/",
+        blank=True,
+        null=True,
+        default="",
+        max_length=255,
+        help_text=(
+            "Image locale de la couverture, extraite du dump PMB ou copiée "
+            "dans media/catalogue/couvertures/."
+        ),
+    )
+    couverture_url = models.URLField(
+        "URL de la couverture externe",
+        max_length=1000,
+        blank=True,
+        null=True,
+        default="",
+        help_text=(
+            "URL directe d'une image hébergée sur un site externe "
+            "(Amazon, Decitre, etc.)."
+        ),
+    )
     categories = models.ManyToManyField(
         Categorie, through="NoticeCategorie", related_name="notices", blank=True,
         verbose_name="catégories",

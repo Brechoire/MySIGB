@@ -91,6 +91,17 @@ les permissions Django `acces.page_<clé>`, utilisées par le middleware
 `AccesPageMiddleware` ; l'admin Django n'est plus le parcours de gestion des
 groupes.
 
+## Catalogue et couvertures
+
+Les notices affichent une couverture sur la fiche notice et dans les cartes
+du catalogue, avec le visuel « Pas de couverture » lorsqu'aucune image n'est
+disponible ou ne se charge pas. L'import `import_pmb_catalogue` lit
+`notices.thumbnail_url` : les images embarquées (`data:image/...;base64,...`)
+sont extraites dans `media/catalogue/couvertures/` (non versionné, à copier
+sur le serveur), les URL d'images externes (Amazon, Decitre, etc.) sont
+conservées dans `Notice.couverture_url`, et les URL servies par PMB sont
+différées pour une récupération ultérieure.
+
 ## Adhérents
 
 La page `/adherents/` est un miroir en lecture seule des lecteurs PMB (liste,
@@ -112,11 +123,18 @@ se fait avec `import_pmb_adherents` (simulation par défaut, `--apply` pour
 ## Prêts
 
 `/prets/` présente les prêts en cours (recherche, filtres par statut et site,
-tri, pagination), `/prets/retards/` les retards et
+tri, pagination) ainsi que trois compteurs globaux : prêts en cours, dont en
+retard, et taux de retard (pourcentage de prêts en retard parmi les prêts en
+cours). `/prets/retards/` présente les retards et
 `/prets/adherents/<empr_id>/` les prêts en cours et l'historique paginé d'un
 adhérent. L'ensemble est accordé par la page « Prêts (encours, retards et
 historique) » dans les groupes ; sans ce droit, la liste des adhérents masque
-les compteurs de prêts et la fiche n'affiche pas la section Prêts. Un prêt est
+les compteurs de prêts et la fiche n'affiche pas la section Prêts. Sur la fiche
+d'un adhérent, les cinq derniers prêts archivés sont présentés en fiches
+synthétiques avec le titre du document, la cote, la localisation et le
+code-barres de l'exemplaire, les dates, la durée et les prolongations ; la page
+`/prets/adherents/<empr_id>/` reprend les mêmes fiches pour l'historique complet
+paginé. Un prêt est
 en retard lorsque sa date de retour prévue est non nulle et antérieure au jour
 de consultation (pas de jours de grâce ; échéance inconnue jamais en retard).
 Dans le module Circulation, un widget sous la sidebar résume les retards en
@@ -126,8 +144,11 @@ n'est affiché qu'aux comptes autorisés à consulter les prêts. Pour un compte
 non-superuser rattaché à une localisation (`Compte.site`), le widget et la page
 des retards ne comptent et n'affichent que les prêts dont l'exemplaire relève
 de cette localisation ; les superusers et les comptes sans localisation voient
-tous les sites. Sur `/prets/retards/`, les trois indicateurs en tête suivent la
-recherche et la localisation sélectionnées ; dans le tableau, chaque en-tête
+tous les sites. Sur `/prets/` comme sur `/prets/retards/`, la liste n'est pas
+chargée à la simple ouverture de la page : elle s'affiche après validation du
+formulaire de recherche (même sans critère) ou lorsqu'un critère ou un tri
+figure dans l'URL ; sur les retards, les trois indicateurs en tête suivent la
+recherche et la localisation sélectionnées. Dans le tableau, chaque en-tête
 (Adhérent, Document, Exemplaire, Prêté le, Retour prévu, Retard) est cliquable
 pour trier par ordre croissant ou décroissant (`aria-sort`). Un code couleur
 par ancienneté du retard colore les badges (seuils et palette accessibles AA
@@ -143,6 +164,45 @@ simulation par défaut, `--apply` pour écrire ; les colonnes personnelles
 dénormalisées de l'historique ne sont pas importées), après le catalogue et
 les adhérents. Les données affichées sont un instantané du dump importé : à la
 date du jour, un prêt dont l'échéance est passée apparaît en retard.
+
+## Circulation des périodiques
+
+`/periodiques/circulation/` gère la circulation des bulletins de périodiques.
+La page accordable « Circulation des périodiques » (groupe « Périodiques » dans
+les groupes et permissions) ajoute un groupe « Périodiques » dans la sidebar
+du module Circulation. Elle permet de scanner le code-barres d'un exemplaire de
+bulletin, de filtrer par localisation, abonnement actif et périodique, de
+consulter les documents groupés par statut (« À faire circuler », « En cours de
+circulation » avec badge de retard, « Sans retour »), puis d'imprimer les listes
+de circulation, de retourner les bulletins sélectionnés et de supprimer les
+circulations sans retour. Les actions sont validées côté serveur sur la
+sélection complète et s'exécutent dans une transaction : une sélection vide,
+invalide ou hors périmètre est refusée sans écriture. L'impression est une page
+HTML autonome optimisée pour le navigateur (`@media print`), sans dépendance
+PDF.
+
+Comme pour les retards, un superuser ou un compte sans `Compte.site` voit
+toutes les localisations avec le filtre « Localisation » ; un compte
+non-superuser rattaché à un site a cette localisation imposée pour la liste, le
+scan, les filtres, les actions et l'impression (paramètre `site` de l'URL
+ignoré, sélecteur remplacé par « Localisation du compte »). Les destinataires
+affichés sont limités au nom et au prénom, sans coordonnées.
+
+Le socle (`Abonnement`, `ListeCirculation`, `DestinataireCirculation`,
+`ExemplaireCirculation`, `EtapeCirculation`) est inspiré des tables PMB
+`abts_abts`, `serialcirc`, `serialcirc_diff`, `serialcirc_expl` et
+`serialcirc_circ`. En attendant les écrans dédiés de gestion des abonnements et
+du bulletinage, la saisie des abonnements, listes, destinataires et inscriptions
+d'exemplaires se fait dans l'admin Django réservé aux superusers.
+`import_pmb_periodiques` (simulation par défaut, `--apply` pour écrire,
+`--limite`, `--rejets`) importe ces tables de façon idempotente et compte les
+listes virtuelles, groupes et états clôturés ignorés ; seule la purge des
+lignes portant un identifiant PMB disparu de la source est effectuée. Sur le
+dump local du 22/12/2026, ces tables sont vides (aucun abonnement ni suivi) ;
+la page reste vide tant qu'aucun abonnement, destinataire et exemplaire n'est
+enregistré. Hors périmètre : listes virtuelles et alertes e-mail/OPAC, groupes
+de destinataires (« marguerite »), demandes de reproduction ou de réservation,
+modification des statuts d'exemplaires PMB et synchronisation temps réel.
 
 ## Version et dépôt
 
@@ -203,6 +263,7 @@ réglages GitHub.
 - `catalogue/` : consultation du catalogue
 - `adherents/` : consultation des adhérents (données personnelles, accès par groupe)
 - `prets/` : prêts en cours, retards et historique par adhérent (lecture seule, accès par groupe)
+- `periodiques/` : circulation des périodiques (abonnements, listes, destinataires et suivi des bulletins ; accès par groupe)
 - `changelog/` : suivi des travaux (`/suivi/`)
 - `identite/` : identité du réseau et page de personnalisation superuser
 - `.github/` : workflows CI, Dependabot et modèle de PR

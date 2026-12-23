@@ -1,0 +1,107 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Listes de circulation des périodiques - {{ identite.nom }}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="bg-white text-gray-900 antialiased">
+<main class="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <div class="sans-impression flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <a href="{% url 'periodiques:circulation' %}" class="inline-flex min-h-11 items-center text-base font-medium no-underline">Retour à la circulation</a>
+        <button type="button" onclick="window.print()" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white shadow-sm hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Imprimer</button>
+    </div>
+
+    {% for document in documents %}
+    {% with bulletin=document.exemplaire.bulletin %}
+    <article class="fiche-circulation mt-6 space-y-4 rounded-xl border border-gray-300 p-4 sm:p-5" aria-labelledby="impression-titre-{{ forloop.counter }}">
+        <header>
+            <h1 id="impression-titre-{{ forloop.counter }}" class="text-2xl">Liste de circulation — {{ bulletin.notice.titre|default:"Périodique" }}</h1>
+            <dl class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                    <dt>Numéro</dt>
+                    <dd>{{ bulletin.numero|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Période</dt>
+                    <dd>{% if bulletin.mention_date %}{{ bulletin.mention_date }}{% elif bulletin.date %}{{ bulletin.date|date:"d/m/Y" }}{% else %}—{% endif %}</dd>
+                </div>
+                <div>
+                    <dt>Abonnement</dt>
+                    <dd>{{ document.liste.abonnement.nom }}</dd>
+                </div>
+                <div>
+                    <dt>Type de circulation</dt>
+                    <dd>{{ document.liste.get_type_circulation_display }}{% if document.liste.sans_retour %} — sans retour{% endif %}</dd>
+                </div>
+                <div>
+                    <dt>Code-barres de l’exemplaire</dt>
+                    <dd class="select-all font-mono">{{ document.exemplaire.code_barres|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Site émetteur</dt>
+                    <dd>{{ document.liste.abonnement.site|default:"—" }}</dd>
+                </div>
+                <div>
+                    <dt>Date d’impression</dt>
+                    <dd>{{ aujourdhui|date:"d/m/Y" }}</dd>
+                </div>
+                <div>
+                    <dt>Date de départ</dt>
+                    <dd>{{ document.date_debut|date:"d/m/Y"|default:"—" }}</dd>
+                </div>
+            </dl>
+        </header>
+
+        <div class="overflow-x-auto" role="region" aria-label="Destinataires de la circulation" tabindex="0">
+            <table>
+                <caption class="sr-only">Destinataires de la circulation pour {{ bulletin.notice.titre|default:"ce périodique" }} n° {{ bulletin.numero|default:"" }}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Ordre</th>
+                        <th scope="col">Destinataire</th>
+                        <th scope="col">Durée</th>
+                        <th scope="col">Date prévue</th>
+                        <th scope="col">Retour pointé</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for etape in document.etapes.all %}
+                    <tr{% if document.classement != "sans_retour" and etape.pk == document.etape_courante_id %} class="font-semibold"{% endif %}>
+                        <td>{{ etape.ordre|add:1 }}</td>
+                        <td>
+                            {{ etape.destinataire.adherent.nom }} {{ etape.destinataire.adherent.prenom }}
+                            {% if document.classement != "sans_retour" and etape.pk == document.etape_courante_id %}
+                            <strong>(destinataire courant)</strong>
+                            {% endif %}
+                        </td>
+                        <td>{{ etape.duree_effective }} jour{{ etape.duree_effective|pluralize }}</td>
+                        <td>{{ etape.date_prevue|date:"d/m/Y"|default:"—" }}</td>
+                        <td>{{ etape.date_pointage|date:"d/m/Y"|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">Aucun destinataire n’est configuré pour cette liste.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <footer class="space-y-2 border-t border-gray-200 pt-3 text-base text-gray-800">
+            <p>Date de retour au service émetteur : ................................</p>
+            <p>Signature : ................................</p>
+            {% if document.classement != "sans_retour" and document.etape_courante %}
+            <p>Destinataire courant : {{ document.etape_courante.destinataire.adherent.nom }} {{ document.etape_courante.destinataire.adherent.prenom }}{% if document.etape_courante.date_prevue %} — retour prévu le {{ document.etape_courante.date_prevue|date:"d/m/Y" }}{% endif %}.</p>
+            {% endif %}
+        </footer>
+    </article>
+    {% endwith %}
+    {% empty %}
+    <p role="alert" class="rounded-lg border border-red-300 bg-red-50 p-4 text-base text-red-800">Aucun document sélectionné.</p>
+    {% endfor %}
+</main>
+</body>
+</html>

@@ -127,6 +127,19 @@ class RecherchePrets:
         ) + int(bool(self.statut) and not retard_impose)
 
 
+PARAMS_RECHERCHE_PRETS = ("q", "site", "statut", "tri", "sens")
+
+
+def recherche_demandee(request) -> bool:
+    """Indique si une liste de prêts a été demandée explicitement.
+
+    La simple ouverture de ``/prets/`` ou de ``/prets/retards/`` n'affiche pas
+    la liste : il faut valider le formulaire de recherche (même sans critère,
+    ce qui envoie au moins ``q=``) ou fournir un critère ou un tri dans l'URL.
+    """
+    return any(param in request.GET for param in PARAMS_RECHERCHE_PRETS)
+
+
 def site_impose_pour(compte) -> int | None:
     """Localisation imposée aux retards : celle du compte, sinon toutes.
 
@@ -234,14 +247,17 @@ def filtrer_prets(
     return prets.order_by(*TRIS[recherche.tri][recherche.sens])
 
 
-def compteurs_prets(aujourdhui=None) -> dict[str, int]:
+def compteurs_prets(aujourdhui=None) -> dict[str, int | float]:
     """Compteurs globaux affichés en tête des pages de prêts."""
     aujourdhui = aujourdhui or timezone.localdate()
+    total = Pret.objects.count()
+    en_retard = Pret.objects.filter(
+        date_retour_prevue__lt=aujourdhui
+    ).count()
     return {
-        "total": Pret.objects.count(),
-        "en_retard": Pret.objects.filter(
-            date_retour_prevue__lt=aujourdhui
-        ).count(),
+        "total": total,
+        "en_retard": en_retard,
+        "taux_retard": round(en_retard * 100 / total, 1) if total else 0.0,
     }
 
 
@@ -300,6 +316,7 @@ def historique_adherent(adherent) -> QuerySet[PretArchive]:
             "bulletin__notice",
             "exemplaire__notice",
             "exemplaire__bulletin__notice",
+            "exemplaire__site",
         )
         .order_by(F("date_debut").desc(nulls_last=True), "-legacy_arc_id")
     )

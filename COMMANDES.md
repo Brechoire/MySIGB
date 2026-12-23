@@ -190,11 +190,34 @@ Après une modification de `requirements.txt` ou `requirements-dev.txt` :
 Le logo est uploadé dans `media/identite/`, dossier ignoré par Git. `Pillow`
 est requis (présent dans `requirements.txt`). En développement, Django sert
 `/media/` lorsque `DEBUG=True`. En production, le serveur web doit servir
-**uniquement** `/media/identite/` (et non tout `MEDIA_ROOT`), pour que les
-futurs médias restent protégés par les middlewares. Formats acceptés : PNG,
-JPEG ou WebP, 2 Mo maximum. `/media/identite/` est exempté des middlewares de
-connexion et de changement de mot de passe pour rester visible sur la page de
-connexion ; la traversée `../` est neutralisée.
+**uniquement** `/media/identite/` et `/media/catalogue/couvertures/` (et non
+tout `MEDIA_ROOT`), pour que les futurs médias restent protégés par les
+middlewares. Formats acceptés pour le logo : PNG, JPEG ou WebP, 2 Mo maximum.
+`/media/identite/` est exempté des middlewares de connexion et de changement
+de mot de passe pour rester visible sur la page de connexion ; la traversée
+`../` est neutralisée.
+
+Les couvertures de notices sont extraites par `import_pmb_catalogue` dans
+`media/catalogue/couvertures/`, dossier ignoré par Git. En production, copier
+ce dossier sur le serveur après l'import, par exemple :
+
+```bash
+rsync -av --mkpath media/catalogue/couvertures/ utilisateur@serveur:/chemin/vers/MySIGB/media/catalogue/couvertures/
+```
+
+Exemple de configuration nginx pour les deux dossiers publics :
+
+```nginx
+location /media/identite/ {
+    alias /chemin/vers/MySIGB/media/identite/;
+    try_files $uri =404;
+}
+
+location /media/catalogue/couvertures/ {
+    alias /chemin/vers/MySIGB/media/catalogue/couvertures/;
+    try_files $uri =404;
+}
+```
 
 Après une modification de `package.json` :
 
@@ -223,7 +246,7 @@ Prérequis :
 ./env/bin/python manage.py import_pmb_users --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_users --source=sql/<dump>.sql --apply
 
-# 6.4 Catalogue PMB : test court, puis import complet
+# 6.4 Catalogue PMB : test court, puis import complet (notices, exemplaires et couvertures)
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --limite=50
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --limite=50 --apply
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql
@@ -240,14 +263,45 @@ Prérequis :
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --limite=50 --apply
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --apply
+
+# 6.7 Périodiques PMB : abonnements et circulation (après catalogue et adhérents)
+./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql --limite=50
+./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql
+./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql --apply
 ```
+
+### Couvertures des notices
+
+`import_pmb_catalogue --apply` alimente aussi les couvertures depuis
+`notices.thumbnail_url` :
+
+- les images embarquées `data:image/...;base64,...` sont validées puis
+  extraites dans `media/catalogue/couvertures/` ;
+- les URL d'images externes (Amazon, Decitre, etc.) sont conservées dans la
+  notice et affichées directement ;
+- les URL servies par PMB et les valeurs invalides sont ignorées et comptées
+  (`pmb_differees`, `ignorees`), en attendant une récupération ultérieure ;
+- le rapport affiche `couvertures: fichiers=… urls=… ignorees=… pmb_differees=…` ;
+- la simulation sans `--apply` n'écrit aucun fichier.
+
+Pour mettre à jour les notices et les couvertures sur une base déjà importée
+(idempotent) :
+
+```bash
+./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --apply
+```
+
+Les fichiers de `media/catalogue/couvertures/` ne sont pas versionnés par Git :
+les copier sur le serveur en production (voir § 5, Médias) et vérifier que le
+serveur web autorise ce dossier.
 
 Options utiles :
 
 - `--rejets=sql/rejets-<lot>.json` : journal local des rejets (ignoré par git).
 - `--garder-extraction` (catalogue, adhérents, prêts) : conserve le dossier temporaire
   pour diagnostic.
-- `--limite=N` (catalogue, adhérents, prêts) : borne le nombre de lignes par table.
+- `--limite=N` (catalogue, adhérents, prêts, périodiques) : borne le nombre de lignes par table.
+- `import_pmb_periodiques` : la simulation s'exécute dans une transaction annulée ; les listes virtuelles, groupes de destinataires et états clôturés sont ignorés et comptés ; la purge des lignes PMB disparues de la source est désactivée avec `--limite` ou table absente ; aucune donnée nominative dans la sortie ni dans `--rejets`.
 
 > Le rattachement des comptes à une localisation (`users.deflt_docs_location`)
 > nécessite que les sites du catalogue existent déjà : après `import_pmb_catalogue`,
@@ -262,13 +316,12 @@ Aide intégrée :
 ./env/bin/python manage.py import_pmb_catalogue --help
 ./env/bin/python manage.py import_pmb_adherents --help
 ./env/bin/python manage.py import_pmb_prets --help
+./env/bin/python manage.py import_pmb_periodiques --help
 ```
 
 Remarques :
 
-- Les imports sont indépendants ; l’ordre comptes → catalogue → adhérents → prêts
-  est conseillé (les sites des adhérents viennent du catalogue ; les prêts
-  relient adhérents, exemplaires, notices et bulletins). `import_pmb_prets`
+- Les imports sont indépendants ; l’ordre comptes → catalogue → adhérents → prêts → périodiques est conseillé (les sites des adhérents viennent du catalogue ; les prêts et la circulation des périodiques relient adhérents, exemplaires, notices et bulletins). `import_pmb_prets`
   remplace les prêts en cours par l’instantané du dump (purge des prêts rendus)
   sauf avec `--limite` ou si la table `pret` est absente du dump. L’historique
   `pret_archive` (~622 000 lignes sur le dump local, import de plusieurs
@@ -378,6 +431,7 @@ rm db.sqlite3
 | Page en 403 « Accès refusé » | Le compte n'a pas la page dans ses groupes : ouvrir `/administration/groupes/` avec le superuser et cocher la page pour l'un de ses groupes. Un compte sans groupe n'a que l'accueil. La zone `/administration/`, les fiches comptes et `/admin/` restent réservées au superuser, même pour un compte `is_staff`. |
 | Nouvelle app absente de la gestion des groupes | Vérifier que ses vues sont nommées et ses URLs incluses, lancer `migrate` ou rouvrir `/administration/groupes/` (synchronisation automatique) ; ajouter `<app>/acces_pages.py` si un libellé ou un regroupement est souhaité. |
 | Logo du réseau absent | Vérifier `media/identite/`, les droits sur `MEDIA_ROOT` et l’exemption de `/media/identite/` ; redémarrer `runserver` après une modification de settings. |
+| Couvertures absentes | Vérifier la migration `catalogue.0010`, relancer `import_pmb_catalogue --source=sql/<dump>.sql --apply`, vérifier la présence des fichiers dans `media/catalogue/couvertures/` et l’autorisation serveur de `/media/catalogue/couvertures/` en production. |
 | Logo refusé à l’upload | Formats PNG/JPEG/WebP uniquement, 2 Mo maximum ; SVG, GIF et BMP sont refusés. |
 | Page « Trop de tentatives » (429) | Protection anti-brute-force (connexion, mot de passe, `/admin/login/`, clé = IP). Patienter (header `Retry-After`), puis réessayer. Seuils via `DJANGO_RATELIMIT_CONNEXION`, `DJANGO_RATELIMIT_MOT_DE_PASSE`, `DJANGO_RATELIMIT_ADMIN` (ex. `5/5m`). En production multi-workers, prévoir un cache partagé (Redis/Memcached) au lieu du cache local par processus. |
 | Port 8000 déjà utilisé | `./env/bin/python manage.py runserver 8001` ou arrêter l’autre processus. |
