@@ -279,6 +279,8 @@ def _annoter_page_notices(page, affichage):
             "code",
             "resume",
             "numero_volume",
+            "couverture",
+            "couverture_url",
             "editeur_1",
             "editeur_1__nom",
             "editeur_2",

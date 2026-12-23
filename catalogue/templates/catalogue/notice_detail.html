@@ -11,48 +11,55 @@
             {{ retour_libelle }}
         </a>
         <header class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 @xl:px-5">
-            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h1 id="notice-titre" class="text-2xl @xl:text-3xl">{{ notice.titre|default:"(sans titre)" }}</h1>
-                {% if notice.serie or notice.numero_volume %}
-                <p class="font-semibold text-blue-900">
-                    {% if notice.serie %}{{ notice.serie }}{% endif %}
-                    {% if notice.numero_volume %}{% if notice.serie %} · {% endif %}Tome {{ notice.numero_volume }}{% endif %}
-                </p>
-                {% endif %}
-            </div>
-            {% if notice.titre_complement %}<p>{{ notice.titre_complement }}</p>{% endif %}
-            {% if notice.titre_complement_2 %}<p>{{ notice.titre_complement_2 }}</p>{% endif %}
-            {% if notice.titre_complement_3 %}<p>{{ notice.titre_complement_3 }}</p>{% endif %}
+            <div class="flex flex-col gap-4 @sm:flex-row @sm:items-start">
+                <div class="w-28 shrink-0 @sm:w-32">
+                    {% include "catalogue/partials/couverture.html" with notice=notice %}
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <h1 id="notice-titre" class="text-2xl @xl:text-3xl">{{ notice.titre|default:"(sans titre)" }}</h1>
+                        {% if notice.serie or notice.numero_volume %}
+                        <p class="font-semibold text-blue-900">
+                            {% if notice.serie %}{{ notice.serie }}{% endif %}
+                            {% if notice.numero_volume %}{% if notice.serie %} · {% endif %}Tome {{ notice.numero_volume }}{% endif %}
+                        </p>
+                        {% endif %}
+                    </div>
+                    {% if notice.titre_complement %}<p>{{ notice.titre_complement }}</p>{% endif %}
+                    {% if notice.titre_complement_2 %}<p>{{ notice.titre_complement_2 }}</p>{% endif %}
+                    {% if notice.titre_complement_3 %}<p>{{ notice.titre_complement_3 }}</p>{% endif %}
 
-            {% if responsabilites %}
-            <ul id="auteurs" aria-label="Auteurs" class="flex list-none flex-wrap gap-x-5 space-y-0 p-0">
-                {% for responsabilite in responsabilites %}
-                <li class="flex max-w-full flex-wrap items-center gap-x-2">
-                    {% include "catalogue/partials/lien_auteur.html" with auteur=responsabilite.auteur next_url=request.get_full_path classe="inline-flex min-h-11 min-w-11 max-w-full items-center wrap-anywhere" %}
-                    {% if responsabilite.fonction == "070" %}
-                    <span class="text-xs text-gray-600">Auteur</span>
-                    {% elif responsabilite.fonction %}
-                    <span class="text-xs text-gray-600">Fonction PMB {{ responsabilite.fonction }}</span>
+                    {% if responsabilites %}
+                    <ul id="auteurs" aria-label="Auteurs" class="flex list-none flex-wrap gap-x-5 space-y-0 p-0">
+                        {% for responsabilite in responsabilites %}
+                        <li class="flex max-w-full flex-wrap items-center gap-x-2">
+                            {% include "catalogue/partials/lien_auteur.html" with auteur=responsabilite.auteur next_url=request.get_full_path classe="inline-flex min-h-11 min-w-11 max-w-full items-center wrap-anywhere" %}
+                            {% if responsabilite.fonction == "070" %}
+                            <span class="text-xs text-gray-600">Auteur</span>
+                            {% elif responsabilite.fonction %}
+                            <span class="text-xs text-gray-600">Fonction PMB {{ responsabilite.fonction }}</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
                     {% endif %}
-                </li>
-                {% endfor %}
-            </ul>
-            {% endif %}
 
-            {% if type_principal or notice.annee or categories %}
-            <ul class="flex list-none flex-wrap items-center gap-x-4 gap-y-1 space-y-0 p-0 text-sm text-gray-700" aria-label="Repères de la notice">
-                {% if type_principal %}
-                <li class="flex items-center gap-2">
-                    {% include "partials/icone.html" with nom=type_principal|icone_type classe="size-5 shrink-0 text-blue-700" %}
-                    {{ type_principal }}
-                </li>
-                {% endif %}
-                {% if notice.annee %}<li><span class="sr-only">Année </span>{{ notice.annee }}</li>{% endif %}
-                {% for categorie in categories %}
-                <li class="rounded-md bg-white px-2 text-sm text-blue-900"><span class="sr-only">Catégorie : </span>{{ categorie.libelle }}</li>
-                {% endfor %}
-            </ul>
-            {% endif %}
+                    {% if type_principal or notice.annee or categories %}
+                    <ul class="flex list-none flex-wrap items-center gap-x-4 gap-y-1 space-y-0 p-0 text-sm text-gray-700" aria-label="Repères de la notice">
+                        {% if type_principal %}
+                        <li class="flex items-center gap-2">
+                            {% include "partials/icone.html" with nom=type_principal|icone_type classe="size-5 shrink-0 text-blue-700" %}
+                            {{ type_principal }}
+                        </li>
+                        {% endif %}
+                        {% if notice.annee %}<li><span class="sr-only">Année </span>{{ notice.annee }}</li>{% endif %}
+                        {% for categorie in categories %}
+                        <li class="rounded-md bg-white px-2 text-sm text-blue-900"><span class="sr-only">Catégorie : </span>{{ categorie.libelle }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+            </div>
         </header>
     </div>
 

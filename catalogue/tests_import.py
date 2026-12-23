@@ -1,4 +1,5 @@
 """Tests de l'import du catalogue PMB (dump synthétique, aucune donnée réelle)."""
+import base64
 import io
 import tempfile
 from pathlib import Path
@@ -161,11 +162,12 @@ CREATE TABLE `notices` (
   `create_date` datetime NOT NULL DEFAULT '2005-01-01 00:00:00',
   `update_date` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `signature` varchar(255) NOT NULL DEFAULT '',
+  `thumbnail_url` mediumblob NOT NULL,
   `date_parution` date NOT NULL DEFAULT '0000-00-00',
   `indexation_lang` varchar(20) NOT NULL DEFAULT '',
   PRIMARY KEY (`notice_id`)
 ) ENGINE=MyISAM;
-INSERT INTO `notices` VALUES (1000,'a','Les Misérables','roman','','',0,'',1,0,10,20,'1862','','','978-2-1234','600','','','','','','','','', 'm','0',1,'','19.90','2020-01-15 10:00:00','2021-02-01 12:00:00','','0000-00-00','fr'),(1001,'a','Suite','','','',1000,'',999,0,0,0,'1900','','','','','','','','','','','','','m','1',1,'','','2020-01-16 10:00:00','2021-02-02 12:00:00','','1900-01-01','');
+INSERT INTO `notices` VALUES (1000,'a','Les Misérables','roman','','',0,'',1,0,10,20,'1862','','','978-2-1234','600','','','','','','','','', 'm','0',1,'','19.90','2020-01-15 10:00:00','2021-02-01 12:00:00','','https://exemple.test/couverture-1000.webp','0000-00-00','fr'),(1001,'a','Suite','','','',1000,'',999,0,0,0,'1900','','','','','','','','','','','','','m','1',1,'','','2020-01-16 10:00:00','2021-02-02 12:00:00','','','1900-01-01','');
 CREATE TABLE `bulletins` (
   `bulletin_id` int(8) unsigned NOT NULL AUTO_INCREMENT,
   `bulletin_numero` varchar(255) NOT NULL DEFAULT '',
@@ -225,6 +227,12 @@ INSERT INTO `notices_categories` VALUES (1000,100,1,1,0);
 """
 
 
+PNG_1X1 = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+    "+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+
+
 def _dump() -> Path:
     dossier = Path(tempfile.mkdtemp())
     chemin = dossier / "catalogue_fictif.sql"
@@ -265,6 +273,17 @@ class ImportCatalogueCommandeTest(TestCase):
         self.assertEqual(Exemplaire.objects.count(), 2)
         self.assertEqual(Responsabilite.objects.count(), 1)
         self.assertEqual(NoticeCategorie.objects.count(), 1)
+
+    def test_couvertures_url_externe_et_vide(self):
+        self._commande("--apply")
+        notice = Notice.objects.get(legacy_notice_id=1000)
+        self.assertEqual(
+            notice.couverture_url, "https://exemple.test/couverture-1000.webp"
+        )
+        self.assertFalse(notice.couverture)
+        autre = Notice.objects.get(legacy_notice_id=1001)
+        self.assertEqual(autre.couverture_url, "")
+        self.assertFalse(autre.couverture)
 
     def test_relations_et_valeurs(self):
         self._commande("--apply")
@@ -403,8 +422,145 @@ class ImportCatalogueCommandeTest(TestCase):
 
     def test_sortie_ne_contient_aucune_donnee(self):
         sortie = self._commande("--apply")
-        for interdit in ("Hugo", "Misérables", "000123", "Gallimard", "Editeur X"):
+        for interdit in (
+            "Hugo",
+            "Misérables",
+            "000123",
+            "Gallimard",
+            "Editeur X",
+            "couverture-1000",
+        ):
             self.assertNotIn(interdit, sortie)
+
+    def test_couverture_data_uri_extraite_en_fichier_local(self):
+        png = base64.b64decode(PNG_1X1)
+        chemin = Path(tempfile.mkdtemp()) / "catalogue_couverture.sql"
+        chemin.write_text(
+            DUMP.replace(
+                "https://exemple.test/couverture-1000.webp",
+                f"data:image/png;base64,{PNG_1X1}",
+            ),
+            encoding="utf-8",
+        )
+        with tempfile.TemporaryDirectory() as media_root, self.settings(
+            MEDIA_ROOT=media_root
+        ):
+            sortie = io.StringIO()
+            call_command(
+                "import_pmb_catalogue",
+                f"--source={chemin}",
+                "--apply",
+                stdout=sortie,
+            )
+            notice = Notice.objects.get(legacy_notice_id=1000)
+            self.assertTrue(
+                notice.couverture.name.startswith("catalogue/couvertures/1000-")
+            )
+            self.assertTrue(notice.couverture.name.endswith(".png"))
+            self.assertEqual(notice.couverture_url, "")
+            fichier = Path(media_root) / notice.couverture.name
+            self.assertTrue(fichier.is_file())
+            self.assertEqual(fichier.read_bytes(), png)
+            self.assertIn("couvertures: fichiers=1", sortie.getvalue())
+            self.assertNotIn(PNG_1X1, sortie.getvalue())
+
+            # Idempotence : même fichier, pas de nouvelle copie.
+            avant = notice.couverture.name
+            call_command(
+                "import_pmb_catalogue",
+                f"--source={chemin}",
+                "--apply",
+                stdout=io.StringIO(),
+            )
+            self.assertEqual(
+                Notice.objects.get(legacy_notice_id=1000).couverture.name,
+                avant,
+            )
+            fichiers = list(
+                (Path(media_root) / "catalogue" / "couvertures").iterdir()
+            )
+            self.assertEqual(len(fichiers), 1)
+
+    def test_couverture_data_uri_dry_run_n_ecrit_aucun_fichier(self):
+        chemin = Path(tempfile.mkdtemp()) / "catalogue_couverture.sql"
+        chemin.write_text(
+            DUMP.replace(
+                "https://exemple.test/couverture-1000.webp",
+                f"data:image/png;base64,{PNG_1X1}",
+            ),
+            encoding="utf-8",
+        )
+        with tempfile.TemporaryDirectory() as media_root, self.settings(
+            MEDIA_ROOT=media_root
+        ):
+            self._commande()
+            self.assertEqual(Notice.objects.count(), 0)
+            self.assertFalse(
+                (Path(media_root) / "catalogue" / "couvertures").exists()
+            )
+
+    def test_couverture_url_pmb_et_valeur_invalide_ignorees(self):
+        chemin = Path(tempfile.mkdtemp()) / "catalogue_couverture.sql"
+        chemin.write_text(
+            DUMP.replace(
+                "https://exemple.test/couverture-1000.webp",
+                "http://ccsa.reseaubibli.fr/getimage.php?notice_id=1000",
+            ).replace(
+                "2021-02-02 12:00:00','','','1900-01-01'",
+                "2021-02-02 12:00:00','','texte invalide','1900-01-01'",
+            ),
+            encoding="utf-8",
+        )
+        with tempfile.TemporaryDirectory() as media_root, self.settings(
+            MEDIA_ROOT=media_root
+        ):
+            sortie = io.StringIO()
+            call_command(
+                "import_pmb_catalogue",
+                f"--source={chemin}",
+                "--apply",
+                stdout=sortie,
+            )
+            for identifiant in (1000, 1001):
+                notice = Notice.objects.get(legacy_notice_id=identifiant)
+                self.assertEqual(notice.couverture_url, "")
+                self.assertFalse(notice.couverture)
+            self.assertIn("pmb_differees=1", sortie.getvalue())
+            self.assertIn("ignorees=1", sortie.getvalue())
+
+    def test_couverture_remplacee_supprime_ancien_fichier_local(self):
+        chemin_data = Path(tempfile.mkdtemp()) / "catalogue_couverture.sql"
+        chemin_data.write_text(
+            DUMP.replace(
+                "https://exemple.test/couverture-1000.webp",
+                f"data:image/png;base64,{PNG_1X1}",
+            ),
+            encoding="utf-8",
+        )
+        with tempfile.TemporaryDirectory() as media_root, self.settings(
+            MEDIA_ROOT=media_root
+        ):
+            call_command(
+                "import_pmb_catalogue",
+                f"--source={chemin_data}",
+                "--apply",
+                stdout=io.StringIO(),
+            )
+            ancien = Notice.objects.get(legacy_notice_id=1000).couverture.name
+            self.assertTrue((Path(media_root) / ancien).is_file())
+            call_command(
+                "import_pmb_catalogue",
+                f"--source={_dump()}",
+                "--apply",
+                stdout=io.StringIO(),
+            )
+            notice = Notice.objects.get(legacy_notice_id=1000)
+            self.assertFalse(notice.couverture)
+            self.assertEqual(
+                notice.couverture_url,
+                "https://exemple.test/couverture-1000.webp",
+            )
+            self.assertFalse((Path(media_root) / ancien).exists())
 
     def test_limite_borne_les_lignes(self):
         self._commande("--apply", "--limite=1")

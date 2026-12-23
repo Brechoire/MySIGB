@@ -1,0 +1,22 @@
+{% comment %}
+Couverture de notice : fichier local extrait du dump, URL externe directe,
+ou visuel de remplacement « Pas de couverture ».
+{% endcomment %}
+<div class="aspect-[2/3] w-full overflow-hidden rounded-lg {% if notice.couverture or notice.couverture_url %}border border-gray-200 bg-white{% else %}border border-dashed border-gray-300 bg-gray-100{% endif %}">
+    {% if notice.couverture %}
+    <img src="{{ notice.couverture.url }}" alt="Couverture de {{ notice.titre|default:'(sans titre)' }}" loading="lazy" decoding="async" class="h-full w-full object-contain" data-couverture>
+    {% elif notice.couverture_url %}
+    <img src="{{ notice.couverture_url }}" alt="Couverture de {{ notice.titre|default:'(sans titre)' }}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="h-full w-full object-contain" data-couverture>
+    {% endif %}
+    {% if notice.couverture or notice.couverture_url %}
+    <span class="hidden h-full w-full flex-col items-center justify-center gap-1.5 p-2 text-center text-xs font-medium text-gray-600" data-couverture-repli role="img" aria-label="Pas de couverture">
+        {% include "partials/icone.html" with nom="livre" classe="size-6 shrink-0 text-gray-400" %}
+        <span>Pas de couverture</span>
+    </span>
+    {% else %}
+    <span class="flex h-full w-full flex-col items-center justify-center gap-1.5 p-2 text-center text-xs font-medium text-gray-600" role="img" aria-label="Pas de couverture">
+        {% include "partials/icone.html" with nom="livre" classe="size-6 shrink-0 text-gray-400" %}
+        <span>Pas de couverture</span>
+    </span>
+    {% endif %}
+</div>

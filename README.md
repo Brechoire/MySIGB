@@ -91,6 +91,17 @@ les permissions Django `acces.page_<clé>`, utilisées par le middleware
 `AccesPageMiddleware` ; l'admin Django n'est plus le parcours de gestion des
 groupes.
 
+## Catalogue et couvertures
+
+Les notices affichent une couverture sur la fiche notice et dans les cartes
+du catalogue, avec le visuel « Pas de couverture » lorsqu'aucune image n'est
+disponible ou ne se charge pas. L'import `import_pmb_catalogue` lit
+`notices.thumbnail_url` : les images embarquées (`data:image/...;base64,...`)
+sont extraites dans `media/catalogue/couvertures/` (non versionné, à copier
+sur le serveur), les URL d'images externes (Amazon, Decitre, etc.) sont
+conservées dans `Notice.couverture_url`, et les URL servies par PMB sont
+différées pour une récupération ultérieure.
+
 ## Adhérents
 
 La page `/adherents/` est un miroir en lecture seule des lecteurs PMB (liste,

@@ -585,6 +585,33 @@ class CatalogueVuesTest(TestCase):
         self.assertNotContains(reponse, "<dd>—</dd>", html=True)
         self.assertContains(reponse, "Boruto", count=1)
 
+    def test_fiche_affiche_couverture_placeholder_et_url_externe(self):
+        reponse = self.client.get("/catalogue/1/")
+        self.assertContains(reponse, "Pas de couverture")
+        self.assertNotContains(reponse, "data-couverture>")
+
+        self.notice.couverture_url = "https://exemple.test/couverture.webp"
+        self.notice.save(update_fields=["couverture_url"])
+        reponse = self.client.get("/catalogue/1/")
+        self.assertContains(
+            reponse, 'src="https://exemple.test/couverture.webp"'
+        )
+        self.assertContains(
+            reponse, 'alt="Couverture de Les Misérables"'
+        )
+        self.assertContains(reponse, 'referrerpolicy="no-referrer"')
+        self.assertContains(reponse, "data-couverture-repli")
+
+        self.notice.couverture = "catalogue/couvertures/1-locale.png"
+        self.notice.save(update_fields=["couverture"])
+        reponse = self.client.get("/catalogue/1/")
+        self.assertContains(
+            reponse, 'src="/media/catalogue/couvertures/1-locale.png"'
+        )
+        self.assertNotContains(
+            reponse, 'src="https://exemple.test/couverture.webp"'
+        )
+
     def test_fiche_roles_auteurs_et_liens_de_retour(self):
         hugo = Auteur.objects.create(legacy_author_id=10, nom="Hugo, Victor")
         illustrateur = Auteur.objects.create(
