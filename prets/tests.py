@@ -171,7 +171,12 @@ class PretsVuesTest(TestCase):
         ]
 
     def test_page_declaree_dans_le_registre(self):
-        for vue in ("prets:index", "prets:retards", "prets:adherent"):
+        for vue in (
+            "prets:index",
+            "prets:retards",
+            "prets:adherent",
+            "prets:historique",
+        ):
             with self.subTest(vue=vue):
                 page = registre.page_pour_vue(vue)
                 self.assertEqual(page.cle, "prets_consultation")
@@ -182,6 +187,7 @@ class PretsVuesTest(TestCase):
             "/prets/",
             "/prets/retards/",
             "/prets/adherents/10/",
+            "/prets/adherents/10/historique/",
         ):
             with self.subTest(url=url):
                 reponse = Client().get(url)
@@ -194,6 +200,7 @@ class PretsVuesTest(TestCase):
             "/prets/",
             "/prets/retards/",
             "/prets/adherents/10/",
+            "/prets/adherents/10/historique/",
         ):
             with self.subTest(url=url):
                 self.assertEqual(client.get(url).status_code, 403)
@@ -824,6 +831,103 @@ class PretsVuesTest(TestCase):
     def test_page_adherent_inconnu(self):
         self.assertEqual(
             self.client_autorise.get("/prets/adherents/999/").status_code, 404
+        )
+
+    def test_page_historique_adherent_paginee_et_triee(self):
+        reponse = self.client_autorise.get("/prets/adherents/10/historique/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["nb_historique"], 22)
+        page = reponse.context["page"]
+        archives = list(page.object_list)
+        self.assertEqual(len(archives), 20)
+        self.assertEqual(archives[0].legacy_arc_id, 22)
+        self.assertEqual(archives[-1].legacy_arc_id, 3)
+        self.assertContains(reponse, "Historique des prêts")
+        self.assertContains(reponse, "22 prêts archivés")
+        self.assertContains(reponse, "Page 1 sur 2")
+        self.assertContains(
+            reponse,
+            'aria-label="Historique des prêts de Marie Dupont, '
+            'du plus récent au plus ancien"',
+        )
+        self.assertContains(reponse, "Retour aux prêts en cours")
+        self.assertNotContains(reponse, 'href="/adherents/10/"')
+        self.assertNotContains(reponse, "Voir la fiche adhérent")
+
+        reponse = self.client_autorise.get(
+            "/prets/adherents/10/historique/", {"page": 2}
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(len(reponse.context["page"].object_list), 2)
+        self.assertEqual(
+            [pret.legacy_arc_id for pret in reponse.context["page"].object_list],
+            [2, 1],
+        )
+        self.assertFalse(reponse.context["page"].has_next())
+
+    def test_page_historique_adherent_avec_droit_adherents(self):
+        client = _client(
+            acces=("prets_consultation", "adherents_lecteurs"),
+            username="agent-historique-adherents",
+        )
+        reponse = client.get("/prets/adherents/10/historique/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertTrue(reponse.context["peut_voir_fiche"])
+        self.assertContains(reponse, "Retour à la fiche adhérent")
+        self.assertContains(reponse, "Voir la fiche adhérent")
+        self.assertContains(reponse, 'href="/adherents/10/"')
+        for donnee in (
+            "12 rue des Lilas",
+            "59100",
+            "Roubaix",
+            "marie.dupont@example.test",
+            "0611223344",
+        ):
+            with self.subTest(donnee=donnee):
+                self.assertNotContains(reponse, donnee)
+
+    def test_page_historique_adherent_sans_archive(self):
+        self.client_autorise.get("/prets/adherents/10/historique/")
+        PretArchive.objects.filter(adherent=self.marie).delete()
+        reponse = self.client_autorise.get("/prets/adherents/10/historique/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "Aucun prêt archivé pour cet adhérent.")
+        self.assertNotContains(reponse, "Pagination")
+
+    def test_page_historique_adherent_requetes_constantes(self):
+        self.client_autorise.get("/prets/adherents/10/historique/")
+        with CaptureQueriesContext(connection) as requetes_page_1:
+            reponse = self.client_autorise.get(
+                "/prets/adherents/10/historique/"
+            )
+        self.assertEqual(reponse.status_code, 200)
+        for numero in range(23, 43):
+            debut = self.maintenant - timedelta(days=60 - numero)
+            PretArchive.objects.create(
+                legacy_arc_id=numero,
+                date_debut=debut,
+                date_fin=debut + timedelta(days=5),
+                legacy_idempr=10,
+                legacy_idexpl=101,
+                legacy_idnotice=501,
+                adherent=self.marie,
+                exemplaire=self.ex_roman_a,
+                notice=self.notice_roman,
+            )
+        with CaptureQueriesContext(connection) as requetes_plus:
+            reponse = self.client_autorise.get(
+                "/prets/adherents/10/historique/"
+            )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertEqual(reponse.context["nb_historique"], 42)
+        self.assertEqual(len(requetes_page_1), len(requetes_plus))
+
+    def test_page_historique_adherent_inconnu(self):
+        self.assertEqual(
+            self.client_autorise.get(
+                "/prets/adherents/999/historique/"
+            ).status_code,
+            404,
         )
 
     def test_documents_inconnus_et_exemplaire_inconnu(self):

@@ -335,10 +335,25 @@ class AdherentsVuesTest(TestCase):
         self.assertContains(reponse, "En retard de 2 jours")
         self.assertContains(reponse, "Le livre")
         self.assertContains(reponse, 'href="/prets/adherents/10/"')
+        self.assertContains(reponse, 'href="/prets/adherents/10/historique/"')
+        self.assertContains(reponse, "Voir tout l’historique")
         self.assertContains(reponse, "6 prêts archivés")
         self.assertContains(
             reponse, "Les cinq prêts archivés les plus récents."
         )
+
+    def test_fiche_sans_legende_code_couleur_retards(self):
+        self._creer_prets()
+        client = _client(
+            acces=("adherents_lecteurs", "prets_consultation"),
+            username="agent-adherents-sans-legende",
+        )
+        reponse = client.get("/adherents/10/")
+        self.assertEqual(reponse.status_code, 200)
+        self.assertContains(reponse, "En retard de 2 jours")
+        self.assertContains(reponse, 'data-couleur="jaune"')
+        self.assertNotContains(reponse, "Code couleur des retards")
+        self.assertNotContains(reponse, "niveau 1")
 
     def test_fiche_historique_affiche_cote_localisation_et_duree(self):
         self._creer_prets()

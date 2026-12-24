@@ -35,6 +35,19 @@ from .services import (
 )
 
 
+def _libelle_retour(retour_url: str) -> str:
+    """Libellé du lien de retour adapté à la page d'origine."""
+    chemin = retour_url.split("?", 1)[0].split("#", 1)[0]
+    if chemin.startswith("/catalogue/exemplaires"):
+        return "Retour aux exemplaires"
+    if chemin.startswith("/catalogue/"):
+        dernier = chemin.rstrip("/").rsplit("/", 1)[-1]
+        if dernier.isdigit():
+            return "Retour à la notice"
+        return "Retour au catalogue"
+    return "Retour à la liste des adhérents"
+
+
 def _url_fiche(adherent: Adherent, retour_url: str) -> str:
     url = reverse("adherents:detail", args=[adherent.legacy_empr_id])
     if retour_url:
@@ -136,11 +149,11 @@ def detail(request, empr_id: int):
         ).prefetch_related("groupes"),
         legacy_empr_id=empr_id,
     )
+    retour_url = url_retour_sure(request, reverse("adherents:index"))
     contexte = {
         "adherent": adherent,
-        "retour_url": url_retour_sure(
-            request, reverse("adherents:index")
-        ),
+        "retour_url": retour_url,
+        "retour_libelle": _libelle_retour(retour_url),
     }
     if utilisateur_peut_voir_vue(request.user, "prets:index"):
         prets_en_cours = list(prets_en_cours_adherent(adherent))

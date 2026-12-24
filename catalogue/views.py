@@ -25,6 +25,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from acces.regles import utilisateur_peut_voir_vue
 from accounts.models import AffichageCatalogue, Preferences
+from prets.models import ParametresRetards
 
 from .autocompletion import suggerer_champ
 from .forms import (
@@ -65,6 +66,7 @@ RELATIONS_EXEMPLAIRE = (
     "section",
     "statut",
     "type_document",
+    "pret_en_cours",
 )
 MODES_AFFICHAGE = frozenset(choix.value for choix in AffichageCatalogue)
 
@@ -139,6 +141,32 @@ def _affichage_catalogue(request) -> str:
     if preferences and preferences.affichage_catalogue in MODES_AFFICHAGE:
         return preferences.affichage_catalogue
     return AffichageCatalogue.TABLEAU
+
+
+def _contexte_situation_exemplaires(request, exemplaires) -> dict[str, object]:
+    """Permission Prêts et couleurs de retard pour l'affichage des exemplaires.
+
+    Les exemplaires doivent avoir été chargés avec ``pret_en_cours`` afin
+    d'éviter toute requête par ligne. Les paramètres de couleur ne sont lus
+    que pour un compte autorisé à consulter les prêts et si un retard est
+    effectivement affiché.
+    """
+    peut_voir_prets = utilisateur_peut_voir_vue(request.user, "prets:index")
+    peut_voir_fiche_adherent = peut_voir_prets and utilisateur_peut_voir_vue(
+        request.user, "adherents:detail"
+    )
+    parametres_retards = None
+    if peut_voir_prets and any(
+        (pret := getattr(exemplaire, "pret_en_cours", None)) is not None
+        and pret.est_en_retard
+        for exemplaire in exemplaires
+    ):
+        parametres_retards = ParametresRetards.charger()
+    return {
+        "peut_voir_prets": peut_voir_prets,
+        "peut_voir_fiche_adherent": peut_voir_fiche_adherent,
+        "parametres_retards": parametres_retards,
+    }
 
 
 def _redirection_resultats(
@@ -500,7 +528,14 @@ def notice_detail(request, notice_id: int):
         Exemplaire.objects.filter(
             Q(notice=notice) | Q(bulletin__notice=notice)
         )
-        .select_related("site", "section", "statut", "type_document", "bulletin")
+        .select_related(
+            "site",
+            "section",
+            "statut",
+            "type_document",
+            "bulletin",
+            "pret_en_cours",
+        )
         .order_by("legacy_expl_id")
     )
     responsables = list(notice.responsabilites.all())
@@ -542,6 +577,7 @@ def notice_detail(request, notice_id: int):
             "a_contenu_editorial": a_contenu_editorial,
             "retour_url": retour_url,
             "retour_libelle": retour_libelle,
+            **_contexte_situation_exemplaires(request, exemplaires),
         },
     )
 
@@ -740,5 +776,6 @@ def exemplaires(request):
             "par_page": par_page,
             "tailles_page": _tailles_page(par_page),
             "action_taille_page": reverse("catalogue:exemplaires"),
+            **_contexte_situation_exemplaires(request, page.object_list),
         },
     )
