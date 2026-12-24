@@ -7,6 +7,7 @@ from accounts.models import Compte
 TOUTES_LES_PAGES = (
     "catalogue_notices",
     "catalogue_exemplaires",
+    "paniers_consultation",
     "adherents_lecteurs",
     "prets_consultation",
     "periodiques_circulation",
@@ -181,6 +182,43 @@ class NavigationModulesTest(TestCase):
             ["Exemplaires"],
         )
         self.assertNotContains(reponse, 'href="/catalogue/"')
+
+    def test_panier_lien_visible_et_actif_avec_permission(self):
+        client = _client(acces=("catalogue_exemplaires", "paniers_consultation"))
+        reponse = client.get("/paniers/")
+        self.assertEqual(reponse.status_code, 200)
+        navigation = reponse.context["navigation"]
+        self.assertEqual(navigation["module_actif"], "catalogue")
+        panier = next(
+            groupe
+            for groupe in navigation["sidebar_groupes"]
+            if groupe["titre"] == "Panier"
+        )
+        self.assertTrue(panier["ouvert"])
+        self.assertEqual(
+            [lien["label"] for lien in panier["liens"]],
+            ["Voir le panier"],
+        )
+        self.assertEqual(panier["liens"][0]["url"], "/paniers/")
+        self.assertTrue(panier["liens"][0]["actif"])
+
+    def test_panier_lien_masque_sans_permission(self):
+        reponse = _client(acces=("catalogue_exemplaires",)).get(
+            "/catalogue/exemplaires/"
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertNotContains(reponse, 'href="/paniers/"')
+        self.assertNotContains(reponse, "Voir le panier")
+
+    def test_compte_limite_aux_paniers_accede_au_module_catalogue(self):
+        reponse = _client(acces=("paniers_consultation",)).get("/")
+        modules = {
+            module["id"]: module
+            for module in reponse.context["navigation"]["modules"]
+        }
+        self.assertEqual(modules["catalogue"]["url"], "/paniers/")
+        self.assertContains(reponse, 'href="/paniers/"')
+        self.assertNotContains(reponse, "pas encore accès aux pages fonctionnelles")
 
     def test_sans_droit_aucun_lien_fonctionnel_dans_pied_de_page(self):
         reponse = _client().get("/")

@@ -60,7 +60,7 @@ class GestionGroupesTest(TestCase):
         self.assertContains(reponse, "Aucun groupe pour le moment")
         self.assertContains(reponse, "Créer le premier groupe")
         self.assertContains(reponse, "Comment fonctionnent les accès ?")
-        self.assertContains(reponse, "9 pages protégées détectées")
+        self.assertContains(reponse, "10 pages protégées détectées")
         self.assertContains(
             reponse,
             "La zone Administration (tableau de bord, comptes, groupes, personnalisation) est réservée au compte superadministrateur",
@@ -163,6 +163,7 @@ class GestionGroupesTest(TestCase):
                 "Notices": True,
                 "Modification des notices": False,
                 "Exemplaires": False,
+                "Paniers d'exemplaires": False,
             },
         )
         self.assertEqual(sections["Suivi"], {"Suivi des travaux": False})
@@ -593,6 +594,7 @@ class SecuriteGestionGroupesTest(TestCase):
                 "catalogue_notices",
                 "catalogue_modification",
                 "catalogue_exemplaires",
+                "paniers_consultation",
                 "prets_consultation",
                 "periodiques_circulation",
                 "suivi_travaux",

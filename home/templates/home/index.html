@@ -132,7 +132,7 @@
                 </span>
             </a>
         </div>
-        {% if not user|peut_voir:"catalogue:index" and not user|peut_voir:"catalogue:exemplaires" and not user|peut_voir:"adherents:index" and not user|peut_voir:"changelog:index" %}
+        {% if not user|peut_voir:"catalogue:index" and not user|peut_voir:"catalogue:exemplaires" and not user|peut_voir:"paniers:index" and not user|peut_voir:"adherents:index" and not user|peut_voir:"changelog:index" %}
         <div role="status" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-base text-amber-900">
             Votre compte n'a pas encore accès aux pages fonctionnelles. Un superadministrateur doit vous ajouter à un groupe depuis « Groupes et permissions ».
         </div>

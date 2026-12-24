@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     'changelog',
     'home',
     'identite',
+    'paniers',
     'periodiques',
     'prets',
 ]
