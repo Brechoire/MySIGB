@@ -312,6 +312,7 @@ class AdministrationNavigationTest(TestCase):
                 "Comptes structures",
                 "Groupes et permissions",
                 "Localisations des comptes",
+                "Paniers PMB en attente",
                 "Paramètres des retards",
                 "Personnalisation",
             ],
@@ -320,11 +321,13 @@ class AdministrationNavigationTest(TestCase):
         self.assertIn("Comptes structures", labels)
         self.assertIn("Groupes et permissions", labels)
         self.assertIn("Localisations des comptes", labels)
+        self.assertIn("Paniers PMB en attente", labels)
         self.assertIn("Paramètres des retards", labels)
         self.assertIn("Personnalisation", labels)
         self.assertEqual(navigation["module_actif"], "administration")
         self.assertContains(reponse, 'href="/administration/groupes/"')
         self.assertContains(reponse, 'href="/administration/localisations-comptes/"')
+        self.assertContains(reponse, 'href="/administration/paniers-pmb/"')
         self.assertContains(reponse, 'href="/administration/retards/"')
         self.assertContains(reponse, 'href="/administration/personnalisation/"')
         self.assertContains(reponse, 'href="/admin/accounts/compte/"')
@@ -425,6 +428,7 @@ class AdministrationNavigationTest(TestCase):
                 f"./env/bin/python manage.py import_pmb_users --source={dump} --apply",
                 f"./env/bin/python manage.py import_pmb_catalogue --source={dump} --apply",
                 f"./env/bin/python manage.py import_pmb_users --source={dump} --apply",
+                f"./env/bin/python manage.py import_pmb_paniers --source={dump} --apply",
                 f"./env/bin/python manage.py import_pmb_adherents --source={dump} --apply",
                 f"./env/bin/python manage.py import_pmb_prets --source={dump} --apply",
                 f"./env/bin/python manage.py import_pmb_periodiques --source={dump} --apply",

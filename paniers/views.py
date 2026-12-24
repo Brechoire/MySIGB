@@ -17,6 +17,7 @@ from django.views.decorators.http import (
     require_POST,
 )
 
+from acces.decorateurs import superuser_requis
 from catalogue.models import Exemplaire
 
 from .forms import (
@@ -27,10 +28,12 @@ from .forms import (
     PartagePanierForm,
     PointerExemplaireForm,
     ScanCodeBarresForm,
+    ValidationPanierPMBForm,
 )
 from .models import (
     LigneExemplaire,
     Panier,
+    PanierPMBEnAttente,
     PartagePanier,
     RolePanier,
     TypePanier,
@@ -898,3 +901,77 @@ def supprimer_partage(request, panier_id: int, partage_id: int):
     if role_effectif(panier, request.user) is None:
         return redirect("paniers:index")
     return redirect("paniers:partages", panier_id=panier.pk)
+
+
+@superuser_requis
+@never_cache
+@require_GET
+def paniers_pmb_en_attente(request):
+    """Liste des paniers PMB importés en attente de validation."""
+    attentes = list(
+        PanierPMBEnAttente.objects.select_related("proprietaire_propose").order_by(
+            "source", "legacy_id"
+        )
+    )
+    return render(
+        request,
+        "paniers/administration_en_attente.html",
+        {
+            "attentes": attentes,
+            "nb_attentes": len(attentes),
+        },
+    )
+
+
+@superuser_requis
+@never_cache
+@require_http_methods(["GET", "POST"])
+def valider_panier_pmb(request, pk: int):
+    """Corriger propriétaire et partages proposés puis valider un panier PMB."""
+    attente = get_object_or_404(
+        PanierPMBEnAttente.objects.select_related("proprietaire_propose"),
+        pk=pk,
+    )
+    if request.method == "POST":
+        if not attente.complet:
+            form = ValidationPanierPMBForm(attente=attente)
+            messages.error(
+                request,
+                (
+                    "Ce panier PMB est incomplet : des références "
+                    "d’exemplaires sont introuvables. Il ne peut pas être "
+                    "validé en l’état."
+                ),
+            )
+            return render(
+                request,
+                "paniers/administration_valider.html",
+                {
+                    "attente": attente,
+                    "form": form,
+                    "champs_partages": form.champs_partages_pour_gabarit(),
+                },
+            )
+        form = ValidationPanierPMBForm(request.POST, attente=attente)
+        if form.is_valid():
+            try:
+                panier = form.enregistrer()
+            except ValidationError as exc:
+                form.add_error(None, exc.messages)
+            else:
+                messages.success(
+                    request,
+                    f"Le panier « {panier.nom} » a été validé.",
+                )
+                return redirect("paniers_admin:en_attente")
+    else:
+        form = ValidationPanierPMBForm(attente=attente)
+    return render(
+        request,
+        "paniers/administration_valider.html",
+        {
+            "attente": attente,
+            "form": form,
+            "champs_partages": form.champs_partages_pour_gabarit(),
+        },
+    )

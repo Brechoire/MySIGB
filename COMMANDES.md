@@ -252,23 +252,39 @@ Prérequis :
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_catalogue --source=sql/<dump>.sql --apply
 
-# 6.5 Adhérents PMB : simulation puis écriture (après le catalogue pour les sites)
+# 6.5 Paniers d'exemplaires PMB : préparation en attente puis validation dans /administration/paniers-pmb/
+./env/bin/python manage.py import_pmb_paniers --source=sql/<dump>.sql
+./env/bin/python manage.py import_pmb_paniers --source=sql/<dump>.sql --apply
+
+# 6.6 Adhérents PMB : simulation puis écriture (après le catalogue pour les sites)
 ./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --limite=50
 ./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --limite=50 --apply
 ./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_adherents --source=sql/<dump>.sql --apply
 
-# 6.6 Prêts PMB : encours + historique (après catalogue et adhérents)
+# 6.7 Prêts PMB : encours + historique (après catalogue et adhérents)
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --limite=50
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --limite=50 --apply
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_prets --source=sql/<dump>.sql --apply
 
-# 6.7 Périodiques PMB : abonnements et circulation (après catalogue et adhérents)
+# 6.8 Périodiques PMB : abonnements et circulation (après catalogue et adhérents)
 ./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql --limite=50
 ./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql
 ./env/bin/python manage.py import_pmb_periodiques --source=sql/<dump>.sql --apply
 ```
+
+### Paniers d'exemplaires PMB
+
+`import_pmb_paniers` lit `caddie` (type `EXPL`) et `caddie_content` dans le
+dump, prépare les paniers **en attente** (aucune écriture sans `--apply`) et
+s'arrête là : un superadministrateur doit ensuite corriger le propriétaire
+proposé et les rôles des partages proposés, puis valider chaque panier depuis
+`/administration/paniers-pmb/`. Les types `NOTI` et `BULL` sont comptés et
+ignorés ; les références d'exemplaires introuvables rendent un panier
+incomplet et bloquent sa validation. La sortie et `--rejets` ne contiennent
+aucune valeur nominative. La provenance unique conserve la trace d'un panier
+importé même s'il est supprimé localement, pour qu'il ne réapparaisse pas.
 
 ### Couvertures des notices
 
@@ -300,7 +316,7 @@ Options utiles :
 - `--rejets=sql/rejets-<lot>.json` : journal local des rejets (ignoré par git).
 - `--garder-extraction` (catalogue, adhérents, prêts) : conserve le dossier temporaire
   pour diagnostic.
-- `--limite=N` (catalogue, adhérents, prêts, périodiques) : borne le nombre de lignes par table.
+- `--limite=N` (catalogue, adhérents, prêts, périodiques) : borne le nombre de lignes par table ; pour `import_pmb_paniers`, borne le nombre de paniers `EXPL` retenus.
 - `import_pmb_periodiques` : la simulation s'exécute dans une transaction annulée ; les listes virtuelles, groupes de destinataires et états clôturés sont ignorés et comptés ; la purge des lignes PMB disparues de la source est désactivée avec `--limite` ou table absente ; aucune donnée nominative dans la sortie ni dans `--rejets`.
 
 > Le rattachement des comptes à une localisation (`users.deflt_docs_location`)
@@ -314,6 +330,7 @@ Aide intégrée :
 ```bash
 ./env/bin/python manage.py import_pmb_users --help
 ./env/bin/python manage.py import_pmb_catalogue --help
+./env/bin/python manage.py import_pmb_paniers --help
 ./env/bin/python manage.py import_pmb_adherents --help
 ./env/bin/python manage.py import_pmb_prets --help
 ./env/bin/python manage.py import_pmb_periodiques --help

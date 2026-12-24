@@ -19,6 +19,22 @@ class TypePanier(models.TextChoices):
     EXEMPLAIRES = "exemplaires", "Exemplaires"
 
 
+class SourcePanierPMB(models.TextChoices):
+    """Table PMB d'origine d'un panier repris."""
+
+    CADDIE = "caddie", "Caddie PMB (catalogue)"
+
+
+class MotifProprietairePMB(models.TextChoices):
+    """Résultat du rapprochement automatique du propriétaire importé."""
+
+    PROPOSE = "propose", "Correspondance unique"
+    VIDE = "vide", "Libellé vide"
+    AMBIGU = "ambigu", "Correspondance ambiguë"
+    INACTIF = "inactif", "Compte inactif"
+    INTROUVABLE = "introuvable", "Aucune correspondance"
+
+
 class RolePanier(models.TextChoices):
     """Niveaux d'accès cumulatifs d'un partage de panier."""
 
@@ -154,6 +170,111 @@ class LigneExemplaire(models.Model):
     def save(self, *args, **kwargs):
         self.clean()
         return super().save(*args, **kwargs)
+
+
+class PanierPMBEnAttente(models.Model):
+    """Panier d'exemplaires PMB importé en attente de validation.
+
+    Les lignes sont conservées en JSON tant que le superadministrateur n'a pas
+    choisi le propriétaire et les partages ; la validation crée le ``Panier``
+    local et sa provenance dans une même transaction.
+    """
+
+    source = models.CharField(
+        "source",
+        max_length=30,
+        choices=SourcePanierPMB.choices,
+        default=SourcePanierPMB.CADDIE,
+    )
+    legacy_id = models.PositiveIntegerField("identifiant source")
+    type_pmb = models.CharField("type PMB", max_length=20, default="EXPL")
+    nom = models.CharField("nom", max_length=255)
+    commentaire = models.TextField("commentaire", blank=True, default="")
+    lignes = models.JSONField("lignes", default=list)
+    nb_lignes = models.PositiveIntegerField("nombre de lignes", default=0)
+    nb_pointes = models.PositiveIntegerField("nombre de lignes pointées", default=0)
+    references_manquantes = models.PositiveIntegerField(
+        "références manquantes", default=0
+    )
+    complet = models.BooleanField("complet", default=False)
+    proprietaire_propose = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="paniers_pmb_proposes",
+        verbose_name="propriétaire proposé",
+    )
+    motif_proprietaire = models.CharField(
+        "motif du propriétaire",
+        max_length=20,
+        choices=MotifProprietairePMB.choices,
+        default=MotifProprietairePMB.VIDE,
+    )
+    comptes_proposes = models.JSONField("comptes proposés", default=list)
+    cree_le = models.DateTimeField("créé le", auto_now_add=True)
+    modifie_le = models.DateTimeField("modifié le", auto_now=True)
+
+    class Meta:
+        verbose_name = "panier PMB en attente"
+        verbose_name_plural = "paniers PMB en attente"
+        ordering = ["source", "legacy_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "legacy_id"],
+                name="panier_pmb_attente_source_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(source__in=SourcePanierPMB.values),
+                name="panier_pmb_attente_source_livre",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.nom} ({self.source} #{self.legacy_id})"
+
+    @property
+    def nb_non_pointes(self) -> int:
+        return max(self.nb_lignes - self.nb_pointes, 0)
+
+
+class ProvenancePanier(models.Model):
+    """Provenance unique d'un panier importé, conservée après suppression."""
+
+    source = models.CharField(
+        "source",
+        max_length=30,
+        choices=SourcePanierPMB.choices,
+        default=SourcePanierPMB.CADDIE,
+    )
+    legacy_id = models.PositiveIntegerField("identifiant source")
+    panier = models.OneToOneField(
+        Panier,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="provenance_pmb",
+        verbose_name="panier",
+    )
+    importe_le = models.DateTimeField("importé le", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "provenance de panier"
+        verbose_name_plural = "provenances de paniers"
+        ordering = ["source", "legacy_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source", "legacy_id"],
+                name="provenance_panier_source_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(source__in=SourcePanierPMB.values),
+                name="provenance_panier_source_livre",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source} #{self.legacy_id}"
 
 
 class PartagePanier(models.Model):

@@ -191,6 +191,8 @@ class RegistreTest(SimpleTestCase):
             "acces:groupe_creer",
             "acces:groupe_modifier",
             "acces:groupe_supprimer",
+            "paniers_admin:en_attente",
+            "paniers_admin:valider",
         )
         for vue in exclues:
             with self.subTest(vue=vue):
