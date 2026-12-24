@@ -87,7 +87,13 @@ class RegistreTest(SimpleTestCase):
         self.assertEqual(prets.groupe, "Prêts")
         self.assertEqual(prets.libelle, "Prêts (encours, retards et historique)")
         self.assertEqual(
-            prets.vues, ("prets:index", "prets:retards", "prets:adherent")
+            prets.vues,
+            (
+                "prets:index",
+                "prets:retards",
+                "prets:adherent",
+                "prets:historique",
+            ),
         )
         periodiques = par_cle["periodiques_circulation"]
         self.assertEqual(periodiques.groupe, "Périodiques")
@@ -123,6 +129,9 @@ class RegistreTest(SimpleTestCase):
         self.assertEqual(page_pour_vue("prets:retards").cle, "prets_consultation")
         self.assertEqual(
             page_pour_vue("prets:adherent").cle, "prets_consultation"
+        )
+        self.assertEqual(
+            page_pour_vue("prets:historique").cle, "prets_consultation"
         )
         self.assertEqual(page_pour_vue("changelog:detail").cle, "suivi_travaux")
 

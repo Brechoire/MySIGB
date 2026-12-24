@@ -108,6 +108,16 @@ formulaire prérempli pour les champs éditables et la couverture (page
 par fichier est convertie et optimisée en WebP avec aperçu avant enregistrement ;
 les modifications locales sont protégées des réimports PMB ultérieurs.
 
+La fiche notice et la liste des exemplaires affichent la situation réelle de
+chaque exemplaire : lorsqu'un prêt est en cours, « Emprunté » remplace le
+libellé PMB (« Empruntable », etc.). Le retour prévu et le badge « En retard de
+N jours » (code couleur configurable des retards) ne sont affichés qu'aux
+comptes autorisés à consulter les prêts ; aucune donnée nominative (nom,
+prénom, coordonnées) n'est exposée dans le catalogue. Le libellé « Emprunté »
+ouvre la fiche de l'adhérent emprunteur (avec retour vers la page d'origine) si
+le compte a aussi accès aux adhérents, sinon la page des prêts de cet adhérent
+s'il a accès aux prêts. Sans prêt en cours, le statut PMB reste affiché.
+
 ## Adhérents
 
 La page `/adherents/` est un miroir en lecture seule des lecteurs PMB (liste,
@@ -138,9 +148,12 @@ historique) » dans les groupes ; sans ce droit, la liste des adhérents masque
 les compteurs de prêts et la fiche n'affiche pas la section Prêts. Sur la fiche
 d'un adhérent, les cinq derniers prêts archivés sont présentés en fiches
 synthétiques avec le titre du document, la cote, la localisation et le
-code-barres de l'exemplaire, les dates, la durée et les prolongations ; la page
-`/prets/adherents/<empr_id>/` reprend les mêmes fiches pour l'historique complet
-paginé. Un prêt est
+code-barres de l'exemplaire, les dates, la durée et les prolongations ; le
+bouton « Voir tout l’historique » ouvre la page dédiée
+`/prets/adherents/<empr_id>/historique/` (prêts archivés seuls, du plus récent
+au plus ancien, paginés par 20 avec le composant de pagination commun). La page
+`/prets/adherents/<empr_id>/` (lien « Voir les prêts ») reprend les prêts en
+cours et le même historique paginé. Un prêt est
 en retard lorsque sa date de retour prévue est non nulle et antérieure au jour
 de consultation (pas de jours de grâce ; échéance inconnue jamais en retard).
 Dans le module Circulation, un widget sous la sidebar résume les retards en
@@ -159,9 +172,10 @@ recherche et la localisation sélectionnées. Dans le tableau, chaque en-tête
 pour trier par ordre croissant ou décroissant (`aria-sort`). Un code couleur
 par ancienneté du retard colore les badges (seuils et palette accessibles AA
 configurables par le superadministrateur dans `/administration/retards/`) ; le
-nombre de jours, l'icône et une légende optionnelle restent toujours affichés,
-la couleur n'étant jamais le seul indicateur. Le code couleur peut être
-désactivé pour revenir au badge rouge standard.
+nombre de jours et l'icône restent toujours affichés (la légende optionnelle
+n'est pas reprise sur la fiche adhérent, où les couleurs des badges restent
+actives), la couleur n'étant jamais le seul indicateur. Le code couleur peut
+être désactivé pour revenir au badge rouge standard.
 
 La consultation est en lecture seule : aucun prêt, retour, prolongation,
 réservation ni relance n'est saisi dans MySIGB. Les données proviennent de

@@ -151,7 +151,11 @@ MODULES = (
                     {
                         "label": "Prêts en cours",
                         "url_name": "prets:index",
-                        "views": ("prets:index", "prets:adherent"),
+                        "views": (
+                            "prets:index",
+                            "prets:adherent",
+                            "prets:historique",
+                        ),
                     },
                     {
                         "label": "Retards",

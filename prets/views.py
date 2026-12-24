@@ -88,20 +88,31 @@ def retards(request):
     return _liste_prets(request, retard_impose=True)
 
 
-@never_cache
-def adherent_detail(request, empr_id: int):
-    """Prêts en cours et historique paginé d'un adhérent (sans coordonnées)."""
+def _adherent_et_retour(request, empr_id: int):
+    """Adhérent, droit sur sa fiche et URL de retour des pages Prêts."""
     adherent = get_object_or_404(
         Adherent.objects.select_related("categorie", "statut", "site"),
         legacy_empr_id=empr_id,
     )
+    peut_voir_fiche = utilisateur_peut_voir_vue(
+        request.user, "adherents:detail"
+    )
+    retour_url = (
+        reverse("adherents:detail", args=[adherent.legacy_empr_id])
+        if peut_voir_fiche
+        else reverse("prets:index")
+    )
+    return adherent, peut_voir_fiche, retour_url
+
+
+@never_cache
+def adherent_detail(request, empr_id: int):
+    """Prêts en cours et historique paginé d'un adhérent (sans coordonnées)."""
+    adherent, peut_voir_fiche, retour_url = _adherent_et_retour(request, empr_id)
     prets_en_cours = list(prets_en_cours_adherent(adherent))
     nb_retards = sum(1 for pret in prets_en_cours if pret.est_en_retard)
     page = Paginator(historique_adherent(adherent), PAR_PAGE).get_page(
         request.GET.get("page")
-    )
-    peut_voir_fiche = utilisateur_peut_voir_vue(
-        request.user, "adherents:detail"
     )
     return render(
         request,
@@ -114,12 +125,28 @@ def adherent_detail(request, empr_id: int):
             "page": page,
             "nb_historique": page.paginator.count,
             "peut_voir_fiche": peut_voir_fiche,
-            "retour_url": (
-                reverse("adherents:detail", args=[adherent.legacy_empr_id])
-                if peut_voir_fiche
-                else reverse("prets:index")
-            ),
+            "retour_url": retour_url,
             "parametres_retards": ParametresRetards.charger(),
+        },
+    )
+
+
+@never_cache
+def historique(request, empr_id: int):
+    """Historique des prêts archivés d'un adhérent, paginé."""
+    adherent, peut_voir_fiche, retour_url = _adherent_et_retour(request, empr_id)
+    page = Paginator(historique_adherent(adherent), PAR_PAGE).get_page(
+        request.GET.get("page")
+    )
+    return render(
+        request,
+        "prets/historique.html",
+        {
+            "adherent": adherent,
+            "page": page,
+            "nb_historique": page.paginator.count,
+            "peut_voir_fiche": peut_voir_fiche,
+            "retour_url": retour_url,
         },
     )
 

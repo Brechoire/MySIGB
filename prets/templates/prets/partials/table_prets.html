@@ -1,5 +1,5 @@
 {% load prets_ui %}
-{% if parametres_retards and parametres_retards.code_couleur_actif and parametres_retards.afficher_legende %}
+{% if not masquer_legende and parametres_retards and parametres_retards.code_couleur_actif and parametres_retards.afficher_legende %}
 {% include "prets/partials/legende_retards.html" %}
 {% endif %}
 <div class="overflow-x-auto" role="region" aria-label="{% if masquer_adherent %}Prêts en cours de l’adhérent{% elif mode_retard %}Liste des prêts en retard{% else %}Liste des prêts en cours{% endif %}" tabindex="0">

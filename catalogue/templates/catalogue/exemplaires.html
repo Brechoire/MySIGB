@@ -196,13 +196,8 @@
                             <td>{{ exemplaire.site|default:"—" }}</td>
                             <td>{{ exemplaire.section|default:"—" }}</td>
                             <td>
-                                {% if exemplaire.statut %}
-                                <span class="inline-flex items-center gap-2">
-                                    <span class="badge-statut" data-variante="{{ exemplaire.statut.libelle|variante_statut }}" aria-hidden="true">
-                                        {% include "partials/icone.html" with nom=exemplaire.statut.libelle|icone_statut classe="size-4" %}
-                                    </span>
-                                    <span>{{ exemplaire.statut.libelle|default:"Statut inconnu" }}</span>
-                                </span>
+                                {% if exemplaire.pret_en_cours or exemplaire.statut %}
+                                {% include "catalogue/partials/statut_exemplaire.html" %}
                                 {% else %}—{% endif %}
                             </td>
                             <td>
