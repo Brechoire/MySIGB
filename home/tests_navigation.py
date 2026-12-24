@@ -1,4 +1,6 @@
 """Navigation par modules : onglets du header, sidebar et droits d'accès."""
+import re
+
 from django.test import Client, TestCase
 
 from acces.utilitaires_tests import donner_acces
@@ -351,6 +353,32 @@ class AdministrationNavigationTest(TestCase):
         self.assertIn("Paramètres des retards", labels)
         self.assertIn("Personnalisation", labels)
         self.assertIn("Admin Django", labels)
+
+    def test_page_administration_liste_les_commandes_import_pmb(self):
+        reponse = _client(
+            staff=True, username="root", superuser=True
+        ).get("/administration/")
+        self.assertEqual(reponse.status_code, 200)
+        bloc = re.search(
+            r"<pre[^>]*><code>(.*?)</code></pre>",
+            reponse.content.decode(),
+            re.DOTALL,
+        )
+        self.assertIsNotNone(bloc)
+        dump = "sql/nom_de_la_base.sql"
+        commandes = [ligne for ligne in bloc.group(1).splitlines() if ligne]
+        self.assertEqual(
+            commandes,
+            [
+                "./env/bin/python manage.py migrate",
+                f"./env/bin/python manage.py import_pmb_users --source={dump} --apply",
+                f"./env/bin/python manage.py import_pmb_catalogue --source={dump} --apply",
+                f"./env/bin/python manage.py import_pmb_users --source={dump} --apply",
+                f"./env/bin/python manage.py import_pmb_adherents --source={dump} --apply",
+                f"./env/bin/python manage.py import_pmb_prets --source={dump} --apply",
+                f"./env/bin/python manage.py import_pmb_periodiques --source={dump} --apply",
+            ],
+        )
 
     def test_carte_personnalisation_visible_superuser(self):
         reponse = _client(
