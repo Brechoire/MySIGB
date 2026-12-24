@@ -1,4 +1,4 @@
-<nav aria-label="Navigation {{ navigation.module_actif_label }}"{% if navigation.orange %} data-accent="orange"{% endif %}>
+<nav aria-label="Navigation {{ navigation.module_actif_label }}"{% if navigation.orange %} data-accent="orange"{% elif navigation.rouge %} data-accent="rouge"{% endif %}>
     {% for groupe in navigation.sidebar_groupes_disponibles %}
     <details class="group border-b border-gray-100 last:border-0" {% if groupe.ouvert %}open{% endif %}>
         <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-base font-semibold text-gray-800 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
