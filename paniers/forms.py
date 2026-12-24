@@ -6,7 +6,11 @@ from accounts.models import Compte
 from catalogue.models import Site
 
 from .models import Panier, PartagePanier, RolePanier
-from .services import ajouter_partage, paniers_ajoutables
+from .services import (
+    ajouter_partage,
+    paniers_ajoutables,
+    paniers_contenant_exemplaire,
+)
 
 
 class PanierForm(forms.ModelForm):
@@ -201,3 +205,76 @@ class ModifierPartageForm(forms.ModelForm):
                 "invalid_choice": "Choisissez un rôle valide.",
             }
         }
+
+
+class ScanCodeBarresForm(forms.Form):
+    """Saisie d'un code-barres scanné ou tapé au clavier."""
+
+    required_css_class = "required"
+    code_barres = forms.CharField(
+        label="Code-barres",
+        max_length=255,
+        strip=True,
+        error_messages={"required": "Saisissez un code-barres."},
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "off",
+                "autocapitalize": "off",
+                "spellcheck": "false",
+            }
+        ),
+    )
+
+    def __init__(self, *args, autofocus: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if autofocus:
+            self.fields["code_barres"].widget.attrs["autofocus"] = True
+
+
+class PointerExemplaireForm(forms.Form):
+    """Choix d'un panier contenant déjà l'exemplaire à pointer."""
+
+    required_css_class = "required"
+    panier = PanierChoiceField(
+        queryset=Panier.objects.none(),
+        label="Choisir un panier",
+        widget=forms.RadioSelect,
+        error_messages={
+            "required": "Choisissez un panier de destination.",
+            "invalid_choice": "Choisissez un panier de destination.",
+        },
+    )
+
+    def __init__(self, *args, compte, exemplaire, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["panier"].compte = compte
+        self.fields["panier"].queryset = (
+            paniers_contenant_exemplaire(compte, exemplaire)
+            .order_by("-modifie_le", "-pk")
+        )
+
+
+class DeplacerSelectionForm(forms.Form):
+    """Choix du panier compatible où déplacer la sélection."""
+
+    required_css_class = "required"
+    destination = PanierChoiceField(
+        queryset=Panier.objects.none(),
+        label="Panier de destination",
+        empty_label="Choisir un panier",
+        widget=forms.Select,
+        error_messages={
+            "required": "Choisissez un panier de destination.",
+            "invalid_choice": "Choisissez un panier compatible accessible.",
+        },
+    )
+
+    def __init__(self, *args, compte, panier, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["destination"].compte = compte
+        self.fields["destination"].queryset = (
+            paniers_ajoutables(compte)
+            .exclude(pk=panier.pk)
+            .filter(type=panier.type)
+            .order_by("-modifie_le", "-pk")
+        )

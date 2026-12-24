@@ -349,7 +349,10 @@
                         <div class="@3xl:col-span-4">
                             <dt>Panier</dt>
                             <dd>
-                                <a href="{% url 'paniers:ajouter_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center">Ajouter au panier</a>
+                                <div class="flex flex-wrap items-center gap-x-3">
+                                    <a href="{% url 'paniers:ajouter_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center">Ajouter au panier</a>
+                                    <a href="{% url 'paniers:pointer_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center">Pointer au panier</a>
+                                </div>
                             </dd>
                         </div>
                         {% endif %}

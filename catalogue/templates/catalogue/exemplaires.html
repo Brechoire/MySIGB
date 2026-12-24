@@ -215,7 +215,10 @@
                             </td>
                             {% if peut_gerer_paniers %}
                             <td class="whitespace-nowrap">
-                                <a href="{% url 'paniers:ajouter_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center whitespace-nowrap">Ajouter au panier</a>
+                                <div class="flex flex-wrap items-center gap-x-3">
+                                    <a href="{% url 'paniers:ajouter_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center whitespace-nowrap">Ajouter au panier</a>
+                                    <a href="{% url 'paniers:pointer_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center whitespace-nowrap">Pointer au panier</a>
+                                </div>
                             </td>
                             {% endif %}
                         </tr>
