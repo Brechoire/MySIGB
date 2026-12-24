@@ -447,6 +447,7 @@ def navigation(request) -> dict:
             {
                 "id": module["id"],
                 "orange": module["id"] == orange,
+                "rouge": module["id"] == "administration",
                 "label": module["label"],
                 "url": url_module,
                 "actif": module["id"] == module_actif_id,
@@ -470,6 +471,7 @@ def navigation(request) -> dict:
         "navigation": {
             "modules": modules,
             "orange": module_actif_id == orange,
+            "rouge": module_actif_id == "administration",
             "module_actif": module_actif["id"] if module_actif else None,
             "module_actif_label": module_actif["label"] if module_actif else "",
             "sidebar_groupes": sidebar_groupes,

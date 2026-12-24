@@ -2,6 +2,7 @@
 import re
 
 from django.test import Client, TestCase
+from django.urls import reverse
 
 from acces.utilitaires_tests import donner_acces
 from accounts.models import Compte
@@ -328,6 +329,56 @@ class AdministrationNavigationTest(TestCase):
         self.assertContains(reponse, 'href="/administration/personnalisation/"')
         self.assertContains(reponse, 'href="/admin/accounts/compte/"')
         self.assertNotContains(reponse, "/admin/auth/group/")
+
+    def test_administration_onglet_et_sidebar_en_rouge(self):
+        reponse = _client(staff=True, username="root", superuser=True).get(
+            "/administration/"
+        )
+        navigation = reponse.context["navigation"]
+        modules = {module["id"]: module for module in navigation["modules"]}
+        self.assertTrue(modules["administration"]["rouge"])
+        self.assertFalse(modules["catalogue"]["rouge"])
+        self.assertTrue(navigation["rouge"])
+        self.assertFalse(navigation["orange"])
+        self.assertContains(reponse, '<li class="max-w-full" data-accent="rouge">')
+        self.assertContains(
+            reponse,
+            '<nav aria-label="Navigation Administration" data-accent="rouge">',
+        )
+        self.assertContains(reponse, '<main id="contenu" tabindex="-1">')
+
+    def test_onglet_administration_reste_rouge_hors_module(self):
+        reponse = _client(staff=True, username="root", superuser=True).get(
+            "/catalogue/"
+        )
+        navigation = reponse.context["navigation"]
+        modules = {module["id"]: module for module in navigation["modules"]}
+        self.assertTrue(modules["administration"]["rouge"])
+        self.assertFalse(modules["catalogue"]["rouge"])
+        self.assertFalse(navigation["rouge"])
+        self.assertContains(reponse, '<li class="max-w-full" data-accent="rouge">')
+        self.assertNotContains(
+            reponse,
+            '<nav aria-label="Navigation Catalogue" data-accent="rouge">',
+        )
+
+    def test_administration_reste_rouge_avec_palette_inversee(self):
+        client = _client(staff=True, username="root", superuser=True)
+        client.post(
+            reverse("accounts:couleurs"),
+            {"palette": "inverse", "next": "/administration/"},
+        )
+        reponse = client.get("/administration/")
+        navigation = reponse.context["navigation"]
+        modules = {module["id"]: module for module in navigation["modules"]}
+        self.assertTrue(navigation["rouge"])
+        self.assertFalse(navigation["orange"])
+        self.assertTrue(modules["administration"]["rouge"])
+        self.assertTrue(modules["circulation"]["orange"])
+        self.assertContains(
+            reponse,
+            '<nav aria-label="Navigation Administration" data-accent="rouge">',
+        )
 
     def test_staff_ne_voit_aucun_lien_administration(self):
         reponse = _client(staff=True).get("/")

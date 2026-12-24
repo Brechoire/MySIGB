@@ -127,7 +127,8 @@ groupes ; sans cette permission, le module et ses pages sont inaccessibles.
 
 Circulation → Prêt → Médiathèques regroupe les adhérents par site. Les couleurs
 Catalogue (orange) et Circulation (bleu) s’inversent depuis la barre latérale
-pour chaque compte connecté.
+pour chaque compte connecté. Le module Administration garde un accent rouge
+fixe sur son onglet et sa barre latérale, sans recolorer le contenu des pages.
 
 Les coordonnées, la naissance et l'identifiant OPAC restent réservés aux fiches.
 Les mots de passe PMB, jetons MFA et données LDAP sont exclus. Le droit supplémentaire
