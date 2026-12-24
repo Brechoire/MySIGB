@@ -68,6 +68,39 @@
         </dl>
     </section>
 
+    {% if peut_contribuer %}
+    <section id="inventaire" aria-labelledby="inventaire-titre" class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6">
+        <h2 id="inventaire-titre" class="text-xl">Inventaire et scan</h2>
+        <p class="mt-1 max-w-prose text-base text-gray-700">
+            « Pointer par scan » marque uniquement un exemplaire déjà présent dans ce panier.
+            « Ajouter par scan » ajoute un exemplaire du catalogue, non pointé. Un code inconnu
+            ou ambigu ne modifie rien ; les zéros initiaux sont conservés.
+        </p>
+        <div class="mt-4 grid gap-5 lg:grid-cols-2">
+            <form method="post" action="{% url 'paniers:pointer_scan' panier.pk %}" class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                {% csrf_token %}
+                <h3 class="text-lg">Pointer par scan</h3>
+                <p class="mt-1 text-sm text-gray-700">Le code-barres doit déjà appartenir à ce panier. Aucun élément n'est ajouté.</p>
+                <div class="mt-3">
+                    <label for="{{ form_scan_pointer.code_barres.id_for_label }}" class="block text-base font-semibold text-gray-900">{{ form_scan_pointer.code_barres.label }} <span aria-hidden="true">*</span></label>
+                    <div class="mt-1">{{ form_scan_pointer.code_barres }}</div>
+                </div>
+                <button type="submit" class="mt-3">Pointer par scan</button>
+            </form>
+            <form method="post" action="{% url 'paniers:ajouter_scan' panier.pk %}" class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                {% csrf_token %}
+                <h3 class="text-lg">Ajouter par scan</h3>
+                <p class="mt-1 text-sm text-gray-700">Ajoute un exemplaire du catalogue à ce panier, sans le pointer.</p>
+                <div class="mt-3">
+                    <label for="{{ form_scan_ajouter.code_barres.id_for_label }}" class="block text-base font-semibold text-gray-900">{{ form_scan_ajouter.code_barres.label }} <span aria-hidden="true">*</span></label>
+                    <div class="mt-1">{{ form_scan_ajouter.code_barres }}</div>
+                </div>
+                <button type="submit" class="mt-3">Ajouter par scan</button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+
     <section aria-labelledby="lignes-panier-titre">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -78,7 +111,31 @@
             </div>
         </div>
 
+        {% if nb_lignes %}
+        <form method="get" action="{% url 'paniers:detail' panier.pk %}" class="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+            <div class="min-w-56 flex-1">
+                <label for="id_recherche" class="block text-sm font-semibold text-gray-900">Rechercher dans le panier</label>
+                <input type="search" id="id_recherche" name="q" value="{{ recherche }}" class="mt-1 w-full" autocomplete="off" placeholder="Code-barres, cote ou titre">
+            </div>
+            <div>
+                <label for="id_etat" class="block text-sm font-semibold text-gray-900">Pointage</label>
+                <select id="id_etat" name="etat" class="mt-1">
+                    <option value="">Tous</option>
+                    <option value="pointes"{% if etat == "pointes" %} selected{% endif %}>Pointés</option>
+                    <option value="non_pointes"{% if etat == "non_pointes" %} selected{% endif %}>Non pointés</option>
+                </select>
+            </div>
+            <button type="submit">Filtrer</button>
+            {% if filtre_actif %}
+            <a href="{% url 'paniers:detail' panier.pk %}" class="inline-flex min-h-11 items-center px-2 text-base font-medium">Réinitialiser</a>
+            {% endif %}
+        </form>
+        {% endif %}
+
         {% if page.object_list %}
+        {% if filtre_actif %}
+        <p class="mt-3 text-base text-gray-700">{{ nb_resultats }} résultat{{ nb_resultats|pluralize }} sur {{ nb_lignes }} exemplaire{{ nb_lignes|pluralize }}.</p>
+        {% endif %}
         <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
             <p class="px-4 py-2 text-sm text-gray-600 xl:hidden">
                 Faites défiler le tableau horizontalement pour voir toutes les colonnes.
@@ -88,6 +145,7 @@
                     <caption class="sr-only">Exemplaires du panier {{ panier.nom }}</caption>
                     <thead>
                         <tr>
+                            {% if peut_contribuer %}<th scope="col"><span class="sr-only">Sélection</span></th>{% endif %}
                             <th scope="col">Code-barres</th>
                             <th scope="col">Cote</th>
                             <th scope="col">Notice</th>
@@ -95,11 +153,17 @@
                             <th scope="col">Section</th>
                             <th scope="col">Type</th>
                             <th scope="col">Statut</th>
+                            <th scope="col">Pointage</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for ligne in page.object_list %}
                         <tr class="transition hover:bg-gray-50">
+                            {% if peut_contribuer %}
+                            <td>
+                                <input type="checkbox" id="selection-ligne-{{ ligne.pk }}" name="lignes" value="{{ ligne.pk }}" form="selection-form" class="size-5 rounded border-gray-500 text-blue-700 focus:ring-blue-600" aria-label="Sélectionner l'exemplaire {{ ligne.exemplaire.code_barres|default:ligne.pk }}"{% if ligne.pk in selection_ids %} checked{% endif %}>
+                            </td>
+                            {% endif %}
                             <td class="whitespace-nowrap">
                                 {% if ligne.exemplaire.code_barres %}
                                 <span class="select-all font-mono text-sm font-semibold text-gray-900">{{ ligne.exemplaire.code_barres }}</span>
@@ -142,13 +206,108 @@
                                 {% else %}—{% endif %}
                             </td>
                             <td>{{ ligne.exemplaire.statut|default:"—" }}</td>
+                            <td>
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset {% if ligne.pointe %}bg-emerald-50 text-emerald-800 ring-emerald-200{% else %}bg-gray-50 text-gray-700 ring-gray-200{% endif %}">
+                                    {{ ligne.pointe|yesno:"Pointé,Non pointé" }}
+                                </span>
+                                {% if ligne.pointe and ligne.pointe_le %}
+                                <span class="mt-1 block text-sm text-gray-600">le {{ ligne.pointe_le|date:"d/m/Y à H:i" }}</span>
+                                {% endif %}
+                                {% if peut_contribuer %}
+                                <form method="post" action="{% if ligne.pointe %}{% url 'paniers:depointer_lignes' panier.pk %}{% else %}{% url 'paniers:pointer_lignes' panier.pk %}{% endif %}" class="mt-1">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="ligne_id" value="{{ ligne.pk }}">
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit" class="min-h-9 px-2 py-1 text-sm">{% if ligne.pointe %}Dépointer{% else %}Pointer{% endif %}</button>
+                                </form>
+                                {% endif %}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
+
         {% include "partials/pagination.html" %}
+
+        {% if peut_contribuer %}
+        <form id="selection-form" method="post" action="{% url 'paniers:selection_enregistrer' panier.pk %}" class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+            {% csrf_token %}
+            <input type="hidden" name="page_ids" value="{{ page_ids }}">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit">Mémoriser la sélection</button>
+            <p class="text-sm text-gray-700">Cochez des lignes dans le tableau puis mémorisez la sélection pour la conserver en changeant de page.</p>
+        </form>
+
+        <section aria-labelledby="selection-actions-titre" class="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+            <h3 id="selection-actions-titre" class="text-lg">Sélection</h3>
+            <p class="mt-1 text-sm text-gray-700">{{ nb_selection }} ligne(s) sélectionnée(s).</p>
+            {% if nb_selection %}
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+                <form method="post" action="{% url 'paniers:pointer_lignes' panier.pk %}">
+                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="min-h-11 px-3 py-2 text-sm">Pointer la sélection</button>
+                </form>
+                <form method="post" action="{% url 'paniers:depointer_lignes' panier.pk %}">
+                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="min-h-11 px-3 py-2 text-sm">Dépointer la sélection</button>
+                </form>
+                <form method="post" action="{% url 'paniers:retirer_lignes' panier.pk %}">
+                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="min-h-11 px-3 py-2 text-sm">Retirer la sélection</button>
+                </form>
+                <form method="post" action="{% url 'paniers:selection_effacer' panier.pk %}">
+                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="min-h-11 px-3 py-2 text-sm">Effacer la sélection</button>
+                </form>
+            </div>
+            {% if peut_gerer and form_deplacer %}
+            <form method="post" action="{% url 'paniers:deplacer_lignes' panier.pk %}" class="mt-4 flex flex-wrap items-end gap-3 border-t border-gray-100 pt-4">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <div>
+                    <label for="{{ form_deplacer.destination.id_for_label }}" class="block text-sm font-semibold text-gray-900">{{ form_deplacer.destination.label }}</label>
+                    <div class="mt-1">{{ form_deplacer.destination }}</div>
+                </div>
+                <button type="submit" class="min-h-11 px-3 py-2 text-sm">Déplacer la sélection</button>
+            </form>
+            {% endif %}
+            {% else %}
+            <p class="mt-2 text-sm text-gray-700">Aucune ligne sélectionnée. Cochez des lignes puis cliquez sur « Mémoriser la sélection ».</p>
+            {% endif %}
+        </section>
+
+        <section aria-labelledby="actions-panier-titre" class="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+            <h3 id="actions-panier-titre" class="text-lg">Actions sur le panier</h3>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+                {% if nb_non_pointes %}
+                <form method="post" action="{% url 'paniers:pointer_non_pointes' panier.pk %}">
+                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="min-h-11 px-3 py-2 text-sm">Pointer tous les non-pointés ({{ nb_non_pointes }})</button>
+                </form>
+                {% endif %}
+                {% if peut_gerer %}
+                <form method="post" action="{% url 'paniers:reinitialiser_pointages' panier.pk %}">
+                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="min-h-11 px-3 py-2 text-sm">Réinitialiser les pointages</button>
+                </form>
+                <form method="post" action="{% url 'paniers:vider' panier.pk %}">
+                    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="bouton-danger">Vider le panier</button>
+                </form>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+        {% elif nb_lignes %}
+        <div class="mt-4 rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
+            <h3>Aucun exemplaire ne correspond à ces critères</h3>
+            <p class="mx-auto mt-2 max-w-prose text-base text-gray-700">
+                Modifiez la recherche ou le filtre de pointage pour afficher d'autres exemplaires.
+            </p>
+            <a href="{% url 'paniers:detail' panier.pk %}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">Réinitialiser les critères</a>
+        </div>
         {% else %}
         <div class="mt-4 rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
             <h3>Ce panier est vide</h3>

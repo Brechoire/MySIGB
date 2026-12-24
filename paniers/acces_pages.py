@@ -12,6 +12,18 @@ PAGES = (
             "paniers:modifier",
             "paniers:supprimer",
             "paniers:ajouter_exemplaire",
+            "paniers:pointer_exemplaire",
+            "paniers:pointer_scan",
+            "paniers:ajouter_scan",
+            "paniers:pointer_lignes",
+            "paniers:depointer_lignes",
+            "paniers:retirer_lignes",
+            "paniers:deplacer_lignes",
+            "paniers:pointer_non_pointes",
+            "paniers:selection_enregistrer",
+            "paniers:selection_effacer",
+            "paniers:reinitialiser_pointages",
+            "paniers:vider",
             "paniers:partages",
             "paniers:ajouter_partage",
             "paniers:modifier_partage",
@@ -19,9 +31,10 @@ PAGES = (
         ),
         "ordre": 30,
         "description": (
-            "Créer et gérer ses paniers d'exemplaires, y ajouter des "
-            "exemplaires et partager ses paniers avec des comptes, groupes "
-            "ou sites."
+            "Créer et gérer ses paniers d'exemplaires, y ajouter ou pointer "
+            "des exemplaires (résultats, fiches, scan et inventaire), "
+            "sélectionner et déplacer des lignes, et partager ses paniers "
+            "avec des comptes, groupes ou sites."
         ),
     },
 )
