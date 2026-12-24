@@ -7,6 +7,7 @@ chaque écriture d'une ligne. La provenance PMB des paniers sera prise en
 charge séparément lors de la reprise des paniers (lot 4).
 """
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
@@ -16,6 +17,15 @@ class TypePanier(models.TextChoices):
     """Types de paniers livrés. Seul le type exemplaires existe en phase 1."""
 
     EXEMPLAIRES = "exemplaires", "Exemplaires"
+
+
+class RolePanier(models.TextChoices):
+    """Niveaux d'accès cumulatifs d'un partage de panier."""
+
+    LECTEUR = "lecteur", "Lecteur"
+    CONTRIBUTEUR = "contributeur", "Contributeur"
+    GESTIONNAIRE = "gestionnaire", "Gestionnaire"
+    PROPRIETAIRE = "proprietaire", "Propriétaire"
 
 
 class Panier(models.Model):
@@ -43,6 +53,12 @@ class Panier(models.Model):
         verbose_name = "panier"
         verbose_name_plural = "paniers"
         ordering = ["-modifie_le", "-pk"]
+        permissions = [
+            (
+                "modifier_exemplaires_intersites",
+                "Modifier les exemplaires de tous les sites",
+            ),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=Q(type__in=TypePanier.values),
@@ -58,6 +74,16 @@ class Panier(models.Model):
 
     def __str__(self) -> str:
         return self.nom or f"Panier {self.pk}"
+
+    @property
+    def role_effectif_libelle(self) -> str:
+        role = getattr(self, "role_effectif", None)
+        if not role:
+            return ""
+        try:
+            return RolePanier(role).label
+        except ValueError:
+            return str(role)
 
 
 class LigneExemplaire(models.Model):
@@ -128,3 +154,144 @@ class LigneExemplaire(models.Model):
     def save(self, *args, **kwargs):
         self.clean()
         return super().save(*args, **kwargs)
+
+
+class PartagePanier(models.Model):
+    """Partage d'un panier avec un compte, un groupe ou un site.
+
+    Chaque ligne vise exactement un destinataire. Le rôle effectif d'un compte
+    est le plus élevé parmi ses partages applicables ; ce calcul est fait à
+    chaque requête par les services.
+    """
+
+    panier = models.ForeignKey(
+        Panier,
+        on_delete=models.CASCADE,
+        related_name="partages",
+        verbose_name="panier",
+    )
+    role = models.CharField(
+        "rôle",
+        max_length=20,
+        choices=RolePanier.choices,
+        default=RolePanier.LECTEUR,
+    )
+    compte = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="partages_paniers",
+        verbose_name="compte",
+    )
+    groupe = models.ForeignKey(
+        Group,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="partages_paniers",
+        verbose_name="groupe",
+    )
+    site = models.ForeignKey(
+        "catalogue.Site",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="partages_paniers",
+        verbose_name="site",
+    )
+
+    class Meta:
+        verbose_name = "partage de panier"
+        verbose_name_plural = "partages de paniers"
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    (
+                        Q(compte__isnull=False)
+                        & Q(groupe__isnull=True)
+                        & Q(site__isnull=True)
+                    )
+                    | (
+                        Q(compte__isnull=True)
+                        & Q(groupe__isnull=False)
+                        & Q(site__isnull=True)
+                    )
+                    | (
+                        Q(compte__isnull=True)
+                        & Q(groupe__isnull=True)
+                        & Q(site__isnull=False)
+                    )
+                ),
+                name="partage_panier_cible_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(role__in=RolePanier.values),
+                name="partage_panier_role_livre",
+            ),
+            models.UniqueConstraint(
+                fields=["panier", "compte"],
+                condition=Q(compte__isnull=False),
+                name="partage_panier_compte_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["panier", "groupe"],
+                condition=Q(groupe__isnull=False),
+                name="partage_panier_groupe_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["panier", "site"],
+                condition=Q(site__isnull=False),
+                name="partage_panier_site_unique",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.panier} — {self.type_cible_libelle} "
+            f"{self.libelle_cible} ({self.get_role_display()})"
+        )
+
+    def clean(self) -> None:
+        super().clean()
+        cibles = (self.compte_id, self.groupe_id, self.site_id)
+        if sum(cible is not None for cible in cibles) != 1:
+            raise ValidationError(
+                "Un partage doit viser exactement un compte, un groupe ou un site."
+            )
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
+
+    @property
+    def type_cible(self) -> str:
+        if self.compte_id is not None:
+            return "compte"
+        if self.groupe_id is not None:
+            return "groupe"
+        if self.site_id is not None:
+            return "site"
+        return ""
+
+    @property
+    def type_cible_libelle(self) -> str:
+        return {
+            "compte": "Compte",
+            "groupe": "Groupe",
+            "site": "Site",
+        }.get(self.type_cible, "")
+
+    @property
+    def libelle_cible(self) -> str:
+        if self.compte_id is not None:
+            nom = self.compte.get_full_name().strip()
+            if nom:
+                return f"{nom} (@{self.compte.username})"
+            return f"@{self.compte.username}"
+        if self.groupe_id is not None:
+            return self.groupe.name
+        if self.site_id is not None:
+            return self.site.libelle
+        return ""

@@ -3,14 +3,10 @@ from __future__ import annotations
 
 from django import forms
 from django.contrib.auth.models import Group, Permission
-from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from accounts.models import Compte
-
-from .models import PageAcces
-from .registre import PREFIXE_CODENAME
 
 LONGUEUR_MAX_NOM = 150
 
@@ -47,6 +43,12 @@ class GroupeAccesForm(forms.Form):
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
+    permissions_transversales = forms.ModelMultipleChoiceField(
+        label="Permissions transversales",
+        queryset=Permission.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
     membres = forms.ModelMultipleChoiceField(
         label="Membres du groupe",
         queryset=Compte.objects.none(),
@@ -60,12 +62,16 @@ class GroupeAccesForm(forms.Form):
         groupe=None,
         sections_pages=None,
         comptes=None,
+        permissions_transversales=None,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
         self.groupe = groupe
         self.sections_pages = list(sections_pages or [])
         self.comptes = list(comptes or [])
+        self.permissions_transversales = list(
+            permissions_transversales or []
+        )
 
         permissions_autorisees = [
             page["permission"]
@@ -74,6 +80,14 @@ class GroupeAccesForm(forms.Form):
         ]
         self.fields["permissions"].queryset = Permission.objects.filter(
             pk__in=[permission.pk for permission in permissions_autorisees]
+        )
+        self.fields["permissions_transversales"].queryset = (
+            Permission.objects.filter(
+                pk__in=[
+                    entree["permission"].pk
+                    for entree in self.permissions_transversales
+                ]
+            )
         )
         self.fields["membres"].queryset = Compte.objects.filter(
             pk__in=[compte.pk for compte in self.comptes]
@@ -115,15 +129,36 @@ class GroupeAccesForm(forms.Form):
             for compte in self.comptes
         ]
 
+    def permissions_transversales_pour_gabarit(self) -> list[dict]:
+        """Permissions transversales déclarées avec l'état coché courant."""
+        selection = _valeurs_selectionnees(
+            self["permissions_transversales"].value()
+        )
+        return [
+            {
+                **entree,
+                "coche": str(entree["permission"].pk) in selection,
+            }
+            for entree in self.permissions_transversales
+        ]
+
     def enregistrer(self) -> Group:
         """Crée ou met à jour le groupe sans toucher aux droits étrangers."""
         if not hasattr(self, "cleaned_data"):
             raise ValueError("Le formulaire doit être validé avant enregistrement.")
 
         nom = self.cleaned_data["nom"]
-        permissions_choisies = list(self.cleaned_data["permissions"])
+        permissions_choisies = list(self.cleaned_data["permissions"]) + list(
+            self.cleaned_data["permissions_transversales"]
+        )
         membres_choisis = list(self.cleaned_data["membres"])
-        type_contenu = ContentType.objects.get_for_model(PageAcces)
+        permissions_gerees_pks = set(
+            self.fields["permissions"].queryset.values_list("pk", flat=True)
+        ) | set(
+            self.fields["permissions_transversales"].queryset.values_list(
+                "pk", flat=True
+            )
+        )
 
         with transaction.atomic():
             if self.groupe is None:
@@ -133,11 +168,11 @@ class GroupeAccesForm(forms.Form):
                 groupe.name = nom
                 groupe.save(update_fields=["name"])
 
-            # On ne remplace que les permissions gérées par l'app acces :
-            # d'éventuelles permissions Django historiques du groupe restent.
+            # On ne remplace que les permissions gérées par le formulaire
+            # (pages + permissions transversales déclarées) : d'éventuelles
+            # permissions Django étrangères du groupe restent intactes.
             permissions_gerees = groupe.permissions.filter(
-                content_type=type_contenu,
-                codename__startswith=PREFIXE_CODENAME,
+                pk__in=permissions_gerees_pks
             )
             pk_choisis = [permission.pk for permission in permissions_choisies]
             groupe.permissions.remove(
