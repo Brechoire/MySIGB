@@ -345,6 +345,14 @@
                             </dd>
                         </div>
                         {% endif %}
+                        {% if peut_gerer_paniers %}
+                        <div class="@3xl:col-span-4">
+                            <dt>Panier</dt>
+                            <dd>
+                                <a href="{% url 'paniers:ajouter_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center">Ajouter au panier</a>
+                            </dd>
+                        </div>
+                        {% endif %}
                     </dl>
                 </li>
                 {% endfor %}

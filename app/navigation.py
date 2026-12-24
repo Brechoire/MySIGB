@@ -70,7 +70,7 @@ MODULES = (
         "label": "Catalogue",
         "url_name": "catalogue:index",
         "views": ("catalogue:index", "catalogue:notice_detail", "catalogue:auteur_detail"),
-        "apps": ("catalogue",),
+        "apps": ("catalogue", "paniers"),
         "groupes": (
             {
                 "titre": "Recherche",
@@ -111,7 +111,20 @@ MODULES = (
             },
             {
                 "titre": "Panier",
-                "liens": ({"label": "Voir le panier", "a_venir": True},),
+                "liens": (
+                    {
+                        "label": "Voir le panier",
+                        "url_name": "paniers:index",
+                        "views": (
+                            "paniers:index",
+                            "paniers:creer",
+                            "paniers:detail",
+                            "paniers:modifier",
+                            "paniers:supprimer",
+                            "paniers:ajouter_exemplaire",
+                        ),
+                    },
+                ),
             },
             {
                 "titre": "Collecte",

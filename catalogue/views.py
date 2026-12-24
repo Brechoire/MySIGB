@@ -577,6 +577,9 @@ def notice_detail(request, notice_id: int):
             "a_contenu_editorial": a_contenu_editorial,
             "retour_url": retour_url,
             "retour_libelle": retour_libelle,
+            "peut_gerer_paniers": utilisateur_peut_voir_vue(
+                request.user, "paniers:index"
+            ),
             **_contexte_situation_exemplaires(request, exemplaires),
         },
     )
@@ -776,6 +779,9 @@ def exemplaires(request):
             "par_page": par_page,
             "tailles_page": _tailles_page(par_page),
             "action_taille_page": reverse("catalogue:exemplaires"),
+            "peut_gerer_paniers": utilisateur_peut_voir_vue(
+                request.user, "paniers:index"
+            ),
             **_contexte_situation_exemplaires(request, page.object_list),
         },
     )

@@ -161,6 +161,9 @@
                             <th scope="col">Section</th>
                             <th scope="col">Statut</th>
                             <th scope="col">Type</th>
+                            {% if peut_gerer_paniers %}
+                            <th scope="col">Panier</th>
+                            {% endif %}
                         </tr>
                     </thead>
                     <tbody>
@@ -210,6 +213,11 @@
                                 </span>
                                 {% else %}—{% endif %}
                             </td>
+                            {% if peut_gerer_paniers %}
+                            <td class="whitespace-nowrap">
+                                <a href="{% url 'paniers:ajouter_exemplaire' %}?exemplaire={{ exemplaire.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="inline-flex min-h-11 items-center whitespace-nowrap">Ajouter au panier</a>
+                            </td>
+                            {% endif %}
                         </tr>
                         {% endfor %}
                     </tbody>

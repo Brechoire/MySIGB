@@ -39,6 +39,7 @@ class RegistreTest(SimpleTestCase):
                 "catalogue_notices",
                 "catalogue_modification",
                 "catalogue_exemplaires",
+                "paniers_consultation",
                 "prets_consultation",
                 "periodiques_circulation",
                 "suivi_travaux",
@@ -83,6 +84,20 @@ class RegistreTest(SimpleTestCase):
         self.assertEqual(
             par_cle["catalogue_exemplaires"].vues, ("catalogue:exemplaires",)
         )
+        paniers = par_cle["paniers_consultation"]
+        self.assertEqual(paniers.groupe, "Catalogue")
+        self.assertEqual(paniers.libelle, "Paniers d'exemplaires")
+        self.assertEqual(
+            paniers.vues,
+            (
+                "paniers:index",
+                "paniers:creer",
+                "paniers:detail",
+                "paniers:modifier",
+                "paniers:supprimer",
+                "paniers:ajouter_exemplaire",
+            ),
+        )
         prets = par_cle["prets_consultation"]
         self.assertEqual(prets.groupe, "Prêts")
         self.assertEqual(prets.libelle, "Prêts (encours, retards et historique)")
@@ -120,6 +135,13 @@ class RegistreTest(SimpleTestCase):
         )
         self.assertEqual(
             page_pour_vue("catalogue:exemplaires").cle, "catalogue_exemplaires"
+        )
+        self.assertEqual(
+            page_pour_vue("paniers:index").cle, "paniers_consultation"
+        )
+        self.assertEqual(
+            page_pour_vue("paniers:ajouter_exemplaire").cle,
+            "paniers_consultation",
         )
         self.assertEqual(page_pour_vue("prets:index").cle, "prets_consultation")
         self.assertEqual(
@@ -281,6 +303,7 @@ class SynchronisationTest(TestCase):
                 "catalogue_notices",
                 "catalogue_modification",
                 "catalogue_exemplaires",
+                "paniers_consultation",
                 "prets_consultation",
                 "periodiques_circulation",
                 "suivi_travaux",
@@ -302,6 +325,7 @@ class SynchronisationTest(TestCase):
                 "page_catalogue_notices",
                 "page_catalogue_modification",
                 "page_catalogue_exemplaires",
+                "page_paniers_consultation",
                 "page_prets_consultation",
                 "page_periodiques_circulation",
                 "page_suivi_travaux",
@@ -394,7 +418,12 @@ class SynchronisationTest(TestCase):
         )
         self.assertEqual(
             [entree["page"].libelle for entree in sections[1]["pages"]],
-            ["Notices", "Modification des notices", "Exemplaires"],
+            [
+                "Notices",
+                "Modification des notices",
+                "Exemplaires",
+                "Paniers d'exemplaires",
+            ],
         )
         self.assertEqual(
             [entree["page"].libelle for entree in sections[2]["pages"]],
