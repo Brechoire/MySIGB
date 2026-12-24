@@ -262,6 +262,8 @@ MODULES = (
             "identite:personnalisation",
             "accounts_admin:localisations",
             "prets_admin:parametres",
+            "paniers_admin:en_attente",
+            "paniers_admin:valider",
         ),
         "apps": ("admin", "identite", "acces"),
         "superuser_only": True,
@@ -296,6 +298,15 @@ MODULES = (
                         "label": "Localisations des comptes",
                         "url_name": "accounts_admin:localisations",
                         "views": ("accounts_admin:localisations",),
+                        "superuser_only": True,
+                    },
+                    {
+                        "label": "Paniers PMB en attente",
+                        "url_name": "paniers_admin:en_attente",
+                        "views": (
+                            "paniers_admin:en_attente",
+                            "paniers_admin:valider",
+                        ),
                         "superuser_only": True,
                     },
                     {

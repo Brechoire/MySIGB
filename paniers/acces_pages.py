@@ -39,6 +39,11 @@ PAGES = (
     },
 )
 
+VUES_EXCLUES = (
+    "paniers_admin:en_attente",
+    "paniers_admin:valider",
+)
+
 PERMISSIONS_TRANSVERSALES = (
     {
         "app_label": "paniers",

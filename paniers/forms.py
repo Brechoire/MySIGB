@@ -5,6 +5,7 @@ from django.contrib.auth.models import Group
 from accounts.models import Compte
 from catalogue.models import Site
 
+from .import_pmb import roles_partages_valides, valider_attente_pmb
 from .models import Panier, PartagePanier, RolePanier
 from .services import (
     ajouter_partage,
@@ -251,6 +252,73 @@ class PointerExemplaireForm(forms.Form):
         self.fields["panier"].queryset = (
             paniers_contenant_exemplaire(compte, exemplaire)
             .order_by("-modifie_le", "-pk")
+        )
+
+
+class ValidationPanierPMBForm(forms.Form):
+    """Correction du propriétaire et des rôles avant validation d'un panier PMB."""
+
+    required_css_class = "required"
+    proprietaire = forms.ModelChoiceField(
+        queryset=Compte.objects.none(),
+        label="Propriétaire du panier",
+        empty_label="Choisir un propriétaire",
+        error_messages={
+            "required": "Choisissez un propriétaire.",
+            "invalid_choice": "Choisissez un compte propriétaire actif.",
+        },
+    )
+
+    def __init__(self, *args, attente, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.attente = attente
+        self.fields["proprietaire"].queryset = (
+            Compte.objects.filter(
+                is_active=True,
+                is_superuser=False,
+            )
+            .only("pk", "username", "first_name", "last_name")
+            .order_by("username")
+        )
+        if attente.proprietaire_propose_id:
+            self.fields["proprietaire"].initial = attente.proprietaire_propose_id
+
+        self.comptes_proposes = [
+            entree["compte"] for entree in roles_partages_valides(attente)
+        ]
+        for compte in self.comptes_proposes:
+            self.fields[f"role_{compte.pk}"] = forms.ChoiceField(
+                label=(
+                    f"{compte.get_full_name().strip() or compte.username} "
+                    f"(@{compte.username})"
+                ),
+                choices=[("", "Aucun partage")] + list(RolePanier.choices),
+                initial=RolePanier.CONTRIBUTEUR.value,
+                required=False,
+            )
+
+    def champs_partages_pour_gabarit(self) -> list[dict]:
+        return [
+            {
+                "compte": compte,
+                "champ": self[f"role_{compte.pk}"],
+            }
+            for compte in self.comptes_proposes
+        ]
+
+    def roles_par_compte(self) -> dict[int, str]:
+        roles: dict[int, str] = {}
+        for compte in self.comptes_proposes:
+            valeur = self.cleaned_data.get(f"role_{compte.pk}")
+            if valeur:
+                roles[compte.pk] = valeur
+        return roles
+
+    def enregistrer(self):
+        return valider_attente_pmb(
+            self.attente,
+            self.cleaned_data["proprietaire"],
+            self.roles_par_compte(),
         )
 
 

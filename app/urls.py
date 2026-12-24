@@ -35,6 +35,7 @@ urlpatterns = [
     path('administration/', include('acces.urls')),
     path('administration/', include('accounts.urls_administration')),
     path('administration/', include('prets.urls_administration')),
+    path('administration/', include('paniers.urls_administration')),
     path('', include('home.urls')),
 ]
 
