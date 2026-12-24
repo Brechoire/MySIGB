@@ -59,6 +59,22 @@
                 <span class="inline-flex min-w-9 shrink-0 items-center justify-center rounded-full bg-violet-50 px-2.5 py-1 text-sm font-semibold text-violet-800 ring-1 ring-inset ring-violet-200">{{ nb_pages }}</span>
             </div>
 
+            {% if permissions_transversales %}
+            <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <h3 class="text-base font-semibold text-amber-900">Permissions transversales</h3>
+                <ul class="mt-2 list-none space-y-2 pl-0">
+                    {% for entree in permissions_transversales %}
+                    <li>
+                        <p class="font-semibold text-gray-900">{{ entree.libelle }}</p>
+                        {% if entree.description %}
+                        <p class="mt-0.5 text-sm text-gray-700">{{ entree.description }}</p>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
             {% if sections_pages %}
             <div class="mt-5 space-y-5">
                 {% for section in sections_pages %}

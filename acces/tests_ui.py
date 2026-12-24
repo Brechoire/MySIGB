@@ -47,6 +47,13 @@ def _permission(cle):
     )
 
 
+def _permission_transversale():
+    return Permission.objects.get(
+        content_type__app_label="paniers",
+        codename="modifier_exemplaires_intersites",
+    )
+
+
 class GestionGroupesTest(TestCase):
     def setUp(self):
         synchroniser_pages()
@@ -94,6 +101,120 @@ class GestionGroupesTest(TestCase):
         ):
             self.assertContains(reponse, attendu)
         self.assertNotContains(reponse, "/admin/auth/group/")
+
+    def test_creation_groupe_avec_permission_transversale_explicite(self):
+        permission = _permission_transversale()
+        reponse = self.client.post(
+            "/administration/groupes/nouveau/",
+            {
+                "nom": "Paniers réseau",
+                "permissions_transversales": [str(permission.pk)],
+            },
+            follow=True,
+        )
+        groupe = Group.objects.get(name="Paniers réseau")
+        self.assertRedirects(reponse, f"/administration/groupes/{groupe.pk}/")
+        self.assertEqual(
+            list(groupe.permissions.values_list("codename", flat=True)),
+            ["modifier_exemplaires_intersites"],
+        )
+        self.assertContains(reponse, "Modifier les exemplaires de tous les sites")
+        self.assertContains(reponse, "Le partage d&#x27;un panier ne donne jamais ce droit.")
+        self.assertEqual(groupe.user_set.count(), 0)
+
+    def test_formulaire_expose_uniquement_les_permissions_transversales_declarees(self):
+        reponse = self.client.get("/administration/groupes/nouveau/")
+        self.assertEqual(reponse.status_code, 200)
+        permission = _permission_transversale()
+        for attendu in (
+            "Permissions transversales",
+            'name="permissions_transversales"',
+            f'value="{permission.pk}"',
+            "Modifier les exemplaires de tous les sites",
+            "Le partage d&#x27;un panier ne donne jamais ce droit.",
+            "permissions-transversales-aide",
+        ):
+            with self.subTest(attendu=attendu):
+                self.assertContains(reponse, attendu)
+        self.assertNotContains(reponse, "view_compte")
+        self.assertNotContains(reponse, "add_compte")
+
+    def test_permission_transversale_etrangere_refusee(self):
+        permission_etrangere = Permission.objects.get(
+            content_type__app_label="accounts",
+            content_type__model="compte",
+            codename="view_compte",
+        )
+        reponse = self.client.post(
+            "/administration/groupes/nouveau/",
+            {
+                "nom": "Groupe forgé",
+                "permissions_transversales": [str(permission_etrangere.pk)],
+            },
+        )
+        self.assertEqual(reponse.status_code, 200)
+        self.assertTrue(
+            reponse.context["form"].errors["permissions_transversales"]
+        )
+        self.assertFalse(Group.objects.filter(name="Groupe forgé").exists())
+
+    def test_modification_preselectionne_et_retire_la_permission_transversale(self):
+        permission_transversale = _permission_transversale()
+        permission_etrangere = Permission.objects.get(
+            content_type__app_label="accounts",
+            content_type__model="compte",
+            codename="view_compte",
+        )
+        groupe = Group.objects.create(name="Paniers")
+        groupe.permissions.add(
+            _permission("catalogue_notices"),
+            permission_transversale,
+            permission_etrangere,
+        )
+        reponse = self.client.get(
+            f"/administration/groupes/{groupe.pk}/modifier/"
+        )
+        self.assertEqual(reponse.status_code, 200)
+        entrees = {
+            entree["permission"].pk: entree["coche"]
+            for entree in reponse.context["permissions_transversales"]
+        }
+        self.assertTrue(entrees[permission_transversale.pk])
+        self.assertContains(
+            reponse,
+            f'id="permission-transversale-{permission_transversale.pk}"',
+        )
+
+        reponse = self.client.post(
+            f"/administration/groupes/{groupe.pk}/modifier/",
+            {
+                "nom": "Paniers",
+                "permissions": [str(_permission("catalogue_notices").pk)],
+            },
+        )
+        self.assertRedirects(reponse, f"/administration/groupes/{groupe.pk}/")
+        self.assertEqual(
+            set(groupe.permissions.values_list("codename", flat=True)),
+            {"page_catalogue_notices", "view_compte"},
+        )
+
+        reponse = self.client.post(
+            f"/administration/groupes/{groupe.pk}/modifier/",
+            {
+                "nom": "Paniers",
+                "permissions": [str(_permission("catalogue_notices").pk)],
+                "permissions_transversales": [str(permission_transversale.pk)],
+            },
+        )
+        self.assertRedirects(reponse, f"/administration/groupes/{groupe.pk}/")
+        self.assertEqual(
+            set(groupe.permissions.values_list("codename", flat=True)),
+            {
+                "page_catalogue_notices",
+                "modifier_exemplaires_intersites",
+                "view_compte",
+            },
+        )
 
     def test_creation_groupe_sans_page_ni_membre(self):
         reponse = self.client.post(

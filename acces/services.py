@@ -1,9 +1,14 @@
 """Synchronisation du catalogue de pages et permissions Django associées."""
 from __future__ import annotations
 
+import importlib
+
+from django.apps import apps
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.db.models import Q
 
 from accounts.models import Compte
 
@@ -102,6 +107,79 @@ def charger_sections_pages() -> list[dict]:
             sections.append(section_courante)
         section_courante["pages"].append({"page": page, "permission": permission})
     return sections
+
+
+def _declarations_permissions_transversales() -> list[tuple[object, dict]]:
+    """Lit ``PERMISSIONS_TRANSVERSALES`` dans les ``<app>.acces_pages``."""
+    declarations: list[tuple[object, dict]] = []
+    for config in apps.get_app_configs():
+        nom_module = f"{config.name}.acces_pages"
+        try:
+            module = importlib.import_module(nom_module)
+        except ModuleNotFoundError as exc:
+            if exc.name == nom_module:
+                continue
+            raise
+        for declaration in getattr(module, "PERMISSIONS_TRANSVERSALES", ()):
+            if not isinstance(declaration, dict):
+                raise ImproperlyConfigured(
+                    f"{nom_module} : une permission transversale doit être un dictionnaire."
+                )
+            for cle in ("app_label", "codename"):
+                if not str(declaration.get(cle, "")).strip():
+                    raise ImproperlyConfigured(
+                        f"{nom_module} : permission transversale incomplète "
+                        f"(« {cle} » obligatoire)."
+                    )
+            declarations.append((config, declaration))
+    return declarations
+
+
+def permissions_transversales() -> list[dict]:
+    """Permissions métier explicites autorisées dans le formulaire Groupes.
+
+    Ne résout que les déclarations des ``acces_pages.py`` : une permission
+    Django quelconque n'est jamais exposée par défaut.
+    """
+    declarations = _declarations_permissions_transversales()
+    if not declarations:
+        return []
+    conditions = Q()
+    for _config, declaration in declarations:
+        conditions |= Q(
+            content_type__app_label=declaration["app_label"],
+            codename=declaration["codename"],
+        )
+    permissions = {
+        (permission.content_type.app_label, permission.codename): permission
+        for permission in Permission.objects.filter(conditions).select_related(
+            "content_type"
+        )
+    }
+    resultat = []
+    for _config, declaration in declarations:
+        permission = permissions.get(
+            (declaration["app_label"], declaration["codename"])
+        )
+        if permission is None:
+            continue
+        resultat.append(
+            {
+                "permission": permission,
+                "libelle": permission.name,
+                "description": str(declaration.get("description", "")).strip(),
+            }
+        )
+    return resultat
+
+
+def permissions_transversales_qs(entrees: list[dict] | None = None):
+    """Queryset des seules permissions transversales déclarées."""
+    if entrees is None:
+        entrees = permissions_transversales()
+    return Permission.objects.filter(
+        pk__in=[entree["permission"].pk for entree in entrees]
+    )
 
 
 def comptes_membres_disponibles() -> list[Compte]:

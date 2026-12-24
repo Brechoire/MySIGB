@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from django.contrib import messages
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -28,7 +28,11 @@ def _trier_pages(pages: list[PageAcces]) -> list[PageAcces]:
 
 
 def _contexte_formulaire():
-    return services.charger_sections_pages(), services.comptes_membres_disponibles()
+    return (
+        services.charger_sections_pages(),
+        services.comptes_membres_disponibles(),
+        services.permissions_transversales(),
+    )
 
 
 CHAMPS_MEMBRE = ("id", "username", "first_name", "last_name", "is_active")
@@ -36,9 +40,9 @@ APERCU_MEMBRES = 3
 
 
 def _groupes_avec_acces():
-    """Groupes triés, avec permissions de pages et membres non-superusers préchargés."""
+    """Groupes triés, avec permissions et membres non-superusers préchargés."""
     return services.groupes_ordonnes().prefetch_related(
-        Prefetch("permissions", queryset=services.permissions_pages_qs()),
+        Prefetch("permissions", queryset=Permission.objects.all()),
         Prefetch(
             "user_set",
             queryset=Compte.objects.filter(is_superuser=False)
@@ -114,6 +118,14 @@ def groupe_detail(request, pk: int):
     groupe = get_object_or_404(_groupes_avec_acces(), pk=pk)
     pages = _pages_autorisees(groupe, _pages_par_codename())
     membres = groupe.membres_non_superusers
+    permissions_groupe = {
+        permission.pk for permission in groupe.permissions.all()
+    }
+    transversales = [
+        entree
+        for entree in services.permissions_transversales()
+        if entree["permission"].pk in permissions_groupe
+    ]
     return render(
         request,
         "acces/groupe_detail.html",
@@ -121,6 +133,7 @@ def groupe_detail(request, pk: int):
             "groupe": groupe,
             "sections_pages": _grouper_pages_par_app(pages),
             "nb_pages": len(pages),
+            "permissions_transversales": transversales,
             "membres": membres,
             "nb_membres": len(membres),
         },
@@ -135,6 +148,9 @@ def _rendre_formulaire(request, form: GroupeAccesForm, groupe: Group | None):
             "form": form,
             "groupe": groupe,
             "sections_pages": form.sections_pour_gabarit(),
+            "permissions_transversales": (
+                form.permissions_transversales_pour_gabarit()
+            ),
             "membres": form.membres_pour_gabarit(),
         },
     )
@@ -144,12 +160,13 @@ def _rendre_formulaire(request, form: GroupeAccesForm, groupe: Group | None):
 def groupe_creer(request):
     """Créer un groupe, ses pages autorisées et ses membres."""
     services.synchroniser_pages()
-    sections, comptes = _contexte_formulaire()
+    sections, comptes, transversales = _contexte_formulaire()
 
     form = GroupeAccesForm(
         request.POST or None,
         sections_pages=sections,
         comptes=comptes,
+        permissions_transversales=transversales,
     )
     if request.method == "POST" and form.is_valid():
         groupe = form.enregistrer()
@@ -164,15 +181,23 @@ def groupe_modifier(request, pk: int):
     """Modifier un groupe existant."""
     services.synchroniser_pages()
     groupe = get_object_or_404(Group, pk=pk)
-    sections, comptes = _contexte_formulaire()
+    sections, comptes, transversales = _contexte_formulaire()
 
     permissions_gerees = services.permissions_pages_qs()
+    permissions_transversales_gerees = services.permissions_transversales_qs(
+        transversales
+    )
     initial = {
         "nom": groupe.name,
         "permissions": list(
             groupe.permissions.filter(pk__in=permissions_gerees.values("pk")).values_list(
                 "pk", flat=True
             )
+        ),
+        "permissions_transversales": list(
+            groupe.permissions.filter(
+                pk__in=permissions_transversales_gerees.values("pk")
+            ).values_list("pk", flat=True)
         ),
         "membres": list(
             groupe.user_set.filter(is_superuser=False).values_list("pk", flat=True)
@@ -184,6 +209,7 @@ def groupe_modifier(request, pk: int):
         groupe=groupe,
         sections_pages=sections,
         comptes=comptes,
+        permissions_transversales=transversales,
     )
     if request.method == "POST" and form.is_valid():
         groupe = form.enregistrer()

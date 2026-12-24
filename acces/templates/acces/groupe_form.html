@@ -85,6 +85,32 @@
             {% endfor %}
         </fieldset>
 
+        {% if permissions_transversales %}
+        <fieldset aria-describedby="permissions-transversales-aide" class="rounded-xl border border-gray-200 p-4 sm:p-5">
+            <legend class="px-1">Permissions transversales</legend>
+            <p id="permissions-transversales-aide" class="helptext">
+                Droits métier explicites qui ne correspondent pas à une page. Ils restent soumis aux autres contrôles d'accès ; le partage d'un panier ne les accorde jamais.
+            </p>
+            {% if form.permissions_transversales.errors %}
+            <div role="alert">{{ form.permissions_transversales.errors }}</div>
+            {% endif %}
+
+            <div class="mt-4 space-y-2">
+                {% for entree in permissions_transversales %}
+                <label for="permission-transversale-{{ entree.permission.pk }}" class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-base font-normal text-gray-800 transition hover:border-blue-300 hover:bg-blue-50">
+                    <input type="checkbox" id="permission-transversale-{{ entree.permission.pk }}" name="permissions_transversales" value="{{ entree.permission.pk }}" class="mt-1 size-5 shrink-0 rounded border-gray-500 text-blue-700 focus:ring-blue-600"{% if entree.coche %} checked{% endif %}>
+                    <span class="min-w-0">
+                        <span class="block font-semibold text-gray-900">{{ entree.libelle }}</span>
+                        {% if entree.description %}
+                        <span class="mt-0.5 block text-sm text-gray-600">{{ entree.description }}</span>
+                        {% endif %}
+                    </span>
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        {% endif %}
+
         <fieldset aria-describedby="membres-aide" class="rounded-xl border border-gray-200 p-4 sm:p-5">
             <legend class="px-1">Membres du groupe</legend>
             <p id="membres-aide" class="helptext">

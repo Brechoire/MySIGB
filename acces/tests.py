@@ -22,6 +22,7 @@ from acces.services import (
     comptes_membres_disponibles,
     content_type_pages,
     permissions_pages_qs,
+    permissions_transversales,
     synchroniser_pages,
 )
 from accounts.models import Compte
@@ -96,6 +97,10 @@ class RegistreTest(SimpleTestCase):
                 "paniers:modifier",
                 "paniers:supprimer",
                 "paniers:ajouter_exemplaire",
+                "paniers:partages",
+                "paniers:ajouter_partage",
+                "paniers:modifier_partage",
+                "paniers:supprimer_partage",
             ),
         )
         prets = par_cle["prets_consultation"]
@@ -336,6 +341,25 @@ class SynchronisationTest(TestCase):
         self.assertEqual(
             permissions["page_catalogue_notices"].name,
             "Accès à la page Notices (Catalogue)",
+        )
+
+    def test_permissions_transversales_declarees_et_resolues(self):
+        entrees = permissions_transversales()
+        self.assertEqual(len(entrees), 1)
+        entree = entrees[0]
+        self.assertEqual(
+            entree["permission"].content_type.app_label, "paniers"
+        )
+        self.assertEqual(
+            entree["permission"].codename, "modifier_exemplaires_intersites"
+        )
+        self.assertEqual(
+            entree["libelle"], "Modifier les exemplaires de tous les sites"
+        )
+        self.assertIn("partage d'un panier", entree["description"])
+        self.assertEqual(
+            entree["permission"].content_type.natural_key(),
+            ("paniers", "panier"),
         )
 
     def test_synchronisation_idempotente(self):

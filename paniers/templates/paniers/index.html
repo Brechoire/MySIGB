@@ -10,8 +10,9 @@
                 <p class="text-sm font-semibold text-blue-800">Catalogue</p>
                 <h1 id="paniers-titre" class="mt-1 text-3xl sm:text-4xl">Mes paniers</h1>
                 <p class="mt-3 max-w-prose text-base leading-relaxed text-gray-700">
-                    Regroupez des exemplaires du catalogue dans des paniers privés.
-                    Chaque panier n'est visible que par vous.
+                    Retrouvez vos paniers d'exemplaires et ceux partagés avec vous.
+                    Un panier reste privé jusqu'à ce que son propriétaire le partage
+                    avec un compte, un groupe ou un site.
                 </p>
             </div>
             <a href="{% url 'paniers:creer' %}" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">
@@ -28,7 +29,7 @@
             <div>
                 <h2 id="liste-paniers-titre">Vos paniers</h2>
                 <p class="mt-1 text-base text-gray-700">
-                    {% if nb_paniers == 1 %}1 panier privé{% elif nb_paniers > 1 %}{{ nb_paniers }} paniers privés{% else %}Aucun panier pour le moment{% endif %}
+                    {% if nb_paniers == 1 %}1 panier accessible{% elif nb_paniers > 1 %}{{ nb_paniers }} paniers accessibles{% else %}Aucun panier pour le moment{% endif %}
                 </p>
             </div>
         </div>
@@ -41,8 +42,13 @@
                     <h3 class="min-w-0 break-words text-xl">
                         <a href="{% url 'paniers:detail' panier.pk %}" class="no-underline">{{ panier.nom }}</a>
                     </h3>
-                    <span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-sm font-medium text-blue-800 ring-1 ring-inset ring-blue-200">{{ panier.get_type_display }}</span>
+                    <span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-sm font-medium text-blue-800 ring-1 ring-inset ring-blue-200">{{ panier.role_effectif_libelle }}</span>
                 </div>
+                {% if panier.proprietaire_id != user.pk %}
+                <p class="mt-1 text-sm text-gray-600">
+                    Partagé par {{ panier.proprietaire.get_full_name|default:panier.proprietaire.username }}
+                </p>
+                {% endif %}
                 {% if panier.commentaire %}
                 <p class="mt-2 whitespace-pre-line break-words text-sm text-gray-700">{{ panier.commentaire }}</p>
                 {% endif %}
@@ -72,7 +78,7 @@
         <div class="mt-4 rounded-xl border border-dashed border-gray-400 bg-white p-10 text-center">
             <h3>Aucun panier pour le moment</h3>
             <p class="mx-auto mt-2 max-w-prose text-base text-gray-700">
-                Créez un panier privé, puis ajoutez-y des exemplaires depuis le catalogue.
+                Créez un panier, ajoutez-y des exemplaires depuis le catalogue, puis partagez-le si besoin.
             </p>
             <a href="{% url 'paniers:creer' %}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-base font-semibold text-white no-underline shadow-sm transition hover:bg-blue-800">Créer un panier</a>
         </div>
