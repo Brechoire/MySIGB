@@ -1,7 +1,7 @@
 asgiref==3.14.0
 Django==6.1.4
 django-ratelimit==4.1.0
-Markdown==3.11.4
+Markdown==3.11.5
 nh3==0.3.8
 Pillow==13.0.0
 sqlparse==0.6.1
